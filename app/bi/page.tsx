@@ -26,7 +26,7 @@ import { money } from "@/lib/money/format";
 // Cleanup switch: the screen hides this, the code and the copy stay. Flip to true to bring it back.
 const SHOW_INTRO = false;
 
-type OrderRow = CodOrder & { phone: string | null; id: string; bundle?: string | null };
+type OrderRow = CodOrder & { phone: string | null; id: string; bundle?: string | null; cod_collected?: number | null; payment_status?: string | null };
 
 function number(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -114,7 +114,7 @@ function BiPage() {
     const [orderRows, brain, lineRows] = await Promise.all([
       sb
         .from("landing_orders")
-        .select("id,phone,status,total,governorate,created_at,ship_attempts,bundle")
+        .select("id,phone,status,total,governorate,created_at,ship_attempts,bundle,cod_collected,payment_status")
         .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
@@ -223,7 +223,17 @@ function BiPage() {
 
   // The same three parts the other screens print, from the one function.
   const moneyNow = useMemo(
-    () => netCollected(orders.map((order) => ({ status: order.status, total: order.total, collected: null })), refunds),
+    // `collected: null` هنا كان بيمسح التحصيل المسجّل قبل الحساب، فالرقم كان بيطلع من حالة الشحنة.
+    () =>
+      netCollected(
+        orders.map((order) => ({
+          status: order.status,
+          total: order.total,
+          collected: order.cod_collected ?? null,
+          payment_status: order.payment_status ?? null,
+        })),
+        refunds,
+      ),
     [orders, refunds],
   );
 

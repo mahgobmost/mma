@@ -507,7 +507,7 @@ function OrderPage() {
   // What came in for this order, what went back, and what stayed — the same three parts the reports
   // print, from `lib/cod/revenue.ts`.
   const collectedHere = order
-    ? collectedAmountOf({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null })
+    ? collectedAmountOf({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })
     : null;
   const refundsHere = refundedSum(refunds);
   const netHere = netOfRefunds(collectedHere, refundsHere.value);

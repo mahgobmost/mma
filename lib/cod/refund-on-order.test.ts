@@ -16,19 +16,19 @@ const source = (path: string) => readFileSync(join(process.cwd(), path), "utf8")
 
 describe("the money of a returned order", () => {
   it("nets a full refund to zero instead of leaving the gross on the screen", () => {
-    const money = netCollected([{ status: "delivered", total: 2955, collected: 2955 }], [{ amount: 2955 }]);
+    const money = netCollected([{ status: "delivered", total: 2955, collected: 2955, payment_status: "paid" }], [{ amount: 2955 }]);
     expect(money.collected).toBe(2955);
     expect(money.refunded).toBe(2955);
     expect(money.net).toBe(0);
   });
 
   it("keeps a partial refund as a subtraction, not a new total", () => {
-    const money = netCollected([{ status: "delivered", total: 1000, collected: 1000 }], [{ amount: 400 }]);
+    const money = netCollected([{ status: "delivered", total: 1000, collected: 1000, payment_status: "paid" }], [{ amount: 400 }]);
     expect(money.net).toBe(600);
   });
 
   it("counts a refund row with no amount as unmeasured instead of zero", () => {
-    const money = netCollected([{ status: "delivered", total: 1000, collected: 1000 }], [{ amount: null }]);
+    const money = netCollected([{ status: "delivered", total: 1000, collected: 1000, payment_status: "paid" }], [{ amount: null }]);
     expect(money.net).toBe(1000);
     expect(money.unmeasured).toBe(1);
   });

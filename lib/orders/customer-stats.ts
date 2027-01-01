@@ -50,7 +50,14 @@ export function customerStats(
     else open += 1;
   }
   const money = netCollected(
-    orders.map((order) => ({ status: order.status, total: order.total, collected: amountOf(order.collected) })),
+    // `payment_status` لازم يعدّي: من غيره `isPaid` بترجّع false والحساب كله يطلع صفر — أو، في النسخة
+    // القديمة، يطلع من حالة الشحنة. العميل اللي عنده أوردر متسلّم مش متحصّل مالدته 1,177 كانت من هنا.
+    orders.map((order) => ({
+      status: order.status,
+      total: order.total,
+      payment_status: order.payment_status ?? null,
+      collected: amountOf(order.collected),
+    })),
     refunds.map((row): RefundRow => ({ amount: amountOf(row.amount) })),
   );
   const settled = delivered + lost;

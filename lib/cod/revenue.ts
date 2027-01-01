@@ -143,9 +143,11 @@ export type RevenueSum = {
  * 500 refund room and nobody had paid a pound of it.
  */
 export function collectedAmountOf(order: RevenueOrder): number | null {
-  if (typeof order.collected === "number" && Number.isFinite(order.collected)) return order.collected;
-  if (!isCollectedStatus(order.status)) return null;
-  return typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
+  // **القاعدة واحدة:** الفلوس اللي دخلت هي اللي اتكتبت إنها دخلت (`payment_status='paid'` + `cod_collected`)،
+  // مش اللي الشحنة بتاعتها وصلت. النسخة القديمة كانت بترجّع إجمالي أي أوردر `delivered` كأنه متحصّل —
+  // فصفحة العميل قالت «محصّل فعليًا 1,177» ومجموع `cod_collected` لنفس العميل صفر، والداشبورد في نفس
+  // اللحظة قال «مفيش أوردر متحصل». شاشتين، رقمين، نفس الحقيقة.
+  return paidAmountOf(order);
 }
 
 function sumTotals(
@@ -169,8 +171,9 @@ export function placedRevenue(orders: RevenueOrder[]): RevenueSum & { orders: nu
 
 /** What was actually collected: the orders that were delivered, and nothing else. */
 export function collectedRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number } {
-  const delivered = orders.filter((order) => isCollectedStatus(order.status));
-  return { ...sumTotals(delivered, collectedAmountOf), orders: delivered.length };
+  // نفس تعريف `paidRevenue` بالحرف — الدالة دي فضلت باسمها لأن تقرير المبيعات و`engine` بينادوها،
+  // والاسمين بيرجّعوا نفس الرقم. لو اتفرّقوا تاني، يبقى فيه مصدرين لرقم فلوس واحد.
+  return paidRevenue(orders);
 }
 
 /** What the averages are called on screen: the set they divide over is in the name. */
@@ -257,13 +260,19 @@ export function splitMoney(orders: MoneyOrder[]): MoneySplit {
   const unknown = new Set<string>();
 
   for (const order of orders) {
-    const where = moneyWhereOf(order.status);
+    // **المكان اللي الفلوس فيه بيتحدد بالدفع، مش بحالة الشحنة.** الأوردر المتسلّم اللي لسه ماتحصّلش
+    // فلوسه مع المندوب مش في الدرج — والنسخة القديمة كانت بتحطّه في «متحصّل» لمجرد إن الشحنة وصلت.
+    const where: "collected" | "lost" | "onTheRoad" = isPaid(order)
+      ? "collected"
+      : isLostStatus(order.status)
+        ? "lost"
+        : "onTheRoad";
     const total = typeof order.total === "number" && Number.isFinite(order.total) ? order.total : 0;
     const bucket = where === "collected" ? split.collected : where === "lost" ? split.lost : split.onTheRoad;
     bucket.count += 1;
     if (where === "collected") {
       // The same rule the shipping line below already follows: a number that was never recorded is not a
-      // zero. An order delivered with no cash written down is counted as unmeasured, and the drawer says so.
+      // zero. An order paid with no cash written down is counted as unmeasured, and the drawer says so.
       const collected = collectedAmountOf(order);
       if (collected === null) split.collectedUnmeasured += 1;
       else bucket.amount += collected;
@@ -271,10 +280,10 @@ export function splitMoney(orders: MoneyOrder[]): MoneySplit {
     } else {
       bucket.amount += total;
     }
-    if (where === "unknown") unknown.add(String(order.status ?? "").trim() || "—");
-    // A paid flag on a parcel that never arrived is cash the boxes cannot place. It is named, not
-    // folded into the collected box: the delivery status is what says money came in, not the flag.
-    if (where !== "collected" && normalizePaymentState(order.payment_status) === "paid") {
+    if (moneyWhereOf(order.status) === "unknown") unknown.add(String(order.status ?? "").trim() || "—");
+    // الفلوس اللي دخلت قبل ما الشحنة تخرج: بقت في صندوق «متحصّل» (لأن الدفع هو اللي بيحدد)، وبتتسمّى
+    // هنا كمان لأن التاجر لازم يعرف إن فيه أوردر اتدفع وعمره ماخرجش.
+    if (where === "collected" && !isCollectedStatus(order.status)) {
       split.paidNotDelivered.count += 1;
       split.paidNotDelivered.amount += total;
     }

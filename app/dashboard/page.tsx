@@ -14,6 +14,7 @@ import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 import { collectedAmountOf, isCollectedStatus, isLostStatus, isPaid, netCollected, paidRevenue, withCourierRevenue } from "@/lib/cod/revenue";
 import { salesTotals } from "@/lib/dashboard/sales";
+import { boardSignature } from "@/lib/dashboard/board-signature";
 
 /** A single number with its name above it and one line of context under it. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -86,6 +87,8 @@ export default function DashboardPage() {
   // The name of each landing page that brought an order: «7bd798ff» is a row, not a page anyone made.
   const [landingNames, setLandingNames] = useState<Record<string, string>>({});
   const known = useRef<string | null>(null);
+  // بصمة الأرقام اللي على اللوحة: كل رقم معروض. التعديل والتحصيل بيغيّروها، ووصول أوردر جديد كمان.
+  const signature = useRef("");
 
   useEffect(() => {
     let alive = true;
@@ -193,7 +196,7 @@ export default function DashboardPage() {
     // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table
     // showed a row named «—». It is not a landing; it is counted on its own line, outside the number.
     const money = netCollected(
-      orders.map((order) => ({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null })),
+      orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })),
       refunds,
     );
     return {
@@ -226,33 +229,57 @@ export default function DashboardPage() {
     }
   }, [orders]);
 
+  // اللوحة بتسأل عن **الأرقام**، مش عن آخر أوردر بس.
+  //
+  // كان الاستطلاع بيقرا آخر أوردر ويقارن `id`: فتعديل كمية (٤١٤ → ٧٦٣) وتسجيل تحصيل مابيغيّروش الـ`id`،
+  // والرقم القديم بيفضل على شاشة التاجر شكله حالي. البصمة بتشمل الإجمالي وحالة الدفع والمحصّل، فأي
+  // تغيير فيهم بيعيد القراية كلها.
   useEffect(() => {
-    const timer = setInterval(() => {
-      void (async () => {
-        try {
-          const { supabase } = await import("@/lib/supabase");
-          const client = supabase();
-          const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
-          const { data, error: pollError } = workspace.id
-            ? await client.from("landing_orders").select("id,name,governorate,phone,created_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(1)
-            : { data: null, error: { message: "no_workspace" } };
-          // The board keeps its last numbers, but it says so: numbers that stopped updating and look
-          // current are the quiet version of a wrong number.
-          setStaleSince(pollError ? new Date().toISOString() : null);
-          const latest = data?.[0];
+    const check = async () => {
+      try {
+        const { supabase } = await import("@/lib/supabase");
+        const client = supabase();
+        const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+        const { data, error: pollError } = workspace.id
+          ? await client.from("landing_orders").select("id,name,governorate,phone,status,payment_status,total,cod_collected").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(50)
+          : { data: null, error: { message: "no_workspace" } };
+        // The board keeps its last numbers, but it says so: numbers that stopped updating and look
+        // current are the quiet version of a wrong number.
+        setStaleSince(pollError ? new Date().toISOString() : null);
+        const rows = (data ?? []) as Array<{ id: string; name?: string | null; governorate?: string | null; phone?: string | null; status?: string | null; payment_status?: string | null; total?: number | null; cod_collected?: number | null }>;
+        const now = boardSignature(rows);
+        if (signature.current && now !== signature.current) {
+          const latest = rows[0];
           if (latest && known.current !== null && latest.id !== known.current) {
             known.current = latest.id;
             setToast(`أوردر جديد — ${latest.name} · ${latest.governorate} · ${latest.phone}`);
-            setTick((value) => value + 1);
           }
-        } catch {
-          // The board keeps its last numbers rather than showing a scary error — and marks them stale.
-          setStaleSince(new Date().toISOString());
+          setTick((value) => value + 1);
         }
-      })();
-    }, 30000);
-    return () => clearInterval(timer);
+      } catch {
+        // The board keeps its last numbers rather than showing a scary error — and marks them stale.
+        setStaleSince(new Date().toISOString());
+      }
+    };
+    const timer = setInterval(() => void check(), 30000);
+    // الرجوع من صفحة الأوردر (أو من تاب تاني) لازم يقرا الأرقام فورًا: ده أكتر وقت بيتغيّر فيه رقم
+    // والتاجر واقف مستني يشوفه.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setTick((value) => value + 1);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
   }, []);
+
+  // البصمة بتتحدّث مع كل قراية كاملة، فالاستطلاع بيقارن بالأرقام اللي على الشاشة فعلًا.
+  useEffect(() => {
+    signature.current = boardSignature(orders ?? []);
+  }, [orders]);
 
   useEffect(() => {
     if (!toast) return;

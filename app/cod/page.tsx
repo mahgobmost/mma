@@ -106,7 +106,7 @@ function CodPage() {
     const [orderRows, brain, refundRows, lineRows] = await Promise.all([
       sb
         .from("landing_orders")
-        .select("id,status,total,governorate,created_at,ship_attempts,cod_collected")
+        .select("id,status,total,governorate,created_at,ship_attempts,cod_collected,payment_status")
         .eq("workspace_id", workspace.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })

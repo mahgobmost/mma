@@ -12,8 +12,8 @@ const page = readFileSync(join(root, "app/customers/[phone]/page.tsx"), "utf8");
 
 /** نفس الأوردرين اللي على الشاشة: اتسلّموا، اتحصّل 399 من كل واحد، ورجع 399 لكل واحد. */
 const ORDERS = [
-  { status: "delivered", total: 399, collected: 399 },
-  { status: "delivered", total: 399, collected: 399 },
+  { status: "delivered", total: 399, collected: 399, payment_status: "paid" },
+  { status: "delivered", total: 399, collected: 399, payment_status: "paid" },
 ];
 
 describe("الصافي رقم واحد في كل الشاشات", () => {

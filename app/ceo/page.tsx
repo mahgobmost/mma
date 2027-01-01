@@ -55,7 +55,7 @@ function CeoPage() {
       return;
     }
     const [orders, experiments, brain, runs, catalog, refunds] = await Promise.all([
-      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(ORDERS_MAX),
+      sb.from("landing_orders").select("status,total,created_at,ship_attempts,cod_collected,payment_status").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(ORDERS_MAX),
       sb.from("experiments").select("status").limit(200),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).limit(500) : Promise.resolve({ data: [], error: null }),
       id ? sb.from("runs").select("id").eq("project_id", id).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: [], error: null }),

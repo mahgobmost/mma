@@ -37,7 +37,16 @@ export type Widget = {
   estimated?: boolean;
 };
 
-export type OrderRow = { status: string; total: number | null; created_at: string; /** Courier attempts; null on rows written before the column existed. */ ship_attempts?: number | null };
+export type OrderRow = {
+  status: string;
+  total: number | null;
+  created_at: string;
+  /** Courier attempts; null on rows written before the column existed. */
+  ship_attempts?: number | null;
+  /** الحقلان اللي بيقولوا الفلوس دخلت ولا لأ — «متحصّل» بيتحدد بيهم، مش بحالة الشحنة. */
+  payment_status?: string | null;
+  cod_collected?: number | null;
+};
 export type VariantRow = { impressions: number; conversions: number };
 export type ExperimentRow = { status: string };
 export type StageRow = { status: string };

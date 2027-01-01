@@ -168,16 +168,21 @@ export function codReport(
 
   // «اتسلّم» من `lib/cod/revenue.ts`، والمبلغ هو اللي اتسجّل عند التحصيل لو حد سجّله: نفس التعريف
   // اللي التقارير والمطابقة بيقراوا منه، فمفيش شاشة بتقول رقم والـCEO بيقول رقم تاني.
+  // القيمة اللي بنقسم عليها = **قيمة** الأوردر المتسلّم، مش الفلوس المتحصّلة منه. الأوردر المتسلّم اللي
+  // لسه ماتحصّلش ليه قيمة في الحساب ده، بس مفيش جنيه دخل منه — واللي بيدخل بيتحسب تحت من `netCollected`.
   const deliveredTotals = known
     .filter((o) => isCollectedStatus(o.status))
-    .map((o) => collectedAmountOf(o))
+    .map((o) => (typeof o.total === "number" && Number.isFinite(o.total) ? o.total : null))
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   // The refund left the shop and nothing subtracted it, so «المحصّل» was a number that only grew.
   const collectedNow = netCollected(
     known.map((order) => ({ status: order.status, total: order.total, collected: order.collected ?? null })),
     input.refunds ?? [],
   );
-  const deliveredRevenue = money(collectedNow.collected);
+  // **قيمة** الأوردرات المتسلّمة (مبيعات)، مش الفلوس اللي في الدرج: الرقم ده بيقسم على الأوردرات
+  // المتسلّمة عشان يطلع متوسط الأوردر والهامش عليه، وده سؤال عن البيع. الكاش اللي دخل بيتحسب تحته
+  // من `netCollected` (مدفوع بس) وبيتعرض في خانه لوحده.
+  const deliveredRevenue = deliveredTotals.length ? money(deliveredTotals.reduce((a, b) => a + b, 0)) : null;
   // Divided by the delivered orders that carry a value, not by every delivered order: an order with
   // no total is unknown, and treating it as zero drags the average — and the margin and break-even
   // built on it — below the truth. The gap is named in `missing` below.

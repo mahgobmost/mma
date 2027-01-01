@@ -15,8 +15,9 @@ import {
 const orders = [
   { status: "new", total: 1000 },
   { status: "confirmed", total: 1000 },
-  { status: "delivered", total: 1000 },
-  { status: "delivered", total: 1000 },
+  // «متحصّل» بيتحدد بالدفع: الأوردر المتسلّم اللي من غير `payment_status='paid'` فلوسه لسه مع المندوب.
+  { status: "delivered", total: 1000, payment_status: "paid" },
+  { status: "delivered", total: 1000, payment_status: "paid" },
   { status: "returned", total: 1000 },
   { status: "cancelled", total: 1000 },
 ];
@@ -86,7 +87,7 @@ describe("where the money is", () => {
     }
   });
 
-  it("does not call a paid order collected before it was delivered", () => {
+  it("names a paid order that has not shipped, and still counts its cash", () => {
     // The reconciliation screen used to read `payment_status = paid` as money in the drawer, so an
     // order that was still `new` sat in «اتحصّل» and the screen reconciled itself against a number
     // that had never arrived.
@@ -94,10 +95,10 @@ describe("where the money is", () => {
       { status: "new", total: 700, payment_status: "paid" },
       { status: "delivered", total: 300, payment_status: "paid" },
     ]);
-    expect(split.collected.count).toBe(1);
-    expect(split.collected.amount).toBe(300);
-    expect(split.onTheRoad.amount).toBe(700);
-    // ...and it is named, so the merchant can see the cash the delivery status does not explain.
+    // الاتنين فلوسهم دخلت (مدفوع)، وواحد منهم لسه ماخرجش — وده اللي بيتسمّى.
+    expect(split.collected.count).toBe(2);
+    expect(split.collected.amount).toBe(1000);
+    expect(split.onTheRoad.amount).toBe(0);
     expect(split.paidNotDelivered).toEqual({ count: 1, amount: 700 });
   });
 
@@ -105,7 +106,7 @@ describe("where the money is", () => {
     const split = splitMoney([
       { status: "new", total: 100 },
       { status: "ملغى", total: 200 },
-      { status: "delivered", total: 300 },
+      { status: "delivered", total: 300, payment_status: "paid" },
       { status: "returning", total: 400 },
     ]);
     expect(split.collected.amount).toBe(300);
@@ -124,9 +125,18 @@ describe("where the money is", () => {
 
 describe("the cash that was actually handed over", () => {
   it("prefers the recorded collection over the order's own total", () => {
-    expect(collectedAmountOf({ status: "delivered", total: 1000, collected: 950 })).toBe(950);
-    expect(collectedAmountOf({ status: "delivered", total: 1000, collected: null })).toBe(1000);
-    expect(collectedAmountOf({ status: "delivered", total: null, collected: null })).toBeNull();
+    expect(collectedAmountOf({ status: "delivered", total: 1000, collected: 950, payment_status: "paid" })).toBe(950);
+    expect(collectedAmountOf({ status: "delivered", total: 1000, collected: null, payment_status: "paid" })).toBe(1000);
+    expect(collectedAmountOf({ status: "delivered", total: null, collected: null, payment_status: "paid" })).toBeNull();
+  });
+
+  // العطل اللي الحارس ده اتكتب عشانه: صفحة عميل قالت «محصّل فعليًا 1,177» = 763 + 414 (إجمالي أوردرين
+  // متسلّمين)، ومجموع `cod_collected` لنفس العميل صفر. الشحنة وصلت، الفلوس لسه مع المندوب.
+  it("does not read a delivered order's invoice as cash before the collection is recorded", () => {
+    expect(collectedAmountOf({ status: "delivered", total: 414, collected: 0 })).toBeNull();
+    expect(collectedAmountOf({ status: "delivered", total: 414 })).toBeNull();
+    expect(collectedRevenue([{ status: "delivered", total: 763 }, { status: "delivered", total: 414 }]).value).toBeNull();
+    expect(collectedRevenue([{ status: "delivered", total: 763, payment_status: "paid", collected: 700 }]).value).toBe(700);
   });
 
   // A cancelled parcel brought nothing in. Reading its invoice as «collected» is how a 500 order that
@@ -138,13 +148,13 @@ describe("the cash that was actually handed over", () => {
   });
 
   it("still reads a recorded collection on an order that did not end delivered", () => {
-    expect(collectedAmountOf({ status: "returned", total: 1000, collected: 400 })).toBe(400);
+    expect(collectedAmountOf({ status: "returned", total: 1000, collected: 400, payment_status: "paid" })).toBe(400);
   });
 
   it("adds up the recorded amounts, not the invoices", () => {
     const collected = collectedRevenue([
-      { status: "delivered", total: 1000, collected: 900 },
-      { status: "delivered", total: 1000 },
+      { status: "delivered", total: 1000, collected: 900, payment_status: "paid" },
+      { status: "delivered", total: 1000, payment_status: "paid" },
     ]);
     expect(collected.value).toBe(1900);
     expect(collected.count).toBe(2);
@@ -178,8 +188,8 @@ describe("refunds come off what was collected", () => {
 // The refund leaves the shop and no screen subtracts it, so «اتحصّل» was a number that only grew.
 describe("collected, refunded, and what stayed", () => {
   const delivered = [
-    { status: "delivered", total: 600 },
-    { status: "delivered", total: 400 },
+    { status: "delivered", total: 600, payment_status: "paid" },
+    { status: "delivered", total: 400, payment_status: "paid" },
     { status: "new", total: 900 },
   ];
 

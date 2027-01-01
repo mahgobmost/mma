@@ -14,8 +14,8 @@ const brain = {
 };
 
 const orders = [
-  { status: "delivered", total: 1200, created_at: "2026-12-25T10:00:00Z" },
-  { status: "delivered", total: 1200, created_at: "2026-12-25T11:00:00Z" },
+  { status: "delivered", total: 1200, created_at: "2026-12-25T10:00:00Z", payment_status: "paid" },
+  { status: "delivered", total: 1200, created_at: "2026-12-25T11:00:00Z", payment_status: "paid" },
   { status: "confirmed", total: 1200, created_at: "2026-12-25T12:00:00Z" },
   { status: "new", total: 1200, created_at: "2026-12-25T13:00:00Z" },
   { status: "canceled", total: 1200, created_at: "2026-12-25T14:00:00Z" },
@@ -298,8 +298,8 @@ describe("the board's money is the net of refunds", () => {
   const money = (refunds: Array<{ amount: number | null }>) => {
     const widgets = buildCeoWidgets({
       orders: [
-        { status: "delivered", total: 1000, created_at: "2026-12-25T10:00:00Z" },
-        { status: "delivered", total: 1000, created_at: "2026-12-25T11:00:00Z" },
+        { status: "delivered", total: 1000, created_at: "2026-12-25T10:00:00Z", payment_status: "paid" },
+        { status: "delivered", total: 1000, created_at: "2026-12-25T11:00:00Z", payment_status: "paid" },
       ],
       variants: [],
       experiments: [],

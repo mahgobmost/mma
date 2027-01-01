@@ -18,9 +18,9 @@ import { storeReport } from "../bi/store";
 
 /** Ten orders: four delivered, two on the road, one new, three cancelled — one delivered row with no total. */
 const ORDERS: Array<RevenueOrder & { id: string; phone: string; created_at: string }> = [
-  { id: "o1", status: "delivered", total: 700, phone: "01000000001", created_at: "2026-12-20T10:00:00Z", collected: 650 },
-  { id: "o2", status: "delivered", total: 700, phone: "01000000001", created_at: "2026-12-21T10:00:00Z" },
-  { id: "o3", status: "delivered", total: 600, phone: "01000000002", created_at: "2026-12-22T10:00:00Z" },
+  { id: "o1", status: "delivered", total: 700, phone: "01000000001", created_at: "2026-12-20T10:00:00Z", collected: 650, payment_status: "paid" },
+  { id: "o2", status: "delivered", total: 700, phone: "01000000001", created_at: "2026-12-21T10:00:00Z", payment_status: "paid" },
+  { id: "o3", status: "delivered", total: 600, phone: "01000000002", created_at: "2026-12-22T10:00:00Z", payment_status: "paid" },
   { id: "o4", status: "delivered", total: null, phone: "01000000003", created_at: "2026-12-22T11:00:00Z" },
   { id: "o5", status: "shipped", total: 500, phone: "01000000004", created_at: "2026-12-23T10:00:00Z" },
   { id: "o6", status: "shipped", total: 500, phone: "01000000005", created_at: "2026-12-23T11:00:00Z" },
@@ -56,25 +56,28 @@ describe("«الإيراد» is one number on every screen", () => {
 
   it("«اتحصّل» is the same number on the COD screen, the reconciliation and the definition", () => {
     const cod = codReport({ orders: ORDERS.map((order) => ({ ...order, governorate: "القاهرة" })), numbers, refunds: [] });
-    const boxes = splitMoney(ORDERS.map((order) => ({ status: order.status, total: order.total, collected: order.collected ?? null, shipping: null })));
+    const boxes = splitMoney(ORDERS.map((order) => ({ status: order.status, total: order.total, collected: order.collected ?? null, payment_status: order.payment_status ?? null, shipping: null })));
     // 650 recorded + 700 + 600; the delivered row with no total is unknown and adds nothing.
     expect(collectedRevenue(ORDERS).value).toBe(1950);
     expect(netCollected(ORDERS, []).collected).toBe(1950);
     expect(boxes.collected.amount).toBe(1950);
-    expect(cod.money.deliveredRevenue).toBe(1950);
+    // `deliveredRevenue` في محرّك الـCOD هو **قيمة** الأوردرات المتسلّمة (700 + 700 + 600)، مش الكاش
+    // اللي دخل (650 + 700 + 600). الرقمين مختلفين عن قصد، وكل واحد فيهم بيتحسب مرة واحدة هنا.
+    expect(cod.money.deliveredRevenue).toBe(2000);
   });
 
-  it("a paid flag on an order that never arrived is not «اتحصّل»", () => {
-    // The reconciliation screen used to count any `payment_status = paid` as collected, even on a `new`
-    // order. The flag is not a parcel in the customer's hands; it is named apart.
+  it("a paid flag on an order that never arrived is cash in hand, and it is named apart", () => {
+    // القاعدة اللي بُنيت عليها الشاشات: «متحصّل» = `payment_status='paid'`، مش حالة الشحنة. أوردر
+    // اتدفع قبل ما يخرج فلوسه في الدرج فعلًا — بيتحسب متحصّل، وبيتسمّى كمان في خانه لوحده عشان
+    // التاجر يشوف إن فيه أوردر اتدفع وعمره ماخرجش.
     const paidNew = [{ status: "new", total: 900, collected: null, payment_status: "paid" }];
     const boxes = splitMoney(paidNew);
-    expect(boxes.collected.amount).toBe(0);
+    expect(boxes.collected.amount).toBe(900);
     expect(boxes.paidNotDelivered).toEqual({ count: 1, amount: 900 });
   });
 
   it("the three cancelled orders are named, not silently dropped", () => {
-    const boxes = splitMoney(ORDERS.map((order) => ({ status: order.status, total: order.total, collected: order.collected ?? null, shipping: null })));
+    const boxes = splitMoney(ORDERS.map((order) => ({ status: order.status, total: order.total, collected: order.collected ?? null, payment_status: order.payment_status ?? null, shipping: null })));
     const dashboard = salesTotals(ORDERS.map((order) => ({ status: order.status, total: order.total, landing_id: null })));
     expect(dashboard.lostOrders).toBe(3);
     expect(dashboard.lostValue).toBe(1500);
