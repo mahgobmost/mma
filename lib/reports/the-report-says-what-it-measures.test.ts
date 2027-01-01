@@ -43,3 +43,17 @@ describe("الشاشات بتستعمل الأسماء دي", () => {
     for (const label of ["قيمة الأوردر", "المحصّل", "المرتجع", "الصافي"]) expect(route).toContain(label);
   });
 });
+
+describe("تصدير الأوردرات", () => {
+  const orders = readFileSync("app/orders/page.tsx", "utf8");
+  it("عمود المحصّل موجود بين الإجمالي والمردود", () => {
+    const header = orders.slice(orders.indexOf("const header = [\"رقم الأوردر\""), orders.indexOf("const header = [\"رقم الأوردر\"") + 400);
+    expect(header).toContain("المحصّل");
+    expect(header.indexOf("المحصّل")).toBeGreaterThan(header.indexOf("الإجمالي"));
+    expect(header.indexOf("المحصّل")).toBeLessThan(header.indexOf("المردود"));
+  });
+  it("الصافي = محصّل − مردود، ومش معروف يفضل فاضي", () => {
+    expect(orders).toContain("collected - refunded");
+    expect(orders).toContain("collected ?? \"\"");
+  });
+});

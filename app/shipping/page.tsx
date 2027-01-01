@@ -9,6 +9,7 @@
 //
 // Zero is the default a merchant starts with: a shop whose price already includes delivery keeps every
 // governorate at «مجاني» and never opens this screen again.
+import { readShippingRate } from "@/lib/store/shipping-rate-input";
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
@@ -33,12 +34,12 @@ type Page = { id: string; headline: string | null; body?: Body; workspace_id?: s
 const FIELD: CSSProperties = { minWidth: 0, width: 74, boxSizing: "border-box", border: "1px solid var(--border-default)", borderRadius: "var(--radius-field)", padding: "7px 8px", fontSize: 13, textAlign: "center", background: "var(--surface-sunken)", fontVariantNumeric: "tabular-nums" };
 const CHIP: CSSProperties = { border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 9px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: "#fff", color: "#374151" };
 
-/** A typed rate: Arabic-Indic digits are what a merchant on an Arabic keyboard produces. */
-function readRate(value: string): number | null {
-  const clean = value.trim().replace(/[0-9]/g, (digit) => String("0123456789".indexOf(digit)));
-  if (!clean) return null;
-  const parsed = Number(clean);
-  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
+/**
+ * سعر مكتوب في خانة محافظة. القاعدة في `lib/store/shipping-rate-input.ts`: مفيش تقريب — 50.5 بتفضل 50.5.
+ * الرقم الغامض (`1.200`) بيرجع `problem` والشاشة بتقوله بدل ما تحفظ تخمين.
+ */
+function readRate(value: string, governorate = ""): number | null {
+  return readShippingRate(value, governorate).value;
 }
 
 export default function ShippingPage() {
@@ -185,13 +186,11 @@ export default function ShippingPage() {
     setBusy(true);
     setNote(null);
     const shipping: Record<string, number> = {};
-    const bad = GOVERNORATES.find((gov) => {
-      const raw = draft[gov] ?? "";
-      if (!raw.trim()) return false;
-      return readRate(raw) === null;
-    });
+    const bad = GOVERNORATES.map((gov) => ({ gov, read: readShippingRate(draft[gov] ?? "", gov) })).find(
+      (row) => (draft[row.gov] ?? "").trim() !== "" && row.read.value === null,
+    );
     if (bad) {
-      setNote(`سعر «${bad}» مش رقم — اكتبي رقم صحيح صفر أو أكتر، أو سيبيه فاضي (يعني مش بنوصّل هناك).`);
+      setNote(bad.read.problem ?? `سعر «${bad.gov}» مش رقم — اكتب رقم صحيح صفر أو أكتر، أو سيبيه فاضي (يعني مش بنوصّل هناك).`);
       setBusy(false);
       return;
     }
@@ -215,13 +214,25 @@ export default function ShippingPage() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ pageId: page.id, rates: shipping, free: GOVERNORATES.filter((gov) => draft[gov] !== "" && readRate(draft[gov] ?? "") === 0), rules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null }, deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : null }),
     });
-    const data = (await response.json()) as { ok?: boolean; message?: string; saved?: number };
+    const data = (await response.json()) as { ok?: boolean; message?: string; saved?: number; rates?: Record<string, number> };
     if (!response.ok || data.ok !== true) {
       setNote(`الحفظ فشل: ${data.message ?? "الخادم رفض التعديل."}`);
       setBusy(false);
       return;
     }
     setPage({ ...page, body: { ...(page.body ?? {}), options: { ...(page.body?.options ?? {}), shipping, shippingRules: { freeOver: freeOver.trim() ? Number(freeOver) : null, codFee: codFee.trim() ? Number(codFee) : null }, deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : null } } });
+    // الحقول بتترسم من اللي القاعدة رجّعته، مش من اللي اتكتب: لو الاتنين اختلفوا، الشاشة كانت هتفضل
+    // تقول 50.5 والقاعدة 50. دلوقتي اللي بيتعرض هو اللي اتحفظ.
+    if (data.rates) {
+      setDraft((current) => {
+        const next = { ...current };
+        for (const gov of GOVERNORATES) {
+          const stored = data.rates?.[gov];
+          next[gov] = typeof stored === "number" ? String(stored) : "";
+        }
+        return next;
+      });
+    }
     setNote(`اتحفظ ${data.saved ?? Object.keys(shipping).length} محافظة — المتجر بيقرا الأسعار دي على طول.`);
     setBusy(false);
   };

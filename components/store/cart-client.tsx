@@ -5,6 +5,7 @@
 // numbers, so the total on this screen and the total the order is written with come from one place.
 // Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
+import { minusDoes, removedLineNote } from "@/lib/store/cart-quantity";
 import { PixelEvent } from "./pixel-event";
 import { isCouponCode, isShippingCode, refusalMessage } from "@/lib/store/refusal-message";
 import { trackPixel } from "../../lib/store/track";
@@ -305,6 +306,8 @@ export default function CartClient({
   // How many times the bag grew. Each one is an AddToCart the merchant paid to see, and a shop that
   // never sends it teaches the ad platform that nobody ever adds anything.
   const [added, setAdded] = useState(0);
+  // الجملة اللي بتتقال بعد إجراء في السلة — الإجراء من غير كلمة بيفضل مشكوك فيه.
+  const [bagNote, setBagNote] = useState<string | null>(null);
 
   const save = (next: CartLine[]) => {
     const before = lines.reduce((sum, line) => sum + line.qty, 0);
@@ -693,6 +696,12 @@ export default function CartClient({
                 </button>
               </div>
             ))}
+            {/* كلمة بعد الإجراء: «شيلنا المنتج من السلة» — مش سكوت. */}
+            {bagNote ? (
+              <span role="status" data-cart-note style={{ fontSize: 13, color: theme.muted }}>
+                {bagNote}
+              </span>
+            ) : null}
             {joined.map(({ line, row, variant }) => {
               const unitPrice = variant?.price ?? shownPrice(row);
               const label = variant ? `${row.name} · ${variant.label}` : row.name;
@@ -714,7 +723,22 @@ export default function CartClient({
                       <span style={{ fontSize: 13, color: theme.muted }}>{money(unitPrice, currency)}</span>
                     ) : null}
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.max(1, item.qty - 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أقل">−</button>
+                      {/* عند 1 الزرار بيشيل السطر — «أقل من واحد» مش كمية، والسكوت على حد أدنى مخفي هو
+                          اللي خلّى عميل يدوس على زرار مفعّل ومايحصلش حاجة. */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (minusDoes(line.qty) === "remove") {
+                            save(priced.filter((item) => item.productId !== line.productId));
+                            setBagNote(removedLineNote(label));
+                            return;
+                          }
+                          save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: item.qty - 1 } : item)));
+                        }}
+                        style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }}
+                        aria-label={minusDoes(line.qty) === "remove" ? `شيل ${label} من السلة` : "أقل"}
+                        data-cart-minus
+                      >−</button>
                       <span style={{ fontSize: 14, minWidth: 22, textAlign: "center" }} data-cart-qty>{line.qty}</span>
                       <button type="button" onClick={() => save(priced.map((item) => (item.productId === line.productId ? { ...item, qty: Math.min(99, item.qty + 1) } : item)))} style={{ ...input, width: 32, padding: "2px 0", cursor: "pointer" }} aria-label="أكتر">+</button>
                       <button type="button" onClick={() => save(priced.filter((item) => item.productId !== line.productId))} style={{ background: "none", border: "none", color: theme.muted, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginInlineStart: 6 }}>شيل</button>

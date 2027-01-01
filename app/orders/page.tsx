@@ -64,6 +64,8 @@ type OrderRow = {
   risk?: string | null;
   /** عملة الأوردر (`0313`). الأوردر بلا عملة هو EGP — القاعدة بترفض خلط العملات في أوردر واحد. */
   currency?: string | null;
+  /** اللي اتحصّل فعلًا (`cod_collected`) — `orders_page` بيرجّعه. فاضي = مش مسجّل، مش صفر. */
+  cod_collected?: number | null;
 };
 
 const PAGE_SIZE = 25;
@@ -511,11 +513,15 @@ function OrdersDesk() {
     // that were missing take its place.
     // عمود العملة: الرقم في الملف كان بيطلع خام (`1064.97`) ومفيش حاجة تقول عملة إيه — ملف بيروح
     // لمحاسب بيبقى ناقص. نفس عمود الأوردر في `0313`، وEGP لما الصف مش حامل عملة.
-    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "العملة", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "القناة", "التاريخ"];
+    // «المحصّل» بين الإجمالي والمردود: صافي إيه لو مش عارف دخل كام؟ واللي مش مسجّل بيفضل فاضي، مش صفر.
+    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "العملة", "المحصّل", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "القناة", "التاريخ"];
     const body = rows.map((row) => {
       const total = row.total === null || row.total === undefined ? null : Number(row.total);
       const refunded = refunds.get(row.id) ?? 0;
-      const net = total === null ? null : roundMoney(total - refunded);
+      // «المحصّل» رقم لوحده، و«الصافي» = محصّل − مردود — نفس تعريف التقرير (`0324`) والمرتجعات،
+      // مش إجمالي − مردود. الإجمالي قيمة طلبات، مش فلوس دخلت.
+      const collected = row.cod_collected === null || row.cod_collected === undefined ? null : Number(row.cod_collected);
+      const net = collected === null ? null : roundMoney(collected - refunded);
       // One calculation for the money line, the same one the order's own page uses: the export used to keep
       // its own copy of the rule as string literals, so the file and the screen could disagree about the
       // same order.
@@ -532,6 +538,7 @@ function OrdersDesk() {
         row.governorate,
         total ?? "",
         row.currency ?? "EGP",
+        collected ?? "",
         refunded > 0 ? refunded : "",
         net ?? "",
         label,

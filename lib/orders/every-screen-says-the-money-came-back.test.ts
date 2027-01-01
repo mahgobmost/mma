@@ -27,7 +27,8 @@ describe("الفلوس اللي رجعت بتتقال في كل شاشة", () =>
   it("حالة الدفع في التصدير بتتحسب بالصافي، بنفس الدالة بتاعة صفحة الأوردر", () => {
     expect(list).toContain("paymentStateWithRefunds(");
     expect(order).toContain("paymentStateWithRefunds(");
-    expect(list).toContain("roundMoney(total - refunded)");
+    // الصافي بقى «محصّل − مردود» زي `0324` والتقرير، مش «إجمالي − مردود» — الإجمالي قيمة طلبات.
+    expect(list).toContain("roundMoney(collected - refunded)");
   });
 });
 

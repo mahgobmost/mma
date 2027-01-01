@@ -26,7 +26,10 @@ describe("أرقام الفورم", () => {
     expect(form).toContain('read("salePrice", "قبل الخصم", salePrice)');
     expect(form).toContain('read("lowStockAt", "تنبيه المخزون", lowStockAt)');
     expect(form).toContain('read("stock", "الكمية", stock)');
-    expect(form).toContain("مش رقم — اكتبه 349");
+    // الجملة نفسها انتقلت لمكان واحد (`lib/products/money-fields.ts`) اللي مسار الحفظ بيقرا منه،
+    // فالفورم بينده الدالة ومابيكرّرش النص.
+    expect(form).toContain("readMoneyInput(");
+    expect(readFileSync("lib/products/money-fields.ts", "utf8")).toContain("مش رقم — اكتبه 349");
     // The sentence is shown on the field itself, not only in the banner above the form.
     // السعر بقى بيمر على الحقل الموحّد: خطأ الفورم أو خطأ الرقم (الغموض/المدى)، والاتنين على الخانة.
     expect(form).toContain("error={fieldError.price ?? priceState.issue ?? null}");

@@ -310,6 +310,8 @@ export async function POST(request: Request) {
     rulesMirrored,
     settingsMirrored,
     sources: { rates: "shipping_rates", settings: "store_shipping_rules", page: "landing_pages.body.options" },
+    // اللي اتخزن فعلًا (من قراءة الصفحة بعد الحفظ)، عشان الشاشة تعرض الرقم ده بالظبط.
+    rates: stored,
     slug: after.slug,
     bodyLength: afterText.length,
   });
