@@ -24,7 +24,10 @@ export type Field = {
 };
 export type Planned = { key: string; label: string; value: number };
 
-export type Plan = { ok: true; planned: Planned[]; skipped: string[] } | { ok: false; problems: string[] };
+// `badKeys` هو اللي بيخلي الشاشة تعلّم الحقل الغلط: الرسالة لوحدها بتقول «فيه حاجة غلط» ومش بتقول فين.
+export type Plan =
+  | { ok: true; planned: Planned[]; skipped: string[] }
+  | { ok: false; problems: string[]; badKeys: string[] };
 
 /** Percent fields are the ones whose label carries the sign; a judge scores out of 100. */
 function isPercent(label: string): boolean {
@@ -33,6 +36,7 @@ function isPercent(label: string): boolean {
 
 export function planSettings(fields: Field[]): Plan {
   const problems: string[] = [];
+  const badKeys: string[] = [];
   const planned: Planned[] = [];
   const skipped: string[] = [];
   for (const field of fields) {
@@ -47,19 +51,22 @@ export function planSettings(fields: Field[]): Plan {
     const num = parseMoney(raw);
     if (num === null) {
       problems.push(`قيمة غير رقمية في «${field.label}».`);
+      badKeys.push(field.key);
       continue;
     }
     if (isPercent(field.label) && (num < 0 || num > 100)) {
       problems.push(`«${field.label}» لازم تكون بين 0 و100 — ${num} مش قيمة صالحة.`);
+      badKeys.push(field.key);
       continue;
     }
     if (num < 0) {
       problems.push(`«${field.label}» مش ممكن تكون بالسالب.`);
+      badKeys.push(field.key);
       continue;
     }
     planned.push({ key: field.key, label: field.label, value: num });
   }
-  if (problems.length) return { ok: false, problems };
+  if (problems.length) return { ok: false, problems, badKeys };
   return { ok: true, planned, skipped };
 }
 

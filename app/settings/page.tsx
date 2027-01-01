@@ -56,6 +56,8 @@ function Settings() {
   // Whether the message describes a save that partly landed. The banner title has to match the sentence:
   // «الحفظ ماحصلش» over a write that did land sends the merchant to save again for nothing.
   const [errorPartial, setErrorPartial] = useState(false);
+  // الحقول اللي التحقق رفضها. الرسالة بتقول «فيه حاجة غلط»، والحقل نفسه لازم يقول إنه هو.
+  const [badKeys, setBadKeys] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -137,8 +139,16 @@ function Settings() {
     const plan = planSettings(EDITABLE.map((item) => ({ key: item.key, label: item.label, raw: values[item.key] ?? "", emptyMeans: item.emptyMeans })));
     if (!plan.ok) {
       setError(plan.problems.join(" · "));
+      setBadKeys(plan.badKeys);
+      // الفوكس على أول حقل غلط: الرسالة فوق الشاشة، والحقل ممكن يكون تحت — والمستخدم بيدوّر بنفسه.
+      requestAnimationFrame(() => {
+        const first = document.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+        first?.focus();
+        first?.scrollIntoView({ block: "center", behavior: "smooth" });
+      });
       return;
     }
+    setBadKeys([]);
 
     setSaving(true);
     // What has already landed. Every refusal below names it, so «فشل» is only said when nothing moved.
@@ -234,7 +244,12 @@ function Settings() {
       />
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)", minWidth: 0 }}>
-        {error ? <Banner tone="error" title={errorPartial ? "الحفظ حصل جزئيًا" : "الحفظ ماحصلش"}>{error}</Banner> : null}
+        {/* `role="alert"` مش `status`: سبب الرفض لازم يتقري فورًا ويبقى موجود طول ما الحقل غلط. */}
+        {error ? (
+          <div role="alert">
+            <Banner tone="error" sticky title={errorPartial ? "الحفظ حصل جزئيًا" : "الحفظ ماحصلش"}>{error}</Banner>
+          </div>
+        ) : null}
         {notice ? <Banner tone="success" onClose={() => setNotice(null)}>{notice}</Banner> : null}
 
         {loading ? (
@@ -265,6 +280,9 @@ function Settings() {
                     onChange={(next) => setValues({ ...values, [item.key]: next })}
                     help={item.hint}
                     inputMode="numeric"
+                    // الحقل الغلط بيتعلّم (`aria-invalid`) وبيربط رسالته، مش نص أحمر في بانر بس.
+                    invalid={badKeys.includes(item.key)}
+                    error={badKeys.includes(item.key) ? error : undefined}
                   />
                 ))}
               </div>
