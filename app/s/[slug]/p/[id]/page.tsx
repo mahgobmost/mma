@@ -321,7 +321,7 @@ export default async function ProductPage({
                   press. The button is rendered whenever the product can be bought at all; the option she
                   picks carries the price. */}
               {price !== null || variants.some((variant) => variant.price !== null) ? (
-                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} currency={(row as { currency?: string | null }).currency ?? "EGP"} />
+                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} stock={row.stock} currency={(row as { currency?: string | null }).currency ?? "EGP"} />
               ) : null}
               {variants.length ? (
                 <p style={{ margin: "10px 0 0", fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>

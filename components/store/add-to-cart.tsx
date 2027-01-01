@@ -13,16 +13,22 @@ import { storePath } from "../../lib/store/slice";
 import { egp } from "../../lib/store/money";
 import { trackPixel } from "../../lib/store/track";
 import { saveCart } from "../../lib/store/cart-capture";
+import { addBlocked } from "../../lib/store/can-add";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
 
-export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null, currency = "EGP" }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null; /** The shop's own currency: a shop selling in dollars must not report EGP. */ currency?: string }) {
+export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null, currency = "EGP", stock = null }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null; /** The shop's own currency: a shop selling in dollars must not report EGP. */ currency?: string; /** What the shop counted. Null means it does not count stock for this product. */ stock?: number | null }) {
   const key = `mma-cart:${slug}`;
   const [count, setCount] = useState(0);
   // A product sold in sizes is not bought until a size is chosen: adding «the product» would leave the
   // shop guessing what to pack, and a line with no variant is refused by the server on purpose.
   const [chosen, setChosen] = useState<string | null>(variants.length === 1 ? variants[0]?.id ?? null : null);
   const soldOut = (variant: VariantChoice) => variant.stock !== null && variant.stock <= 0;
+  // المنتج اللي مخزونه صفر مايتضافش من هنا. الرف كان بيمنع وصفحة المنتج كانت بتسمح — فالصفحة كانت
+  // بتقول «ضيفه للسلة» فوق و«الخيار ده خلص» تحت في نفس الوقت، والسطر يدخل السلة من غير تحذير.
+  const block = addBlocked({ stock, hasVariants: variants.length > 0, chosen });
+  const noStock = block === "sold_out";
+  const closed = block !== null;
 
   useEffect(() => {
     try {
@@ -34,6 +40,8 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
 
   const add = () => {
     if (variants.length && !chosen) return;
+    // السيرفر بيرفض الصنف اللي مخزونه صفر (`409 sold_out`)، فالسلة في المتصفح ماتوعدش بحاجة هتترفض.
+    if (noStock) return;
     let lines: ReturnType<typeof normalizeCart> = [];
     try {
       lines = normalizeCart(JSON.parse(localStorage.getItem(key) ?? "[]"));
@@ -104,11 +112,16 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
       <button
         type="button"
         onClick={add}
-        disabled={variants.length > 0 && !chosen}
-        style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: variants.length && !chosen ? "not-allowed" : "pointer", opacity: variants.length && !chosen ? 0.55 : 1 }}
+        disabled={closed}
+        style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
       >
-        {variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit)}` : "ضيفه للسلة"}
+        {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit)}` : "ضيفه للسلة"}
       </button>
+      {noStock ? (
+        <span role="status" style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>
+          المخزون صفر — بيتفعّل لما يترجع في المخزون.
+        </span>
+      ) : null}
       {count > 0 ? (
         <Link href={storePath(slug, "cart")} style={{ color: theme.accent, fontWeight: 700, fontSize: 14, textDecoration: "none" }} data-cart-link>
           السلة ({count}) ←
