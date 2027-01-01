@@ -42,6 +42,8 @@ type Totals = {
   /** collected − refunded. Null when the refunds could not be read. */
   netCollected: number | null;
   refundsUnknown: boolean;
+  /** مرتجعات لسه الفلوس مااردّتش: عدد ومبلغ. مش متخصومة من المحصّل. Null = مش مقاس. */
+  pendingRefunds: { count: number; amount: number; unmeasured: number } | null;
 };
 type Report = {
   ok: boolean;
@@ -286,6 +288,17 @@ function ReportView() {
                     ? "المرتجعات مش مقروءة، فالصافي مش معروف"
                     : `اتحصّل ${money(totals.deliveredRevenue)} − مردود ${money(totals.refunded)}${totals.refundUnmeasured > 0 ? ` · ${totals.refundUnmeasured.toLocaleString("en-US")} مرتجع من غير مبلغ` : ""}`}
                 </div>
+                {/* رقم جديد على شاشة فلوس لازم يبقى جنب الرقم اللي بيفسّره: «مستني رد مبلغ» جوّه كارت
+                    المردود، مش كارت لوحده. والجملة الصريحة بتمنع قراءته كخصم — لسه مااتردّش. */}
+                {totals.pendingRefunds && totals.pendingRefunds.count > 0 ? (
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 6 }} data-pending-refunds>
+                    <div>
+                      مستني رد مبلغ · {totals.pendingRefunds.count.toLocaleString("en-US")} · {money(totals.pendingRefunds.amount)}
+                      {totals.pendingRefunds.unmeasured > 0 ? ` · ${totals.pendingRefunds.unmeasured.toLocaleString("en-US")} من غير مبلغ` : ""}
+                    </div>
+                    <div style={{ marginTop: 2 }}>لسه ماتخصمش من المحصّل — لسه مااتردّش</div>
+                  </div>
+                ) : null}
               </Card>
               <Card title="ملغية ومرتجعة">
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>

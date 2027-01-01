@@ -6,6 +6,7 @@ export type RefundRead = { order_id: string | null; amount: number | null };
 
 type Chain = PromiseLike<{ data: unknown; error: { message: string } | null }> & {
   eq: (column: string, value: string) => Chain;
+  neq: (column: string, value: string) => Chain;
   gte: (column: string, value: string) => Chain;
   lt: (column: string, value: string) => Chain;
   in: (column: string, values: string[]) => Chain;
@@ -72,4 +73,41 @@ export async function loadSalesRefunds(
     rows = error ? [] : ((all.data ?? []) as RefundRead[]).filter((row) => row.order_id !== null && inWindow.has(row.order_id));
   }
   return { rows, error, byOrder: refundsByOrder(rows) };
+}
+
+/**
+ * «مستني رد مبلغ»: مرتجع وصل أو اتوافق عليه ولسه الفلوس مااردّتش.
+ *
+ * **مش خصم.** لسه مااتردّش، فمابيتخصمش من المحصّل — الرقم ده بيقول اللي جاي، والخصم بيحصل لحظة ما
+ * الحالة تبقى `refunded`. والنافذة نفسها: نافذة **الأوردر**، مش تاريخ تسجيل المرتجع.
+ *
+ * قراية فشلت = `value: null` («مش مقاس»)، مش صفر: سطر بيقول «مفيش» وهو مش عارف أسوأ من سطر غايب.
+ */
+export type PendingRefunds = { count: number; amount: number; unmeasured: number };
+
+export async function loadPendingRefunds(
+  reader: RefundReader,
+  workspaceId: string,
+  from: Date,
+  until: Date,
+): Promise<{ value: PendingRefunds | null; error: string | null }> {
+  const read = await reader
+    .from("store_returns")
+    .select("order_id,amount,landing_orders!inner(created_at)")
+    .eq("workspace_id", workspaceId)
+    .neq("status", "refunded")
+    .gte("landing_orders.created_at", from.toISOString())
+    .lt("landing_orders.created_at", until.toISOString());
+  if (read.error) return { value: null, error: read.error.message };
+  const rows = (read.data ?? []) as RefundRead[];
+  const amount = rows.reduce((sum, row) => sum + (typeof row.amount === "number" && Number.isFinite(row.amount) ? Number(row.amount) : 0), 0);
+  return {
+    value: {
+      count: rows.length,
+      amount: Math.round(amount * 100) / 100,
+      // مرتجع لسه مااتحدّدش مبلغه: بيتعدّ، ومش بيتحسب صفر.
+      unmeasured: rows.filter((row) => typeof row.amount !== "number").length,
+    },
+    error: null,
+  };
 }

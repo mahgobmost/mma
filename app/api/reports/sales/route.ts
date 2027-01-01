@@ -19,7 +19,7 @@ import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
 import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
 import { SALES_CSV_HEADER, salesCsvCell as csvCell, salesCsvCells, salesDayKey as dayKey } from "@/lib/reports/sales-csv";
-import { loadSalesRefunds, type RefundReader } from "@/lib/reports/sales-refunds";
+import { loadPendingRefunds, loadSalesRefunds, type RefundReader } from "@/lib/reports/sales-refunds";
 import { reportFromAggregate, type AggregateReport } from "@/lib/reports/sales-aggregate";
 import { keysetFilter, readAllKeyset } from "@/lib/reports/keyset";
 import { csvStream } from "../csv-export";
@@ -160,6 +160,9 @@ export async function GET(request: Request) {
   const refundError = refundRead.error;
   // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
   const refunds = refundError ? null : refundedSum(windowRefunds as RefundRow[]);
+  // «مستني رد مبلغ»: مرتجع وصل ولسه الفلوس مااردّتش. مش متخصوم من المحصّل — الرقم بيقول اللي جاي.
+  const pendingRead = await loadPendingRefunds(sb as unknown as RefundReader, workspace.id, from, until);
+  const pendingRefunds = pendingRead.value;
   const refundedByOrder = refundRead.byOrder;
 
   // A format the route does not implement used to fall through to the JSON report: `format=pdf`
@@ -393,6 +396,8 @@ export async function GET(request: Request) {
       refundUnmeasured: refunds?.unmeasured ?? 0,
       netCollected: refunds === null ? null : netOfRefunds(collected.value, refunds.value),
       refundsUnknown: refunds === null,
+      // المرتجعات اللي لسه الفلوس مااردّتش: عدد ومبلغ، ومش متخصومين من المحصّل.
+      pendingRefunds,
     },
     days: dayList,
     governorates: byKey(governorates),
