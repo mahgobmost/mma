@@ -434,6 +434,9 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           .from("landing_orders")
           .select("id,order_no,name,phone,total,bundle,status,created_at,product_id,variant_id,quantity")
           .eq("workspace_id", workspaceId)
+          // المؤرشف مابيتعرضش في أي قايمة اختيار: أوردر متأرشف اتسحب من الشاشة عشان يخلص، ووجوده في
+          // قايمة «سجّل مرتجع» بيرجّعه للشغل من غير ما حد يطلبه.
+          .is("archived_at", null)
           .order("created_at", { ascending: false })
           .limit(10);
         setRecent((read.error ? [] : (read.data ?? [])) as OrderHit[]);

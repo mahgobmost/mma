@@ -12,7 +12,8 @@ const page = readFileSync("app/returns/page.tsx", "utf8");
 describe("بداية المرتجع", () => {
   it("فيه قايمة بآخر أوردرات المتجر قبل أي كتابة", () => {
     expect(page).toMatch(/const \[recent, setRecent\]/);
-    expect(page).toMatch(/from\("landing_orders"\)[\s\S]{0,320}eq\("workspace_id", workspaceId\)[\s\S]{0,120}limit\(10\)/);
+    // نفس القايمة، ومعاها استبعاد المؤرشف — أوردر متأرشف مابيرجعش للشغل من قايمة اختيار.
+    expect(page).toMatch(/from\("landing_orders"\)[\s\S]{0,400}eq\("workspace_id", workspaceId\)[\s\S]{0,400}is\("archived_at", null\)[\s\S]{0,400}limit\(10\)/);
     expect(page).toMatch(/آخر أوردرات المتجر/);
   });
 

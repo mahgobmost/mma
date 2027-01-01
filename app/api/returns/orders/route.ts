@@ -29,6 +29,8 @@ export async function GET(request: Request) {
     .from("landing_orders")
     .select("id,order_no,name,phone,total,bundle,status,created_at,product_id,variant_id,quantity")
     .or(`phone.ilike.%${q}%,name.ilike.%${q}%${/^\d+$/.test(q) ? `,order_no.eq.${Number(q)}` : ""}`)
+    // نفس القاعدة على البحث: المؤرشف مش في قايمة الاختيار.
+    .is("archived_at", null)
     .order("created_at", { ascending: false })
     .limit(10);
 
