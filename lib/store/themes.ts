@@ -57,7 +57,10 @@ export type StoreTheme = {
 // loads: IBM Plex Sans Arabic comes from the stylesheet in app/layout.tsx. Naming a font nobody
 // fetches is how a page ends up asking for a face the browser does not have and painting the
 // fallback, which reads as «the theme does not work».
-const ARABIC = '"Bricolage Grotesque", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif';
+// العائلة الأولى لازم تكون عائلة معرّفة في `app/fonts.css`. اللي كان هنا ("Bricolage Grotesque") مش
+// معرّفة عندنا خالص: المتصفح بيطلبها، مابيلاقيهاش، ويقع على system-ui — يعني كل المتاجر كانت بتترسم
+// بخط النظام وإحنا فاكرين إننا بنرسم بخط تاني.
+const ARABIC = '"Almarai", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif';
 // Two faces, not one: the storefront sets its titles in Alexandria — a geometric Arabic display face
 // with real weight at 700 and 800 — and its paragraphs in IBM Plex Sans Arabic, which is drawn for
 // long reading at 16px. One face for both is what made the shop look like a form: the title and the
@@ -68,7 +71,14 @@ const ACCENT = "#c2185b";
 const PAPER = "#faf6f2";
 const CARD = "#fefbf8";
 const SOFT = "#fdf2f5";
-const DISPLAY = '"Bricolage Grotesque", "IBM Plex Sans Arabic", system-ui, sans-serif';
+const DISPLAY = '"Cairo", "Almarai", system-ui, sans-serif';
+
+// كل ثيم بخطه: الخطوط دي كلها متحمّلة من `/fonts` (شوف `app/fonts.css`)، فاسم خط مش موجود عندنا
+// بيقع على البديل وبيقرا كأن «الثيم مش شغّال». الأسماء هنا لازم تطابق العائلة في `fonts.css` بالحرف.
+const SERIF = '"El Messiri", "IBM Plex Sans Arabic", serif';
+const TAJAWAL = '"Tajawal", "IBM Plex Sans Arabic", system-ui, sans-serif';
+const REadex = '"Readex Pro", "IBM Plex Sans Arabic", system-ui, sans-serif';
+const BALOO = '"Baloo Bhaijaan 2", "IBM Plex Sans Arabic", system-ui, sans-serif';
 
 export const THEMES: Record<string, StoreTheme> = {
   prestige: {
@@ -81,13 +91,13 @@ export const THEMES: Record<string, StoreTheme> = {
     paper: PAPER,
     card: CARD,
     soft: SOFT,
-    accent: ACCENT,
-    accentInk: "#ffffff",
+    accent: "#2b2326",
+    accentInk: "#faf6f2",
     radius: 2,
     gutter: 36,
     maxWidth: 1920,
     font: ARABIC,
-    fontDisplay: DISPLAY,
+    fontDisplay: SERIF,
     // Measured against the theme's own demo shop: a full-bleed picture hero with the words on it, four
     // cards across at 1440, tight leading, and small uppercase labels tracked wide.
     h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
@@ -109,13 +119,13 @@ export const THEMES: Record<string, StoreTheme> = {
     paper: PAPER,
     card: CARD,
     soft: SOFT,
-    accent: ACCENT,
+    accent: "#d97706",
     accentInk: "#ffffff",
     radius: 2,
     gutter: 36,
     maxWidth: 1920,
-    font: ARABIC,
-    fontDisplay: DISPLAY,
+    font: TAJAWAL,
+    fontDisplay: TAJAWAL,
     h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
     h2: { size: 36, line: 1.15, weight: 700 },
     label: { size: 10, weight: 700, letter: "1.4px", transform: "none" },
@@ -135,13 +145,13 @@ export const THEMES: Record<string, StoreTheme> = {
     paper: PAPER,
     card: CARD,
     soft: SOFT,
-    accent: ACCENT,
+    accent: "#0f766e",
     accentInk: "#ffffff",
     radius: 2,
     gutter: 36,
     maxWidth: 1920,
-    font: ARABIC,
-    fontDisplay: DISPLAY,
+    font: REadex,
+    fontDisplay: REadex,
     h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
     h2: { size: 36, line: 1.15, weight: 700 },
     label: { size: 10, weight: 700, letter: "1.4px", transform: "none" },
@@ -164,13 +174,13 @@ export const THEMES: Record<string, StoreTheme> = {
     paper: PAPER,
     card: CARD,
     soft: SOFT,
-    accent: ACCENT,
+    accent: "#2563eb",
     accentInk: "#ffffff",
     radius: 2,
     gutter: 36,
     maxWidth: 1920,
-    font: ARABIC,
-    fontDisplay: DISPLAY,
+    font: BALOO,
+    fontDisplay: BALOO,
     h1: { size: 128, line: 0.96, weight: 400, letter: "-0.04em" },
     h2: { size: 36, line: 1.15, weight: 700 },
     label: { size: 10, weight: 700, letter: "1.4px", transform: "none" },

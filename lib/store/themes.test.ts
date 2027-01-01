@@ -35,12 +35,12 @@ describe("store themes", () => {
     expect(names.size).toBe(THEME_ORDER.length);
   });
 
-  it("never paints a pure white page, and the six originals keep their one accent", () => {
-    // The six the shop started with share one identity on purpose; the library looks are allowed their
-    // own palettes, and that is the whole point of them. What no look may do is paint #ffffff: a shop
-    // page on pure white reads as a form.
+  it("never paints a pure white page, and every look has its own accent", () => {
+    // الأصل: الستة الأصليين كانوا بيتشاركوا نفس الأكسنت «كهوية واحدة». ده اتقاس على الحي كعيب: أربعة
+    // ثيمات مختلفة على نفس المتجر طلّعوا نفس `rgb(194,24,91)` ونفس الخط، فاختيار الثيم مكانش بيعمل
+    // حاجة. الأكسنت بقى مختلف لكل ثيم، واللي مايجوزش هو #ffffff: صفحة متجر على أبيض ناصع بتقرا كفورم.
     const originals = THEME_ORDER.filter((id) => !NEW_THEME_IDS.includes(id));
-    expect(new Set(originals.map((id) => (ALL_THEMES[id] ?? DEFAULT_THEME)?.accent)).size).toBe(1);
+    expect(new Set(originals.map((id) => (ALL_THEMES[id] ?? DEFAULT_THEME)?.accent)).size).toBe(originals.length);
     for (const id of THEME_ORDER) {
       const theme = ALL_THEMES[id] ?? DEFAULT_THEME;
       expect(theme.paper.toLowerCase(), `${id}.paper`).not.toBe("#ffffff");
