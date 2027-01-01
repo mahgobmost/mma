@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeStatus, stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 import { collectedInput, paymentAfterCollection } from "../../../../lib/cod/collection";
+import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
@@ -130,6 +131,13 @@ export async function POST(request: Request) {
     // came in before it must not overwrite it.
     const payment = paymentAfterCollection(collected.amount, requestedPayment, current.payment_status);
     if (payment) patch.payment_status = payment;
+  }
+
+  // أوردر رجع والفلوس لسه مسجّلة «مدفوع»: الاسترداد بقى مستحق. من غير السطر ده الصف بيفضل `paid`
+  // والتقرير بيحسب الـ414 إيراد على أوردر رجع. `refunded` مسجّل يدويًا بيفضل زي ما هو.
+  if (patch.status) {
+    const afterReturn = paymentAfterReturn(String(patch.status), typeof patch.payment_status === "string" ? patch.payment_status : current.payment_status);
+    if (afterReturn) patch.payment_status = afterReturn;
   }
 
   // تاريخ التحصيل: التحصيل اللي من غير تاريخ رقم مش قابل للمراجعة — التاجر مش عارف الفلوس دخلت امتى.

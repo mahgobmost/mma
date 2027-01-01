@@ -15,6 +15,7 @@ import { Shell } from "@/components/shell";
 import { nextStatuses } from "@/lib/cod/lifecycle";
 import { collectedInput, wholePounds } from "@/lib/cod/collection";
 import { moneyState } from "@/lib/validation/money-field";
+import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { collectedAmountOf, isCollectedStatus, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
 import {
   NOT_RECORDED,
@@ -173,6 +174,8 @@ function OrderPage() {
   const [flags, setFlags] = useState<CustomerFlags>({ blocked: false, spam: false });
   // What was paid back against this order. The order row only knows what came in; the refund is a row
   // of its own, and a screen that does not read it shows cash the shop already handed back.
+  // سؤال الاسترداد بعد الإرجاع: الأوردر اللي رجع وفيه فلوس محصّلة مابيسيبش الصف «مدفوع» بصمت.
+  const [refundAsk, setRefundAsk] = useState<{ amount: number | null } | null>(null);
   const [refunds, setRefunds] = useState<RefundRow[]>([]);
   const [refundsUnknown, setRefundsUnknown] = useState(false);
 
@@ -322,7 +325,15 @@ function OrderPage() {
         return;
       }
       setOrder({ ...order, status: json.to ?? next });
-      setNote("اتغيّرت الحالة");
+      // الفلوس اللي اتحصّلت من أوردر رجع مستحقة الرجوع: السؤال بيتسأل هنا مرة واحدة، والحالة بتوصل
+      // `refund_pending` من السيرفر (مش من الشاشة) فمفيش صف بيفضل «مدفوع» ورا ضهر حد.
+      if (paymentAfterReturn(json.to ?? next, order.payment_status) === "refund_pending") {
+        setNote("اتغيّرت الحالة");
+        // المبلغ اللي دخل فعلًا؛ لو مش معروف مابنكتبش صفر — السؤال بيتسأل من غير رقم.
+        setRefundAsk({ amount: typeof order.cod_collected === "number" ? order.cod_collected : null });
+      } else {
+        setNote("اتغيّرت الحالة");
+      }
       await load();
     } catch (caught) {
       setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
@@ -831,6 +842,13 @@ function OrderPage() {
               }
             />
 
+            {/* الاسترداد المستني بيفضل مكتوب على الأوردر — مش إشعار بيمر ويتنسي. */}
+            {order?.payment_status === "refund_pending" ? (
+              <Banner tone="warning">
+                {`مستني استرداد${typeof order?.cod_collected === "number" ? ` ${amountCell(order.cod_collected)}` : ""} للعميل — الأوردر مش بيتحسب إيراد لحد ما الاسترداد يتسجّل من صفحة المرتجعات.`}
+              </Banner>
+            ) : null}
+
             {note ? (
               <Banner
                 // The tone follows the sentence: something that failed is red, something that was saved is
@@ -1185,6 +1203,30 @@ function OrderPage() {
               </div>
             </>
         ) : null}
+        <Modal
+          open={Boolean(refundAsk)}
+          title="رجّعت الفلوس للعميل؟"
+          onClose={() => setRefundAsk(null)}
+          footer={
+            <>
+              <Button kind="secondary" onClick={() => setRefundAsk(null)}>لسه مرجعتش</Button>
+              <Button
+                onClick={() => {
+                  setRefundAsk(null);
+                  // الاسترداد بيتسجّل من صفحة المرتجعات — هي اللي بتقيس المبلغ المسموح وتمنع الزيادة.
+                  window.location.href = "/returns";
+                }}
+              >
+                أيوه، سجّل الاسترداد
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: "grid", gap: 10, fontSize: 13, lineHeight: 1.9 }}>
+            <span>{`الأوردر رجع وفيه ${refundAsk?.amount != null ? `${amountCell(refundAsk.amount)} اتحصّلت` : "فلوس اتحصّلت"}. الحالة بقت «في انتظار الاسترداد» — والأوردر مش بيتحسب إيراد لحد ما الاسترداد يتسجّل.`}</span>
+            <span>«لسه مرجعتش» بيسيب الاسترداد مستني على الأوردر، والسطر ده بيفضل ظاهر عليه.</span>
+          </div>
+        </Modal>
         <Modal
           open={cancelling}
           title="إلغاء الأوردر"
