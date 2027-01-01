@@ -231,7 +231,7 @@ export async function ensureAgentChain(
       .update({ source_text: fill.prompt })
       .eq("id", fill.versionId)
       .select("id");
-    if (wrote.error || !(wrote.data ?? []).length) return empty("write");
+    if (wrote.error || !(wrote.data ?? []).length) return empty("write", wrote.error?.message ?? "تحديث agent_versions رجع صفر صف");
     filled.push(fill.key);
   }
 

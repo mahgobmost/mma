@@ -326,8 +326,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "agents_read_failed", message: "مقدرناش نقرا الوكلاء — جرّب تاني." }, { status: 500 });
   }
   if (chain.error === "write") {
+    // الرسالة القديمة كانت بتقول «جرّب من حساب صاحب المساحة» — واللي بيدوس **هو صاحب المساحة**.
+    // نصيحة مستحيلة أسوأ من مفيش نصيحة: بتخلي المالك يدوّر على حساب تاني مش موجود. دلوقتي السبب
+    // الحقيقي (رد القاعدة) بيتقال زي ما هو، والعملية اللي فشلت بتتسمّى.
+    console.error("[runs] تجهيز الوكلاء فشل", chain.detail ?? "(مفيش تفصيل)");
     return NextResponse.json(
-      { ok: false, code: "agents_not_seeded", message: "مقدرناش نجهّز وكلاء المشروع — الصلاحية منعت الكتابة. جرّب من حساب صاحب المساحة." },
+      {
+        ok: false,
+        code: "agents_not_seeded",
+        detail: chain.detail ?? null,
+        message: `مقدرناش نجهّز وكلاء المشروع: إنشاء صف في «agent_definitions» أو «agent_versions» اترفض${
+          chain.detail ? ` — القاعدة قالت: ${chain.detail}` : ""
+        }. ده مش دور حسابك: الكتابة دي على الجدولين للمالك، واللي بيدوس هنا هو المالك.`,
+      },
       { status: 403 },
     );
   }
