@@ -440,6 +440,14 @@ export default function ThemesPage() {
       return;
     }
     const record = parsed as { theme?: string; overrides?: Record<string, unknown> };
+    // اسم ثيم مش موجود كان بيتقبل في السكوت وبيتطبّق ثيم تاني — والمستخدم فاكر إنه طبّق اللي كتبه.
+    // الرفض بيقول الأسماء المتاحة بدل ما يخمّن.
+    const asked = typeof record.theme === "string" ? record.theme.trim() : "";
+    if (asked && !ALL_THEMES[asked as ThemeId]) {
+      const names = THEME_ORDER.map((id) => `${ALL_THEMES[id]?.name ?? id} (${id})`).join(" · ");
+      setNote(`مفيش ثيم بالاسم «${asked}». الأسماء المتاحة: ${names}`);
+      return;
+    }
     const nextTheme = themeById(record.theme).id as ThemeId;
     const nextOverrides: Record<string, string | number> = {};
     for (const [key, value] of Object.entries(record.overrides ?? {})) {
@@ -725,7 +733,7 @@ export default function ThemesPage() {
               </button>
             </div>
             <details>
-              <summary style={{ fontSize: 13, fontWeight: 700, cursor: "pointer" }}>استيراد ثيم من ملف</summary>
+              <summary style={{ fontSize: 13, fontWeight: 700, cursor: "pointer" }}>لصق ثيم (JSON)</summary>
               <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                 <textarea
                   value={importText}
@@ -734,8 +742,9 @@ export default function ThemesPage() {
                   style={{ minHeight: 90, minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: 10, fontSize: 13, direction: "ltr" }}
                 />
                 <button type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-                  طبّقي الملف
+                  طبّق الـJSON
                 </button>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>لصق نص بس — مفيش رفع ملف من هنا.</span>
               </div>
             </details>
           </section>
