@@ -23,6 +23,7 @@ import { blockingMissing } from "../../../lib/runs/input-gate";
 import { retryMessage } from "../../../lib/runs/retry-reason";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { suggestionRow } from "../../../lib/runs/suggestions";
+import { honestClaims } from "../../../lib/runs/claims";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
@@ -341,7 +342,8 @@ export async function POST(request: Request) {
         organization_id: row.organization_id,
         project_id: projectId,
         run_stage_id: stageId,
-        claims: output.facts ?? [],
+        // الادعاء اللي مصدره حقل لازم الحقل يقول الكلام ده فعلًا (`claims.ts`).
+        claims: honestClaims(output.facts ?? [], brandBrain) as never,
         missing: output.missing_information ?? [],
         assumptions: output.assumptions ?? [],
         body: output.summary ?? "",

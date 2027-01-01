@@ -5,6 +5,8 @@
 // عشان تفضل معروضة لحد ما يتقرر فيها.
 import { fieldLabel } from "../brand-brain/labels";
 
+const TAG_OK = new Set(["fact", "inference", "assumption", "missing"]);
+
 export type SuggestionInput = { field: string; current: string; proposed: string; why: string; tag?: string | null; confidence?: unknown; source?: string | null };
 
 export type SuggestionRow = {
@@ -37,7 +39,9 @@ export function suggestionRow(suggestion: SuggestionInput): SuggestionRow {
     field_label_ar: fieldLabel(suggestion.field),
     current_value: String(suggestion.current ?? "").trim() || null,
     suggested_value: proposed.slice(0, 2000),
-    tag: suggestion.tag ?? null,
+    // القيد في `0288` بيقبل حروف صغيرة بس (`fact/inference/assumption/missing`) — الوسم بيتهبط للحالة دي
+    // وإلا الإدخال بيترفض والاقتراح بيضيع في السكوت.
+    tag: TAG_OK.has(String(suggestion.tag ?? "").toLowerCase()) ? String(suggestion.tag).toLowerCase() : "inference",
     confidence: confidencePercent(suggestion.confidence),
     source_note: (suggestion.source ?? suggestion.why ?? "").toString().trim().slice(0, 500) || null,
   };
