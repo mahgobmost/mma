@@ -21,6 +21,12 @@ describe("ترتيب الحقول في العقد", () => {
     for (const field of ["summary", "business_goal", "reasoning"]) expect(OUTPUT_FIELDS).toContain(field);
   });
 
+  it("وbrand_brain_updates بدري قبل القوايم الطويلة", () => {
+    // اللي المراحل اللي بعده بتقراه مايضيعش في القطع.
+    expect(contract).toContain("brand_brain_updates بعدهم مباشرة");
+    expect(contract).toContain("facts, recommendations, sources");
+  });
+
   it("والقاعدة على السلسلة كلها، مش مرحلة واحدة", () => {
     // السطر مكتوب في العقد المشترك اللي كل مرحلة بتاخده.
     const at = execute.indexOf("قبل أي قائمة");

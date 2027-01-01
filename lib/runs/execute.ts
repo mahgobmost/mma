@@ -717,6 +717,10 @@ export function contractInstruction(agentKey?: string): string {
     // الرد بيتقطع عند سقف التوكنز، واللي بيضيع هو آخر الكائن. الحقول الإلزامية النصية لازم تبقى في الأول
     // عشان القطع ياخد القوايم مش الحقول اللي بدونها المرحلة بتترفض.
     "اكتب الحقول الإلزامية النصية (summary, business_goal, reasoning) الأول وقبل أي قائمة — لو الرد اتقطع، اللي يضيع يبقى قائمة مش حقل إلزامي.",
+    // `brand_brain_updates` كان في آخر الكائن، فالقطع بياخده — والبوابة بتقيس عليه (`messaging.tagline` في
+    // agent_11 مثلًا) فالمخرج بيترفض والمرحلة بتعيد الشغل كله. كتابته بدري بتحفظ اللي المراحل اللي بعده
+    // بتقراه.
+    "اكتب brand_brain_updates بعدهم مباشرة وقبل القوايم الطويلة (facts, recommendations, sources) — الحقول اللي المراحل اللي بعدك بتقراها ماتضيعش في القطع.",
     "A claim with no source is ASSUMPTION or MISSING, never FACT.",
     "Optional but expected: self_critique — an object answering the seven questions in words:",
     "understood, frameworks, evidence, hallucination, brand_voice, business_goal, alternative.",
