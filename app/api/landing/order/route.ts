@@ -211,6 +211,8 @@ export async function POST(request: Request) {
   // the referrer is the only honest source for "came from". Nothing here is inferred when the header
   // is absent — the column stays null and the screen says «مش متسجل».
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
+  // هيدر الحافة، مش هيدر العميل: `x-forwarded-for` بيتكتب من الزائر، فالحد كان بيتلوي بيه.
+  const ip = header("cf-connecting-ip") || null;
   const country = header("cf-ipcountry").toLowerCase();
   // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
   // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
@@ -262,6 +264,9 @@ export async function POST(request: Request) {
       discount,
       ...(coupon ? { coupon_code: coupon.code } : {}),
       ...(notes ? { notes } : {}),
+      // الشبكة اللي الأوردر جاي منها: `order_place` بيعدّ عليها حد الأوردرات لكل IP، ومن غيرها بيعدّ
+      // صفر للأبد. البلد كان بيتسجل والـIP لأ — نص الحد شغال.
+      ...(ip ? { ip } : {}),
       ...(country ? { ip_country: country } : {}),
       ...(referrerHost ? { session_source: referrerHost } : {}),
       first_seen_at: new Date().toISOString(),

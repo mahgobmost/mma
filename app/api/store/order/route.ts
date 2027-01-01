@@ -212,6 +212,9 @@ export async function POST(request: Request) {
   // and the network limit counts nothing here: it would look at zero rows forever and report a clean
   // pass. The phone limit is per customer; this one is the only limit a bot changing numbers meets.
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
+  // الشبكة اللي الأوردر جاي منها: `order_place` بيعدّ عليها حد الأوردرات لكل IP، ومن غيرها بيعدّ صفر
+  // للأبد. الهيدر ده بتكتبه حافة Cloudflare، والزائر مايقدرش يزوّره.
+  const ip = header("cf-connecting-ip") || null;
   // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
   // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
 
@@ -256,6 +259,7 @@ export async function POST(request: Request) {
       fee: money.fee,
       quantity: Math.floor(quantity),
       unit_price: roundMoney(money.unit),
+      ...(ip ? { ip } : {}),
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.

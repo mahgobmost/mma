@@ -30,16 +30,19 @@ describe("every order route counts its orders", () => {
     const source = readFileSync(join(root, route), "utf8");
     expect(source, "the order is placed by the function").toContain('rpc("order_place"');
     expect(source, "the route no longer counts by itself").not.toContain("orderThrottle");
-    // الاتصال بقى بيتقرا جوه الدالة من هيدر الحافة، مش من الصف اللي بيتبعت.
-    expect(source, "the connection is read by the function, not sent").not.toContain("cf-connecting-ip");
+    // **تصحيح 2027-01-01:** الحارس ده كان بيثبت العكس — إن الدالة بتقرا الاتصال من هيدر الحافة والراوت
+    // مابيبعتش `ip`. والدالة في الحقيقة بتقرا `p_row->>'ip'` (سطر ٦٤ في `0272`)، والراوت ماكانش بيبعتها،
+    // فالحد لكل شبكة كان بيعدّ صفر للأبد ويقول «نضيف». القياس على الحي أثبت ده: حد الموبايل اشتغل
+    // والسابع اترفض، وحد الشبكة ما اشتغلش.
+    expect(source, "the connection is sent on the row, from the edge header").toContain("cf-connecting-ip");
     // The row that reaches the function has to carry the connection: the cart builds it as `order` and
     // passes it as `p_row`, so the check is that both exist in the same file — a route that reads the
     // header and never puts it on the row counts one bucket for the whole world.
     expect(source, "the row is handed to the function").toMatch(/p_row:/);
     // الرقم بيتقرا من هيدر الحافة بس. `x-forwarded-for` كان احتياطي والزائر يكتبه، فحد الأوردرات
     // ماكانش بيشتغل على اللي بيغيّر الرقم كل مرة.
-    // الصف مبقاش بيحمل `ip` خالص: الدالة بتقرا الاتصال من هيدر الحافة، فالرقم مايتكتبش من العميل.
-    expect(source, "the row no longer carries an ip").not.toContain("ip: clientIp");
+    // الصف بيحمل `ip`، والقيمة من هيدر الحافة بس — مش `clientIp` اللي كان بيتكتب من العميل.
+    expect(source, "the row carries the edge ip, not a client-supplied one").not.toContain("ip: clientIp");
     expect(source, "the spoofable fallback is gone").not.toMatch(/header\("x-forwarded-for"\)/);
     // The limit's answer moved into the shared failure reader (`lib/orders/place`): the route has to
     // hand its reply to it, and the 429 is the reader's. Both halves are checked, because a route that

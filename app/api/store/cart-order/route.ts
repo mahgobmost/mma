@@ -310,6 +310,10 @@ export async function POST(request: Request) {
         pricing.lines.length === 1 && typeof pricing.lines[0]?.unit === "number" && Number.isFinite(pricing.lines[0]?.unit)
           ? roundMoney(pricing.lines[0]!.unit)
           : null,
+      // الشبكة اللي الأوردر جاي منها. `order_place` بيقراها من `p_row->>'ip'`، ومن غيرها الحد لكل IP
+      // بيعدّ صفر للأبد — الحد شغال، واللي بيعدّه فاضي. الهيدر ده بتكتبه حافة Cloudflare، والعميل مايقدرش
+      // يزوّره.
+      ip: header("cf-connecting-ip") || null,
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.
