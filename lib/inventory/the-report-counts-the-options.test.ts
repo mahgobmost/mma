@@ -96,3 +96,13 @@ describe("قيمة الرف", () => {
     expect(route).toContain("stockValue(countedRows.map(");
   });
 });
+
+// «محسوبة على ١ صنف من ٠»: المقام كان `tracked` (المعدود بالكامل) والبسط `valuedProducts` — رقمين من
+// حسابين مختلفين تحت بعض. الجملة بقت تقول المقيّم بس، واللي مش مسجّل ليه سطره فوق.
+describe("جملة تغطية القيمة", () => {
+  it("مفيش مقام من رقم تاني", () => {
+    const page = readFileSync(join(process.cwd(), "app/reports/inventory/page.tsx"), "utf8");
+    expect(page).toContain("صنف مقيّم");
+    expect(page).not.toContain("} صنف من {totals.tracked");
+  });
+});

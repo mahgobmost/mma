@@ -218,7 +218,7 @@ function ReportView() {
                 ) : null}
                 {totals.value !== null && (totals.valuedProducts ?? 0) > 0 ? (
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 2 }}>
-                    محسوبة على {(totals.valuedProducts ?? 0).toLocaleString("en-US")} صنف من {totals.tracked.toLocaleString("en-US")}.
+                    محسوبة على {(totals.valuedProducts ?? 0).toLocaleString("en-US")} صنف مقيّم.
                   </div>
                 ) : null}
               </Card>
