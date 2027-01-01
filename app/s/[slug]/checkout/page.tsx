@@ -16,7 +16,7 @@ import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../components/store/shell";
 import { StorePixels } from "../../../../components/store/pixels";
-import { storePixels } from "../../pixels";
+import { storeCurrency, storePixels } from "../../pixels";
 import CartClient from "../../../../components/store/cart-client";
 import { PixelEvent } from "../../../../components/store/pixel-event";
 
@@ -59,6 +59,8 @@ export default async function CheckoutPage({
   // The number the merchant published for her shop; no number, no button.
   const whatsapp = store.body?.options?.contact?.whatsapp ?? null;
   const sb = publicReader();
+  // عملة المتجر: الفوتر والشحن بيقروا منها، مش من نص ثابت.
+  const shopCurrencyCode = await storeCurrency(slug);
 
   const products = await sb
     .from("store_products")
@@ -103,7 +105,7 @@ export default async function CheckoutPage({
           <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} returnsDays={store.body?.options?.returnsDays ?? null} />
         </section>
       </main>
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopCurrencyCode} />
     </div>
   );
 }

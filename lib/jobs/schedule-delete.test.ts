@@ -9,7 +9,10 @@ import { join } from "node:path";
 
 const page = readFileSync(join(process.cwd(), "app/schedules/page.tsx"), "utf8");
 const migrations = readdirSync(join(process.cwd(), "supabase/migrations"));
+// الـbaseline (0199) صورة كاملة للحالة مش خطوة بناء: كل سياسة في القاعدة موجودة جواه، فعدّه مع الملفات
+// التاريخية بيخلي كل حارس بيعدّ سياسة يقول «اتنين» — والملف مش نسخة تانية من المايغريشن.
 const deletePolicy = migrations
+  .filter((name) => !name.includes("baseline"))
   .map((name) => readFileSync(join(process.cwd(), "supabase/migrations", name), "utf8"))
   .filter((sql) => /on public\.schedules for delete/i.test(sql));
 

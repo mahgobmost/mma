@@ -11,6 +11,7 @@ import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
 import { TrackForm } from "../../../../components/store/track-form";
+import { storeCurrency } from "../../pixels";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function TrackPage({
         <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted }}>
           اكتب رقم الأوردر والموبايل، وهنقولك أوردرك وصل لفين.
         </p>
-        <TrackForm slug={slug} theme={theme} />
+        <TrackForm slug={slug} theme={theme} currency={await storeCurrency(slug)} />
       </section>
     </StoreFrame>
   );

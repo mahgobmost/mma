@@ -6,6 +6,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { StoreMenuLink } from "../../lib/store/menu";
+import { currencyNote } from "../../lib/store/money";
 import { sectionPad, type StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { Icon, type IconName } from "./icons";
@@ -22,7 +23,7 @@ export function StoreHeader(props: { slug: string; brand: string; theme: StoreTh
   return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} />;
 }
 
-export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null }) {
+export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null, currency = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; /** عملة المتجر: جملة الفوتر بتتبني منها، مش نص ثابت. */ currency?: string | null }) {
   // The reference shop's footer: two columns of short link groups over a quiet bottom bar. The groups
   // are the shop's own pages — nothing is invented to fill a column, and a page the shop does not have
   // is not listed.
@@ -78,7 +79,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
             top says them where the eye lands first, the badges say them where the decision is made, and a
             footer is neither: it stays the wordmark and the shop's own links. */}
         <div style={{ marginTop: "clamp(32px, 4vw, 56px)", borderTop: `1px solid ${theme.line}`, padding: "18px 0 28px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · الأسعار بالجنيه المصري</span>
+          <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · {currencyNote(currency)}</span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: theme.muted }}>
             <Icon name="cash" size={18} />
             الدفع عند الاستلام

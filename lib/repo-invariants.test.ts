@@ -42,6 +42,12 @@ describe("migrations are numbered without a gap", () => {
       if (numbers.includes(n)) continue;
       expect(declared.has(n), `مايغريشن ${n} ناقص ومش معلن في BASELINE.md`).toBe(true);
     }
+    // والفجوة المعلنة لازم يكون معاها الملف البديل اللي بيغطيها — إعلان من غير بديل مش حل.
+    if (declared.size > 0) {
+      const replacement = baseline.match(/`(\d{4}_[^`]+\.sql)`/);
+      expect(replacement, "BASELINE.md بيعلن فجوة من غير ما يعلن ملف الـbaseline").not.toBeNull();
+      expect(readdirSync(join(root, "supabase/migrations"))).toContain(replacement![1]);
+    }
     expect(new Set(numbers).size).toBe(numbers.length);
   });
 

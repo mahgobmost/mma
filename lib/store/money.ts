@@ -74,3 +74,26 @@ export function shopCurrency(saved: string | null | undefined, productCurrency?:
   const pick = (value: string | null | undefined): string => (typeof value === "string" ? value.trim().toUpperCase() : "");
   return pick(saved) || pick(productCurrency) || "EGP";
 }
+
+const CURRENCY_NAMES: Record<string, string> = {
+  EGP: "الجنيه المصري",
+  USD: "الدولار الأمريكي",
+  SAR: "الريال السعودي",
+  AED: "الدرهم الإماراتي",
+  KWD: "الدينار الكويتي",
+  QAR: "الريال القطري",
+  JOD: "الدينار الأردني",
+};
+
+/**
+ * جملة الفوتر عن العملة، مبنية من الإعداد مش مكتوبة ثابتة.
+ *
+ * «الأسعار بالجنيه المصري» كانت نصًا ثابتًا في الفوتر: التاجر يحوّل المتجر لدولار، والكروت تعرض «$»،
+ * والفوتر يقول للعميل إن الأسعار بالجنيه. الجملة دي كذب صريح على العميل، وأسوأ من مفيش جملة.
+ */
+export function currencyNote(currency?: string | null): string {
+  const code = (typeof currency === "string" ? currency : "").trim().toUpperCase();
+  const name = CURRENCY_NAMES[code] ?? "";
+  if (!name) return `الأسعار بعملة ${code || "غير محددة"}`;
+  return `الأسعار ب${name}`;
+}

@@ -193,6 +193,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           products={rows}
           line={heroLine}
           fromPrice={fromPrice}
+          currency={shopCurrencyCode}
         />
       )}
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
@@ -306,7 +307,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ]}
       />
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopCurrencyCode} />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasStoreSlug } from "../../../../../lib/store/published";
 import { publicReader } from "../../../../../lib/landing/public-reader";
-import { storePixels } from "../../../pixels";
+import { storeCurrency, storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../../../metadata";
@@ -81,6 +81,8 @@ export default async function ProductPage({
   const { slug, id } = await params;
   const previewTheme = (await searchParams)?.theme ?? null;
   const sb = publicReader();
+  // عملة المتجر من الإعداد، مش من نص ثابت في الفوتر.
+  const shopCurrencyCode = await storeCurrency(slug);
   // الصفحة المؤرشفة مش متجر: نفس القراية المشتركة، وإلا المنتج يفضل شغّال بعد أرشفة متجره.
   const page = await readSlugPage<{ id: string; workspace_id: string; headline: string | null; body?: unknown }>(sb as never, slug, "id,workspace_id,headline,body");
   const store = page as {
@@ -483,7 +485,7 @@ export default async function ProductPage({
       />
 
       <div style={{ height: 72 }} />
-      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
+      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopCurrencyCode} />
     </div>
   );
 }

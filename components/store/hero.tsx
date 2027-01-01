@@ -8,7 +8,7 @@
 import type { StoreTheme } from "../../lib/store/themes";
 import { sectionPad } from "../../lib/store/themes";
 import { Eyebrow, TrustBadges } from "./shell";
-import { egp } from "../../lib/store/money";
+import { egp, shopCurrency } from "../../lib/store/money";
 
 export type HeroProduct = { id: string; name: string; image_url: string | null; currency?: string | null };
 
@@ -39,11 +39,13 @@ function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; the
   );
 }
 
-export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null }: HeroProps) {
+export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null, currency: shopCurrencyCode = null }: HeroProps & { currency?: string | null }) {
   const title = headline ?? brand;
   // One formatter for the whole shop: the banner asks `money` for the price the way the cart and the
   // product page do. No price, no line — never «من 0», never a number we made up.
-  const currency = products.find((product) => product.currency)?.currency ?? "EGP";
+  // عملة المتجر من الإعداد الأول، وعملة المنتج بديل — مش العكس. الهيرو كان بياخد عملة أول منتج بس،
+  // فالمتجر بالدولار يطلع هيرو «ج.م» وكروت «$» في نفس الصفحة.
+  const currency = shopCurrency(shopCurrencyCode, products.find((product) => product.currency)?.currency ?? null);
   const from = typeof fromPrice === "number" && Number.isFinite(fromPrice) && fromPrice > 0 ? fromPrice : null;
   const priceLine = from === null ? null : (
     <span data-hero-from style={{ display: "inline-flex", alignItems: "baseline", gap: 6, marginTop: 10, fontFamily: theme.fontDisplay, fontSize: "clamp(15px, 1.6vw, 18px)", fontWeight: 700, letterSpacing: "-0.01em" }}>

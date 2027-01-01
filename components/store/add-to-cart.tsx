@@ -115,7 +115,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         disabled={closed}
         style={{ background: "transparent", color: theme.ink, border: `1.5px solid ${theme.ink}`, borderRadius: 8, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
       >
-        {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit)}` : "ضيفه للسلة"}
+        {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit, currency)}` : "ضيفه للسلة"}
       </button>
       {noStock ? (
         <span role="status" style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>

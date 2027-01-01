@@ -25,7 +25,7 @@ type Result =
       governorate: string | null;
     };
 
-export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) {
+export function TrackForm({ slug, theme, currency = null }: { slug: string; theme: StoreTheme; /** عملة المتجر: الإجمالي بيتكتب بعملة المتجر، مش بالجنيه دايمًا. */ currency?: string | null }) {
   const [number, setNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<Result>({ kind: "idle" });
@@ -122,7 +122,7 @@ export function TrackForm({ slug, theme }: { slug: string; theme: StoreTheme }) 
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
             {result.bundle ? <Row theme={theme} label="اللي طلبته" value={result.bundle} /> : null}
             {result.governorate ? <Row theme={theme} label="المحافظة" value={result.governorate} /> : null}
-            <Row theme={theme} label="الإجمالي" value={result.total === null ? "مش مسجّل" : egp(result.total)} />
+            <Row theme={theme} label="الإجمالي" value={result.total === null ? "مش مسجّل" : egp(result.total, currency ?? undefined)} />
             <Row
               theme={theme}
               label="تاريخ الأوردر"
