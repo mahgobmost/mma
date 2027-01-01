@@ -1,25 +1,31 @@
-// الحارس: الأربع دوال اللي بتاخد workspace uuid مالهاش EXECUTE لـPUBLIC/anon في 0343، والترجيع بيرجّعها.
+// الحارس: دوال إعدادات الشحن مالهاش EXECUTE لـPUBLIC/anon في 0342، والترجيع بيرجّعها،
+// و`workspace_has_storefront` **مسيبة** لأن سياسات المتجر العام للزوار بتستخدمها.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FUNCTIONS = ["store_rules", "store_shipping_rules", "store_shipping_rates", "workspace_has_storefront"];
-const up = readFileSync(join(process.cwd(), "supabase/migrations/0342_store_functions_not_for_anon.sql"), "utf8");
-const down = readFileSync(join(process.cwd(), "supabase/migrations/0342_store_functions_not_for_anon.rollback.sql"), "utf8");
+const CLOSED = ["store_rules", "store_shipping_rules", "store_shipping_rates"];
+const OPEN_ON_PURPOSE = "workspace_has_storefront";
+const up = readFileSync(join(process.cwd(), "supabase/migrations/0342_revoke_anon_store_settings.sql"), "utf8");
+const down = readFileSync(join(process.cwd(), "supabase/migrations/0342_revoke_anon_store_settings.rollback.sql"), "utf8");
 
-describe("0342 — الدوال الأربعة مش لـanon", () => {
-  it("revokes every one of them from public and from anon", () => {
-    for (const fn of FUNCTIONS) {
+describe("0342 — إعدادات الشحن مش لـanon", () => {
+  it("revokes every shipping function from public and from anon", () => {
+    for (const fn of CLOSED) {
       expect(up).toContain(`revoke execute on function public.${fn}(uuid) from public;`);
       expect(up).toContain(`revoke execute on function public.${fn}(uuid) from anon;`);
     }
   });
 
   it("keeps the signed-in merchant working", () => {
-    for (const fn of FUNCTIONS) expect(up).toContain(`grant execute on function public.${fn}(uuid) to authenticated, service_role;`);
+    for (const fn of CLOSED) expect(up).toContain(`grant execute on function public.${fn}(uuid) to authenticated, service_role;`);
+  });
+
+  it("does not close the function the public storefront needs", () => {
+    expect(up).not.toContain(`revoke execute on function public.${OPEN_ON_PURPOSE}`);
   });
 
   it("has a rollback that puts them back", () => {
-    for (const fn of FUNCTIONS) expect(down).toContain(`grant execute on function public.${fn}(uuid) to public;`);
+    for (const fn of CLOSED) expect(down).toContain(`grant execute on function public.${fn}(uuid) to public;`);
   });
 });
