@@ -23,7 +23,7 @@ import { REQUIRED_FIELDS } from "../../../lib/brand/required-fields";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
-import { retryMessage } from "../../../lib/runs/retry-reason";
+import { errorCodesOf, retryMessage, stageRefusalForUser } from "../../../lib/runs/retry-reason";
 import { lastAttempt } from "../../../lib/runs/attempts";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { suggestionRow } from "../../../lib/runs/suggestions";
@@ -620,7 +620,9 @@ export async function POST(request: Request) {
     }
 
     // الرفض بيقول الشرط اللي فشل، مش الكود بس: `invalid_output` مش رسالة.
-    const message = result.status === "failed" ? result.error : retryMessage(result.status === "needs_retry" ? result.errors : [], String(result.reason));
+    // المرحلة اللي رجعت مخرج مش مقبول بترجع `needs_retry`؛ واللي فشلت بترجع `failed` وبتحمل رسالة
+    // الكود. الاتنين بيتقالوا بالعربي وبعدد: اسم الحقل في الكود مكانه السجل، مش الشاشة.
+    const message = result.status === "failed" ? (stageRefusalForUser(errorCodesOf(result.error)) || result.error) : retryMessage(result.status === "needs_retry" ? result.errors : [], String(result.reason));
     await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message });
     await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString(), last_error: message }).eq("id", stageId).select("id").maybeSingle();
     failure = { agentKey, message };
