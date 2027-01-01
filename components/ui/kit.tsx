@@ -328,6 +328,7 @@ export function Select({
   help,
   error,
   required,
+  disabled = false,
 }: {
   label: string;
   value: string;
@@ -336,11 +337,13 @@ export function Select({
   help?: string;
   error?: string | null;
   required?: boolean;
+  /** مقفول بقرار: الاختيار مش من حق اللي قاعد. السبب بيتقال في `help`، مش في `title` بس. */
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <Field label={label} help={help} error={error} required={required} htmlFor={id}>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} style={fieldSkin(Boolean(error))}>
+      <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} style={fieldSkin(Boolean(error))}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

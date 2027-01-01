@@ -28,7 +28,8 @@ describe("أرقام الفورم", () => {
     expect(form).toContain('read("stock", "الكمية", stock)');
     expect(form).toContain("مش رقم — اكتبه 349");
     // The sentence is shown on the field itself, not only in the banner above the form.
-    expect(form).toContain("error={fieldError.price ?? null}");
+    // السعر بقى بيمر على الحقل الموحّد: خطأ الفورم أو خطأ الرقم (الغموض/المدى)، والاتنين على الخانة.
+    expect(form).toContain("error={fieldError.price ?? priceState.issue ?? null}");
     expect(form).toContain("error={fieldError.salePrice ?? null}");
     expect(form).toContain("error={fieldError.lowStockAt ?? null}");
     expect(form).toContain("error={fieldError.stock ?? null}");

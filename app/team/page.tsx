@@ -121,7 +121,7 @@ function TeamPage() {
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
           {note ? <Banner tone="success" onClose={() => setNote(null)}>{note}</Banner> : null}
 
-          <Card title="الأعضاء" description="دور المؤسسة لكل عضو — بيتحدد وقت الدعوة، والتعديل من هنا لسه مش متاح. الدور اللي بيتغيّر هو دور المساحة في الكارت اللي فوق.">
+          <Card title="الأعضاء" description="دور المؤسسة لكل عضو بيتحدد وقت الدعوة وبيتعرض هنا للعلم. دور المساحة — اللي بيحدد الصلاحيات فعلًا — بيتغيّر من الكارت اللي فوق، والمالك بس اللي بيغيّره.">
             {members.length === 0 ? (
               <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أعضاء.</p>
             ) : (
@@ -138,7 +138,7 @@ function TeamPage() {
                         team needs to see it. The role that can change is the workspace one above. */}
                     <span
                       aria-label="دور المؤسسة"
-                      title="دور المؤسسة بيتحدد وقت الدعوة — التعديل من هنا لسه مش متاح"
+                      title="دور المؤسسة بيتحدد وقت الدعوة وبيتعرض هنا للعلم — الصلاحيات بتيجي من دور المساحة في الكارت فوق"
                       style={{
                         display: "inline-flex",
                         alignItems: "center",

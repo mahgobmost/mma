@@ -166,8 +166,15 @@ export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string
                       ? ROLES
                       : [...ROLES, { value: String(row.role), label: roleLabel(String(row.role)) }]
                   }
+                  // مقفول بسبب مكتوب: السيلكت كان بيرجع لوحده بلا كلمة، والمستخدم بيدوس ويفتكر إنه
+                  // اتغيّر. المالك بس بيغيّر، والسبب جنبه.
+                  disabled={!canManage}
+                  help={canManage ? undefined : "تغيير الأدوار للمالك بس — دورك مايسمحش."}
                   onChange={(value) => {
-                    if (!canManage) return;
+                    if (!canManage) {
+                      setError("مش من حقك تغيّر الأدوار — تغيير دور أي حد في المساحة للمالك بس.");
+                      return;
+                    }
                     void changeRole(row, value);
                   }}
                 />
