@@ -63,12 +63,18 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
       let rounds = 0;
       while (more && rounds < 40) {
       rounds += 1;
+      let continueRunId = "";
       const res = await fetch("/api/runs", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ projectId, runId: continueRunId || undefined }),
       });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; runId?: string; count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number; code?: string; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
+      // التشغيلة الشغالة هي نفسها اللي بنكمّلها، مش تشغيل تاني: السيرفر بيرجّع رقمها، والاستدعاء الجاي
+      // بيكمّلها من المرحلة اللي بعدها بدل ما يترفض.
+      if (body.code === "run_in_progress" && body.runId) {
+        continueRunId = body.runId;
+      }
       if (!res.ok || body.ok !== true) {
         setNote({ tone: "error", text: body.message ?? "التشغيل مابدأش — جرّب تاني." });
         // البوابة بترجّع الحقول في نفس الرد: الشاشة بتعرضها فورًا بدل ما تحتاج تحديث.

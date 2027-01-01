@@ -185,13 +185,23 @@ export async function POST(request: Request) {
       busyRow = null;
     }
   }
-  if (busyRow && busyRow.status !== "paused_approval") {
-    return NextResponse.json({ ok: false, code: "run_in_progress", message: "فيه تشغيل شغال على المشروع ده — استنى يخلص." }, { status: 409 });
+  // التشغيلة بتكمّل نفسها: كل استدعاء بياخد مرحلة واحدة، فالاستدعاء اللي بعده بيلاقي الرن «شغال» — وده هو
+  // نفسه، مش تشغيل تاني. من غير الباب ده، أول استدعاء بيبدأ واللي بعده بيترفض بـ«فيه تشغيل شغال»،
+  // فالسلسلة بتقف عند المرحلة الأولى للأبد.
+  const askedRunId = typeof (body as { runId?: unknown }).runId === "string" ? String((body as { runId?: string }).runId).trim() : "";
+  const continuesItself = Boolean(busyRow?.id) && askedRunId !== "" && askedRunId === String(busyRow?.id);
+  if (busyRow && busyRow.status !== "paused_approval" && !(busyRow.status === "running" && continuesItself)) {
+    // الرن الشغال بيتبعت في الرد: الشاشة بتكمّله بدل ما تبدأ غيره وتترفض.
+    return NextResponse.json(
+      { ok: false, code: "run_in_progress", runId: busyRow.id ?? "", message: "فيه تشغيل شغال على المشروع ده — استنى يخلص." },
+      { status: 409 },
+    );
   }
   // A run that stopped on the day's quota is not a run to throw away: it says where it stopped, and the
   // next press continues from the stage after it. Restarting from one would burn the finished stages a
   // second time and, on a quota that runs out mid-day, might never finish at all.
-  const resumeRunId = busyRow?.status === "paused_approval" ? String(busyRow.id ?? "") : "";
+  const resumeRunId =
+    busyRow?.status === "paused_approval" || (busyRow?.status === "running" && continuesItself) ? String(busyRow?.id ?? "") : "";
 
   // The ceiling is asked before the first stage, with the real day's count.
   const today = await requestsToday(sb as never, row.workspace_id);
@@ -369,8 +379,11 @@ export async function POST(request: Request) {
     const stageNo = index + 1;
     if (index < point.startIndex) continue;
     const existingId = stageIdOf.get(stageNo) ?? "";
+    // `finished_at` بيتمسح لما المرحلة ترجع شغالة: المرحلة اللي اتقفلت مع رنها (trigger 0291) وبعدين
+    // اترجعت للاستئناف، وقت إقفالها القديم كان بيفضل متسجل — فأي شاشة بتقرا `finished_at` كانت هتقول
+    // «خلصت» على مرحلة شغالة.
     const stage = existingId
-      ? await db.from("run_stages").update({ status: "running", started_at: new Date().toISOString() }).eq("id", existingId).select("id").maybeSingle()
+      ? await db.from("run_stages").update({ status: "running", started_at: new Date().toISOString(), finished_at: null }).eq("id", existingId).select("id").maybeSingle()
       : await sb
           .from("run_stages")
           .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id })
