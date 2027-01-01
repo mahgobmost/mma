@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { Button } from "./ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { runButtonState } from "@/lib/runs/button-state";
 
 export type StartRunState = { tone: "ok" | "error"; text: string } | null;
 
@@ -20,6 +21,9 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
   // تشغيل موقوف على الكوتة بيقعد محفوظ، والزرار لازم يقول «استئناف» — مش «ابدأ» اللي بيوحي إن الشغل
   // اللي خلص راح. الرقم من السيرفر، مش من ذاكرة الصفحة: الـreload مابيضيّعوش.
   const [paused, setPaused] = useState<{ done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null>(null);
+  // تشغيلة حية: الزرار بيقفل ويقول «شغال — المرحلة X من Y». `/plan` كانت بتقول «ابدأ التشغيل» وهي شغالة،
+  // فالضغطة التانية بتبدأ تشغيلة على نفس المشروع — أو تترفض برسالة مالهاش لازمة.
+  const [live, setLive] = useState<{ runId: string; done: number; planned: number; stageNo: number } | null>(null);
   // البوابة: التشغيل وقف لأن مرحلة طلبت حقل أساسي ناقص. الحقول بتتكتب هنا، مش في شاشة تانية — «روح للبراند
   // برين وارجع» بتخلي المستخدم يسيب التشغيل في نصه.
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -33,8 +37,9 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         const token = data.session?.access_token ?? "";
         if (!token) return;
         const res = await fetch(`/api/runs/state?projectId=${encodeURIComponent(projectId)}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null; stopped?: { agentKey: string; message: string; at?: string } | null };
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null; stopped?: { agentKey: string; message: string; at?: string } | null; live?: { runId: string; done: number; planned: number; stageNo: number } | null };
         if (alive && body.ok && body.paused) setPaused(body.paused);
+        if (alive && body.ok) setLive(body.live ?? null);
         // تشغيلة وقفت: السبب محفوظ في القاعدة، فالرسالة بتفضل على الشاشة بعد أي تحديث — مش بتضيع مع الرد.
         if (alive && body.ok && body.stopped?.message) setNote({ tone: "error", text: `التشغيل وقف عند ${body.stopped.agentKey}: ${body.stopped.message}` });
       } catch {
@@ -45,6 +50,27 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
       alive = false;
     };
   }, [projectId]);
+
+  // الحالة الحية بتتقرا كل ١٥ ثانية: التشغيل بيكمّل من تاب تاني أو من جهاز تاني، والزرار مالهوش
+  // يعرف إنه خلص غير من السيرفر.
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          const { data } = await supabase().auth.getSession();
+          const token = data.session?.access_token ?? "";
+          if (!token) return;
+          const res = await fetch(`/api/runs/state?projectId=${encodeURIComponent(projectId)}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+          const body = (await res.json().catch(() => ({}))) as { ok?: boolean; live?: { runId: string; done: number; planned: number; stageNo: number } | null; paused?: unknown };
+          if (body.ok) setLive(body.live ?? null);
+        } catch {
+          /* الحالة القديمة أفضل من وميض زرار */
+        }
+      })();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [live, projectId]);
 
   async function start() {
     setBusy(true);
@@ -177,6 +203,8 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
     }
   }
 
+  const button = runButtonState({ live, paused: paused ? { done: paused.done, stoppedAtStage: paused.stoppedAtStage } : null, busy, label });
+
   return (
     <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
       {needs.length > 0 ? (
@@ -223,9 +251,19 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
           </Button>
         </div>
       ) : null}
-      <Button onClick={() => void start()} loading={busy}>
-        {busy ? "بيشغّل…" : paused ? `استئناف من المرحلة ${paused.stoppedAtStage}` : label}
+      <Button
+        onClick={() => void start()}
+        loading={busy}
+        disabled={button.disabled}
+        data-why={button.why}
+      >
+        {button.text}
       </Button>
+      {button.status ? (
+        <span role="status" style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+          {button.status}
+        </span>
+      ) : null}
       {paused && !busy ? (
         <span role="status" style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
           {`فيه تشغيل موقوف خلّص ${paused.done} مرحلة — الاستئناف بيكمّل من اللي بعده، مش من الأول.`}

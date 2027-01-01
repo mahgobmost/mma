@@ -18,7 +18,8 @@ describe("زرار الاستئناف", () => {
   it("والزرار بيغيّر اسمه على أساسه", () => {
     const button = read("components/start-run.tsx");
     expect(button).toContain("/api/runs/state?projectId=");
-    expect(button).toContain("استئناف من المرحلة");
+    // اسم الزرار اتنقل لدالة واحدة (`runButtonState`) عشان الحالة الحية والاستئناف مايختلفوش.
+    expect(read("lib/runs/button-state.ts")).toContain("استئناف من المرحلة");
     expect(button).toContain("الاستئناف بيكمّل من اللي بعده، مش من الأول");
   });
 

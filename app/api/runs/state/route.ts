@@ -72,7 +72,20 @@ export async function GET(request: Request) {
         .limit(1)
         .maybeSingle();
       const moved = (lastStage.data as { finished_at?: string | null; started_at?: string | null } | null) ?? null;
-      if (isStaleRun({ status: "running", lastMoveAt: moved?.finished_at ?? moved?.started_at ?? null, lastActivityAt: movingRow.updated_at ?? null })) {
+      const stale = isStaleRun({ status: "running", lastMoveAt: moved?.finished_at ?? moved?.started_at ?? null, lastActivityAt: movingRow.updated_at ?? null });
+      if (!stale) {
+        // تشغيلة حية: الشاشة لازم تقول «شغال» وتقفل الزرار. من غير كده `/plan` كانت بتقول «ابدأ التشغيل»
+        // وهي شغالة، والمستخدم يقدر يبدأ تشغيلة تانية على نفس المشروع.
+        const stages = await db.from("run_stages").select("stage_no,status").eq("run_id", movingRow.id);
+        const rowsOfRun = (stages.data ?? []) as Array<{ stage_no: number; status: string }>;
+        const done = rowsOfRun.filter((row) => row.status === "done").length;
+        return NextResponse.json({
+          ok: true,
+          paused: null,
+          live: { runId: movingRow.id, done, planned: rowsOfRun.length, stageNo: Math.min(done + 1, rowsOfRun.length || done + 1) },
+        });
+      }
+      if (stale) {
         await db
           .from("run_stages")
           .update({ status: "flagged", finished_at: new Date().toISOString(), last_error: "run_stalled: التشغيل وقف من غير ما مرحلة تسجّل حركة — الشاشة قفلته لما قرأت حالته" })
