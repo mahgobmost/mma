@@ -151,7 +151,7 @@ export async function POST(request: Request) {
   // One run at a time per project. Two chains on one project write two answers to the same question.
   const busy = await sb
     .from("runs")
-    .select("id,status")
+    .select("id,status,updated_at")
     .eq("project_id", projectId)
     .is("deleted_at", null)
     .in("status", ["queued", "running", "paused_approval"])
@@ -160,9 +160,10 @@ export async function POST(request: Request) {
   if (busy.error) {
     return NextResponse.json({ ok: false, code: "run_read_failed", message: "مقدرناش نتأكد إن فيه تشغيل شغال — جرّب تاني." }, { status: 500 });
   }
-  let busyRow = busy.data as { id?: string; status?: string } | null;
-  // رن مات (الـWorker اتقتل) بيفضل `running` ويمنع كل تشغيل بعده للأبد. لو مالهوش حركة على المراحل من
-  // ٢٠ دقيقة، بيتقفل ويبدأ اللي بعده — والمستخدم بيقرا إن اللي قبله وقف، مش إن فيه حاجة شغالة.
+  let busyRow = busy.data as { id?: string; status?: string; updated_at?: string | null } | null;
+  // رن مات (الـWorker اتقتل) بيفضل `running` ويمنع كل تشغيل بعده للأبد. الحكم على آخر نشاط للرن —
+  // حركة آخر مرحلة أو `updated_at` بتاع الصف — مش على وجود مرحلة شغالة: الرن اللي بين مرحلتين عنده
+  // مرحلة مفتوحة، والشاشة اللي سابته مش بتكمّل. اللي بيتقفل بيقول السبب على المرحلة، والشاشة بتقراه.
   if (busyRow?.status === "running" && busyRow.id) {
     const lastStage = await sb
       .from("run_stages")
@@ -173,7 +174,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     const moved = (lastStage.data as { finished_at?: string | null; started_at?: string | null } | null) ?? null;
     const lastMoveAt = moved?.finished_at ?? moved?.started_at ?? null;
-    if (isStaleRun({ status: busyRow.status, lastMoveAt })) {
+    if (isStaleRun({ status: busyRow.status, lastMoveAt, lastActivityAt: busyRow.updated_at ?? null })) {
       // `run_stalled` بيتسجل على المرحلة اللي وقفت، فالشاشة تقول «اتوقفت» مش «شغالة» — ومعاه السبب،
       // عشان المرحلة اللي اتقفلت من غير ما حد يلمسها تبقى ليها حكاية مقروءة.
       await db

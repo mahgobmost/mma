@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { runWriter } from "../../../../lib/runs/bookkeeping";
+import { isStaleRun } from "../../../../lib/runs/stale";
 import { blockingMissing } from "../../../../lib/runs/input-gate";
 import { REQUIRED_FIELDS } from "../../../../lib/brand/required-fields";
 
@@ -50,6 +51,37 @@ export async function GET(request: Request) {
   if (paused.error) return NextResponse.json({ ok: false, code: "run_read_failed", message: "مقدرناش نتأكد من حالة التشغيل — جرّب تاني." }, { status: 500 });
   const runId = String((paused.data as { id?: string } | null)?.id ?? "");
   if (!runId) {
+    // رن `running` ساكن: الشاشة بتقرا الحالة كل ما تفتح، فده أرخص مكان يقفله — من غير ما حد يدوس
+    // «ابدأ» تاني. قبل كده الرن كان يقعد `running` ويقفل المشروع، والشاشة تقول «شغال» وهو ميت.
+    const moving = await db
+      .from("runs")
+      .select("id,status,updated_at")
+      .eq("project_id", projectId)
+      .eq("status", "running")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const movingRow = moving.data as { id?: string; status?: string; updated_at?: string | null } | null;
+    if (movingRow?.id) {
+      const lastStage = await db
+        .from("run_stages")
+        .select("started_at,finished_at")
+        .eq("run_id", movingRow.id)
+        .order("stage_no", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const moved = (lastStage.data as { finished_at?: string | null; started_at?: string | null } | null) ?? null;
+      if (isStaleRun({ status: "running", lastMoveAt: moved?.finished_at ?? moved?.started_at ?? null, lastActivityAt: movingRow.updated_at ?? null })) {
+        await db
+          .from("run_stages")
+          .update({ status: "flagged", finished_at: new Date().toISOString(), last_error: "run_stalled: التشغيل وقف من غير ما مرحلة تسجّل حركة — الشاشة قفلته لما قرأت حالته" })
+          .eq("run_id", movingRow.id)
+          .eq("status", "running")
+          .select("id");
+        await db.from("runs").update({ status: "failed" }).eq("id", movingRow.id).select("id").maybeSingle();
+      }
+    }
     // تشغيلة واقفة مش على الكوتة: المرحلة اللي وقفت سابت آخر محاولتها وسببها في القاعدة، والشاشة بتقراهم
     // من هناك — مش من رد HTTP ضاع مع أول تحديث للصفحة.
     const failed = await db
