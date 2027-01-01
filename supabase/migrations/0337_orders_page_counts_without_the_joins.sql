@@ -33,7 +33,10 @@ AS $function$
       greatest(coalesce(p_offset, 0), 0) as off
   ),
   -- الفلترة بس: مفيش وصل ومفيش حساب درجة. ده اللي بيتعدّ.
-  light as (
+  -- `not materialized`: الـCTE ده بيتقرا تلات مرات (العدّ · الصفحة · مسار الخطر)، ولما PG بيجسّده
+  -- بيمسك ١٠٠ ألف صف × ٤٧ عمود مرة واحدة قبل أي حد — وده اللي كان بيخلي النسخة دي أبطأ من القديمة.
+  -- من غير تجسيد، كل قراية بتاخد خطة الـindex بتاعتها (عدّ = index-only، صفحة = limit).
+  light as not materialized (
     select
       o.id, o.workspace_id, o.order_no, o.name, o.phone, o.governorate, o.address, o.bundle,
       o.status, o.payment_status, o.payment_method, o.total, o.shipping, o.cod_collected,
@@ -76,14 +79,14 @@ AS $function$
       )
   ),
   -- المحظورين مرة واحدة لكل مساحة: مجموعة صغيرة بتتوصّل بمفتاح واحد بدل `exists` لكل صف.
-  blocked_keys as (
+  blocked_keys as not materialized (
     select distinct public.normalized_phone(b.phone) as k
     from blocked_phones b, args a
     where a.tab like 'risk:%'
       and b.workspace_id = p_workspace_id
   ),
   -- المسار التقيل (تابّات الخطر بس): الدرجة لكل الصفوف، لأن الفلتر عليها.
-  risk_rows as (
+  risk_rows as not materialized (
     select l.*,
       case
         when coalesce(h.delivered, 0) + coalesce(h.returned, 0) = 0 then 'new'
