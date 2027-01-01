@@ -8,6 +8,7 @@
 // كان في الملف ده نسخة رابعة من قايمة الحالات، وكانت بتعتبر أي أوردر متدفوع محصّل حتى لو لسه `new`،
 // وبتخصم المرتجعات من ولا حاجة — فكانت الشاشة اللي المفروض تكشف الفرق هي نفسها بتحسبه غلط.
 import { NextResponse } from "next/server";
+import { dayStart } from "../../../../lib/reports/day-window";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizeOrderState } from "../../../../lib/orders/parity";
@@ -40,11 +41,6 @@ function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
 
-function dayStart(raw: string | null): Date | null {
-  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const at = new Date(`${raw}T00:00:00`);
-  return Number.isFinite(at.getTime()) ? at : null;
-}
 
 function addDays(at: Date, days: number): Date {
   const next = new Date(at.getTime());

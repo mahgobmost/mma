@@ -8,6 +8,7 @@
 // ويطلع الرقم أقل. وقيمة المخزون بتتحسب بالتكلفة، والصنف اللي مالوش تكلفة بيتعدّ في «ناقص» بدل ما يتسعّر
 // بصفر.
 import { NextResponse } from "next/server";
+import { dayStart } from "../../../../lib/reports/day-window";
 import { liveRows } from "@/lib/api/live-rows";
 import { stockValue } from "@/lib/reports/missing-not-zero";
 import { roundMoney } from "@/lib/money/round";
@@ -53,11 +54,6 @@ function refused(code: string, error: { message?: string } | null, message: stri
   return fail(400, code, message);
 }
 
-function dayStart(raw: string | null): Date | null {
-  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const at = new Date(`${raw}T00:00:00`);
-  return Number.isFinite(at.getTime()) ? at : null;
-}
 
 function addDays(at: Date, days: number): Date {
   const next = new Date(at.getTime());

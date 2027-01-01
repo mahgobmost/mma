@@ -7,6 +7,7 @@
 // الأوردر × تكلفة منتجها أو خيارها)، والشحن، وعمولة التحصيل (المسجّلة على الأوردر، أو إعداد المساحة).
 // أي واحد منهم مش معروف → هامش السطر «مش مقاس» بسببه، والمجاميع بتجمع المقاس بس وبتقول كام اتشال.
 import { humanError } from "@/lib/ui/error-text";
+import { dayStart } from "../../../../lib/reports/day-window";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -28,11 +29,6 @@ function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
 
-function dayStart(raw: string | null): Date | null {
-  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const at = new Date(`${raw}T00:00:00`);
-  return Number.isFinite(at.getTime()) ? at : null;
-}
 
 function addDays(at: Date, days: number): Date {
   const next = new Date(at.getTime());
