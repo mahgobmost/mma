@@ -11,6 +11,7 @@ import { ProjectPicker } from "@/components/project-picker";
 import { ratioText, ratioWithLabel } from "@/lib/ui/ratio";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea, ErrorLine } from "@/components/ui/kit";
+import { BrainSuggestions } from "@/components/brand-brain/suggestions";
 import { supabase } from "@/lib/supabase";
 import {
   completeness,
@@ -216,6 +217,8 @@ function BrandBrain() {
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
+          {/* الاقتراحات فوق الحقول: مجموعة واحدة بعددها، والقايمة بتتفتح لما المستخدم يطلبها. */}
+          <BrainSuggestions projectId={projectId} onApplied={() => void load()} />
           {notice ? <Banner tone="success">{notice}</Banner> : null}
           {promotion ? (
             <Banner tone="warning" title="ترقية الوسم محتاجة موافقة">
