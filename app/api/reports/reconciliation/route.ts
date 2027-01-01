@@ -20,6 +20,7 @@ import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
 import { readAllRows } from "@/lib/inventory/read-all";
 import { fail } from "@/lib/api/report-fail";
+import { isReconciliationAggregate, numbersFromAggregate, type ReconciliationNumbers } from "@/lib/reports/reconciliation-aggregate";
 import { keysetFilter, readAllKeyset } from "@/lib/reports/keyset";
 
 export const dynamic = "force-dynamic";
@@ -130,6 +131,34 @@ export async function GET(request: Request) {
   const workspace = { id: resolved.id };
   const workspaceSource = resolved.source;
 
+  const clock = stopwatch();
+
+  // التجميع في القاعدة أولًا (`0350`): مرور واحد على النافذة بدل تنزيل صفوفها وتجميعها في الـWorker.
+  // المقاس على القاعدة الحية: التجميع ١,٤٤٣ مللي لـ١٠٠ ألف أوردر، مقابل ٨–١٠ ثواني للصفوف.
+  // لو الدالة مش موجودة (قاعدة قديمة) بنكمل بالمسار القديم — الكود بيشتغل على الحالتين.
+  const aggregate = await sb.rpc("reconciliation_report", {
+    p_workspace: workspace.id,
+    p_from: from.toISOString(),
+    p_to: until.toISOString(),
+  });
+  clock.mark("aggregate");
+  const aggregateData = !aggregate.error && isReconciliationAggregate(aggregate.data) ? aggregate.data : null;
+  const source: "aggregate" | "rows" = aggregateData ? "aggregate" : "rows";
+
+  let numbers: ReconciliationNumbers;
+  let capped = false;
+  let returnsAvailable = true;
+  let returnsWindow: "order" | "requested" = "order";
+  let returnsCapped = false;
+  let couponsAvailable = true;
+  let couponsCapped = false;
+  let orderReads: { rows: number; pages: number; ms: number; complete: boolean } | null = null;
+  let reads: { returns: { rows: number; waves: number; maxInFlight: number; ms: number }; coupons: { rows: number; waves: number; maxInFlight: number; ms: number } } | null = null;
+
+  if (aggregateData) {
+    numbers = numbersFromAggregate(aggregateData);
+    clock.mark("numbers");
+  } else {
   // المقام: أوردرات الفترة كلها، عشان «مش كاملة» تبقى رقم مش تحذير.
   const countRead = await sb
     .from("landing_orders")
@@ -137,12 +166,11 @@ export async function GET(request: Request) {
     .eq("workspace_id", workspace.id)
     .gte("created_at", from.toISOString())
     .lt("created_at", until.toISOString());
-  const clock = stopwatch();
-  const periodOrders = typeof countRead.count === "number" ? countRead.count : null;
   clock.mark("ordersCount");
-  const orders: OrderRow[] = [];
-  let capped = false;
-  // keyset بدل offset: المقاس على القاعدة الحية — الصفحة الأولى ٣٦ مللي، وoffset ٩٠٠٠ ٣٦٦ مللي.
+  const periodOrders = typeof countRead.count === "number" ? countRead.count : null;
+  // keyset بدل offset: المقاس على القاعدة الحية — الصفحة الأولى ٣٦ مللي، وoffset ٩٠٠٠ ٣٦٦ مللي،
+  // وoffset ٩٩٠٠٠ ٢,٦٧٧ مللي (≈٢٧ مللي لكل ١٠٠٠ صف بتعدّيه). الصفحة الجاية بتبدأ من آخر صف اتقرا،
+  // مش من رقم صفحة، فالتكلفة ثابتة مهما كان العمق.
   const ordersRead = await readAllKeyset<OrderRow>(
     (after, limit) => {
       let query = sb
@@ -160,16 +188,12 @@ export async function GET(request: Request) {
     },
     { pageSize: PAGE, maxPages: MAX_PAGES },
   );
-  if (ordersRead.error) return fail(400, "orders_read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."));
-  {
-    // The recorded collection travels with the row under the name the one definition reads.
-    orders.push(...ordersRead.rows.map((row) => ({ ...row, collected: row.cod_collected })));
-    if (!ordersRead.complete) capped = true;
-  }
-
-  // The two ledgers this screen compares against. A table that is not there yet (an older database)
-  // reads as empty and the check says «مفيش سجل» rather than pretending the number matches.
-  //
+  if (ordersRead.error) return fail(400, "orders_read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."), ordersRead.error);
+  // The recorded collection travels with the row under the name the one definition reads.
+  const orders: OrderRow[] = ordersRead.rows.map((row) => ({ ...row, collected: row.cod_collected }));
+  capped = !ordersRead.complete;
+  orderReads = { rows: orders.length, pages: ordersRead.pages, ms: ordersRead.ms, complete: ordersRead.complete };
+  clock.mark("orders");
   // The window is the one the orders are in — the order's own `created_at`, read through the relation
   // — and not `requested_at`. A return is typed days or weeks after the order it belongs to, so
   // filtering returns by the day they were typed compared two different sets and reported a
@@ -200,10 +224,10 @@ export async function GET(request: Request) {
       )
     : null;
   const returns = returnsRead.error ? (fallbackRead?.rows ?? []) : returnsRead.rows;
-  const returnsAvailable = !(returnsRead.error && (fallbackRead?.error ?? true));
-  const returnsWindow: "order" | "requested" = returnsRead.error ? "requested" : "order";
+  returnsAvailable = !(returnsRead.error && (fallbackRead?.error ?? true));
+  returnsWindow = returnsRead.error ? "requested" : "order";
   // The ledger hit its own ceiling: the numbers below are a floor, and the reply says so.
-  const returnsCapped = returnsRead.error ? Boolean(fallbackRead?.capped) : returnsRead.capped;
+  returnsCapped = returnsRead.error ? Boolean(fallbackRead?.capped) : returnsRead.capped;
 
   clock.mark("returns");
   const couponsRead = await readAll<{ id: string; order_id: string | null; amount: number | null }>((offset, end) =>
@@ -217,8 +241,12 @@ export async function GET(request: Request) {
   );
   clock.mark("coupons");
   const coupons = couponsRead.rows;
-  const couponsAvailable = !couponsRead.error;
-  const couponsCapped = couponsRead.capped;
+  couponsAvailable = !couponsRead.error;
+  couponsCapped = couponsRead.capped;
+  reads = {
+    returns: { rows: returnsRead.rows.length, waves: returnsRead.waves, maxInFlight: returnsRead.maxInFlight, ms: returnsRead.ms },
+    coupons: { rows: couponsRead.rows.length, waves: couponsRead.waves, maxInFlight: couponsRead.maxInFlight, ms: couponsRead.ms },
+  };
 
   const byStatus = new Map<string, { key: string; orders: number; total: number }>();
 
@@ -234,6 +262,36 @@ export async function GET(request: Request) {
   // Where the money is, from the one place that answers it. An order marked paid but still `new` is
   // in the road box, not the drawer: a payment flag is not a parcel in the customer's hands.
   const split = splitMoney(orders);
+  const allTotal = orders.reduce((sum, order) => sum + (order.total === null ? 0 : Number(order.total)), 0);
+  const refundedRows = returns.filter((row) => row.status === "refunded");
+  const refunds = refundedSum(refundedRows);
+  const money = netCollected(orders, refundedRows);
+  const couponAmount = coupons.reduce((sum, row) => sum + (row.amount === null ? 0 : Number(row.amount)), 0);
+  const returnedOrderIds = new Set(orders.filter((order) => normalizeOrderState(order.status) === "returned").map((order) => order.id));
+  const returnsByOrder = new Set(returns.map((row) => row.order_id));
+
+  numbers = {
+    periodOrders: periodOrders ?? orders.length,
+    orderCount: orders.length,
+    allTotal,
+    boxes: split,
+    boxesTotal: split.collected.amount + split.onTheRoad.amount + split.lost.amount,
+    byStatus: [...byStatus.values()],
+    returnedWithStatus: returnedOrderIds.size,
+    ordersWithReturn: returnsByOrder.size,
+    returnedWithoutRecord: [...returnedOrderIds].filter((id) => !returnsByOrder.has(id)).length,
+    // `value` هنا مجموع المبالغ المعروفة بس، و`unmeasured` بيقول كام مرتجع مالوش مبلغ متسجل — الصفر مش
+    // «مفيش فلوس»، والاتنين بيتقروا مع بعض على الشاشة.
+    refunded: { value: refunds.value === null ? 0 : refunds.value, count: refunds.count, unmeasured: refunds.unmeasured },
+    collectedNet: money.net ?? split.collected.amount,
+    pendingReturns: returns.filter((row) => row.status !== "refunded").length,
+    couponCount: coupons.length,
+    couponAmount,
+  };
+  clock.mark("numbers");
+  }
+
+  const { periodOrders, byStatus: byStatusRows, boxes: split, allTotal, boxesTotal, refunded: refunds, collectedNet, pendingReturns: pendingReturnsCount, couponAmount, returnedWithStatus, ordersWithReturn, returnedWithoutRecord } = numbers;
   const collectedGross = split.collected.amount;
   const shippingCollected = split.collected.shipping;
   const collectedCount = split.collected.count;
@@ -241,27 +299,6 @@ export async function GET(request: Request) {
   const onTheRoadCount = split.onTheRoad.count;
   const gone = split.lost.amount;
   const goneCount = split.lost.count;
-
-  const allTotal = orders.reduce((sum, order) => sum + (order.total === null ? 0 : Number(order.total)), 0);
-  const boxesTotal = collectedGross + onTheRoad + gone;
-
-  // What was paid back on the orders of this period. A refunded row with no amount is counted apart,
-  // so the net below is known to be an upper bound rather than printed as exact.
-  const refundedRows = returns.filter((row) => row.status === "refunded");
-  const refunds = refundedSum(refundedRows);
-  // The three parts of the money from the one function every screen reads.
-  const money = netCollected(orders, refundedRows);
-  const collectedNet = money.net ?? collectedGross;
-  const pendingReturns = returns.filter((row) => row.status !== "refunded");
-  const couponAmount = coupons.reduce((sum, row) => sum + (row.amount === null ? 0 : Number(row.amount)), 0);
-
-  // Orders whose status says «رجع» but which have no return record: the parcel came back and nobody
-  // wrote down what the customer got back. That is the mismatch this screen exists to surface.
-  const returnedOrderIds = new Set(
-    orders.filter((order) => normalizeOrderState(order.status) === "returned").map((order) => order.id),
-  );
-  const returnsByOrder = new Set(returns.map((row) => row.order_id));
-  const returnedWithoutRecord = [...returnedOrderIds].filter((id) => !returnsByOrder.has(id)).length;
 
   const checks: Check[] = [
     {
@@ -275,17 +312,17 @@ export async function GET(request: Request) {
     {
       key: "statuses",
       label: "عدد الأوردرات = مجموع الحالات",
-      left: [...byStatus.values()].reduce((sum, row) => sum + row.orders, 0),
-      right: orders.length,
-      ok: [...byStatus.values()].reduce((sum, row) => sum + row.orders, 0) === orders.length,
+      left: byStatusRows.reduce((sum, row) => sum + row.orders, 0),
+      right: numbers.orderCount,
+      ok: byStatusRows.reduce((sum, row) => sum + row.orders, 0) === numbers.orderCount,
       note: "لو مختلفين، فيه أوردر بحالة الشاشة مش عارفاها.",
     },
     {
       key: "returns",
       label: "أوردرات «رجع» = سجلات إرجاع",
-      left: returnedOrderIds.size,
-      right: returnsByOrder.size,
-      ok: returnedOrderIds.size === returnsByOrder.size,
+      left: returnedWithStatus,
+      right: ordersWithReturn,
+      ok: returnedWithStatus === ordersWithReturn,
       note: !returnsAvailable
         ? "جدول المرتجعات مش موجود في الداتابيز دي."
         : returnsWindow === "order"
@@ -305,7 +342,7 @@ export async function GET(request: Request) {
   // على قد إيه من الداتا للدفترين التانيين: المرتجعات والكوبونات. الأوردرات مقامها فوق (`periodOrders`).
   // الشاشة دي وظيفتها تكشف فرق — لو هي نفسها بتقرا جزء من الدفتر، بتبلّغ عن فرق مش موجود وتسكت عن
   // فرق موجود. `null` = العدّ فشل، وده «مش عارفين» مش صفر.
-  const [returnCount, couponCount] = await Promise.all([
+  const [returnCountRead, couponCountRead] = await Promise.all([
     sb
       .from("store_returns")
       .select("id,landing_orders!inner(created_at)", { count: "exact", head: true })
@@ -321,8 +358,8 @@ export async function GET(request: Request) {
   ]);
   clock.mark("counts");
   const db = {
-    returns: returnCount.error ? null : (returnCount.count ?? null),
-    coupons: couponCount.error ? null : (couponCount.count ?? null),
+    returns: returnCountRead.error ? null : (returnCountRead.count ?? null),
+    coupons: couponCountRead.error ? null : (couponCountRead.count ?? null),
   };
 
   return NextResponse.json({
@@ -337,12 +374,13 @@ export async function GET(request: Request) {
     // الزمن بيتصرف فين: كل دفتر بالمللي ثانية، وعدد الموجات وأقصى صفحات في الهوا — الرقم ده اللي
     // بيقول إذا كانت الموجة شغالة في الـruntime ولا بتتحول لتسلسل.
     timing: clock.done(),
-    reads: {
-      returns: { rows: returnsRead.rows.length, waves: returnsRead.waves, maxInFlight: returnsRead.maxInFlight, ms: returnsRead.ms },
-      coupons: { rows: couponsRead.rows.length, waves: couponsRead.waves, maxInFlight: couponsRead.maxInFlight, ms: couponsRead.ms },
-    },
+    // منين جت الأرقام: تجميع في القاعدة (`0350`) ولا صفوف في الـWorker. الفرق ده هو اللي بيتقاس.
+    source,
+    // عدد رحلات قراية الأوردرات — للقياس: keyset المفروض يخليها = عدد الصفحات، مش أعمق.
+    orderReads,
+    reads,
     orders: {
-      count: orders.length,
+      count: numbers.orderCount,
       total: allTotal,
       // `amount` is what stayed in the drawer after the refunds recorded in this period; `gross` is
       // what the delivered parcels were worth before them. Both are printed, so the merchant can see
@@ -360,13 +398,14 @@ export async function GET(request: Request) {
       // so nobody reads the road box as "nothing came in".
       paidNotDelivered: split.paidNotDelivered,
     },
-    byStatus: [...byStatus.values()].sort((a, b) => b.orders - a.orders),
+    byStatus: [...byStatusRows].sort((a, b) => b.orders - a.orders),
     returns: {
       available: returnsAvailable,
       // Which date the returns were filtered by: the order's own (the same window as the boxes), or
       // the day the return was typed when the relation could not be read.
       window: returnsWindow,
-      count: returns.length,
+      // كل صفوف المرتجعات في النافذة: المردود بمبلغه، والمردود من غير مبلغ، واللي لسه مستني.
+      count: numbers.refunded.count + numbers.refunded.unmeasured + numbers.pendingReturns,
       // The two numbers on the card's «اتردّ منها» line are about the same rows: the ones that
       // carry an amount. The rest are named on their own line instead of inflating the count.
       refundedCount: refunds.count,
@@ -375,10 +414,10 @@ export async function GET(request: Request) {
       refundedUnmeasured: refunds.unmeasured,
       // True when this ledger hit the read ceiling: every number on this card is then a floor.
       capped: returnsCapped,
-      pending: pendingReturns.length,
+      pending: pendingReturnsCount,
       returnedWithoutRecord,
     },
-    coupons: { available: couponsAvailable, capped: couponsCapped, count: coupons.length, amount: couponAmount },
+    coupons: { available: couponsAvailable, capped: couponsCapped, count: numbers.couponCount, amount: couponAmount },
     checks,
     unknownStates: split.unknownStates,
   });
