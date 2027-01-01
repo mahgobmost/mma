@@ -15,6 +15,7 @@ import { issueSpendPermit, REFUSAL_STATUS } from "../../../lib/ai/spend";
 import { recordUsage } from "../../../lib/ai/usage";
 import { requestsToday } from "../../../lib/ai/requests-today";
 import { readAllowance } from "../../../lib/org/quota";
+import { refusalStatus } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { recordStageCalls } from "../../../lib/runs/call-log";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
@@ -231,7 +232,7 @@ export async function POST(request: Request) {
   }
   const allowance = await readAllowance(sb as never, row.organization_id);
   if (allowance.state === "refused") {
-    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: refusalStatus(allowance.code) });
   }
   const gate = issueSpendPermit({
     requestsToday: today.count,

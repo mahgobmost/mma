@@ -7,6 +7,7 @@ import { createProvider, NoModelKeyError, type CloudflareAiBinding } from "../..
 import { isQuotaError } from "../../../../lib/ai/limits";
 import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { readAllowance } from "../../../../lib/org/quota";
+import { refusalStatus } from "../../../../lib/org/quota";
 import { parseExpectations, scoreOutput } from "../../../../lib/bench/scoring";
 import { humanError, humanWriteError } from "../../../../lib/ui/error-text";
 
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
   // membership before it is read as «no ceiling».
   const allowance = await readAllowance(sb as never, String(benchCase.data.organization_id ?? ""));
   if (allowance.state === "refused") {
-    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: refusalStatus(allowance.code) });
   }
   const gate = issueSpendPermit({
     requestsToday: today.count ?? 0,

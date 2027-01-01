@@ -13,6 +13,7 @@ import { issueSpendPermit, REFUSAL_STATUS } from "../../../lib/ai/spend";
 import { recordUsage } from "../../../lib/ai/usage";
 import { cookieWorkspace, resolveWorkspace } from "../../../lib/api/workspace-choice";
 import { readAllowance } from "@/lib/org/quota";
+import { refusalStatus } from "@/lib/org/quota";
 
 export const dynamic = "force-dynamic";
 
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
   // confirmed against the membership before it is read as «no ceiling».
   const allowance = await readAllowance(sb as never, organizationId);
   if (allowance.state === "refused") {
-    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: refusalStatus(allowance.code) });
   }
   const gate = issueSpendPermit({
     requestsToday: today.count ?? 0,

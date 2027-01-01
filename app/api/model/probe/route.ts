@@ -10,6 +10,7 @@ import { isQuotaError } from "../../../../lib/ai/limits";
 import { issueSpendPermit, REFUSAL_STATUS } from "../../../../lib/ai/spend";
 import { requestsToday } from "../../../../lib/ai/requests-today";
 import { readAllowance } from "../../../../lib/org/quota";
+import { refusalStatus } from "../../../../lib/org/quota";
 import { activeWorkspaceFor } from "../../../../lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
     String((org.data as { organization_id?: string | null } | null)?.organization_id ?? ""),
   );
   if (allowance.state === "refused") {
-    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: refusalStatus(allowance.code) });
   }
   if (!space.id) {
     return NextResponse.json(
