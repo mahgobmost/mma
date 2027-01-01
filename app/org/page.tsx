@@ -172,17 +172,18 @@ function OrgPage() {
                   provider with a 404 nobody could read. */}
               <Select label="موديل المهام العميقة" value={settings.ai_model_deep ?? ""} options={KNOWN_MODELS} onChange={(next) => setSettings((current) => ({ ...current, ai_model_deep: next }))} />
               <Select label="موديل المهام الخفيفة" value={settings.ai_model_cheap ?? ""} options={KNOWN_MODELS} onChange={(next) => setSettings((current) => ({ ...current, ai_model_cheap: next }))} />
-              {/* The allowance is the owner's. A member does not see the box, the number, or a zero standing
-                  in for «not yours». */}
-              {usageVisible ? (
-                <Input
-                  label="سقف التوكِنات الشهري"
-                  value={settings.monthly_token_budget === null || settings.monthly_token_budget === undefined ? "" : String(settings.monthly_token_budget)}
-                  onChange={(next) => setSettings((current) => ({ ...current, monthly_token_budget: next === "" ? null : Number(next) }))}
-                  inputMode="numeric"
-                  help="سيبه فاضي لو مفيش سقف."
-                />
-              ) : null}
+              {/* الحقل موجود في كل دور ومقفول لما الحصة مش متاحة: حقل مخفي بيخلّي العضو يفتكر إن
+                  المنتج مافيهوش سقف ميزانية أصلاً، ويسأل «فين السقف؟» بدل ما يعرف إنه مش من حقه. */}
+              <div data-why={usageVisible ? undefined : "سقف الميزانية بيتعدّل من حساب المالك"}>
+              <Input
+                label="سقف التوكِنات الشهري"
+                value={settings.monthly_token_budget === null || settings.monthly_token_budget === undefined ? "" : String(settings.monthly_token_budget)}
+                onChange={(next) => setSettings((current) => ({ ...current, monthly_token_budget: next === "" ? null : Number(next) }))}
+                inputMode="numeric"
+                disabled={!usageVisible}
+                help={usageVisible ? "سيبه فاضي لو مفيش سقف." : "سقف الميزانية بيتعدّل من حساب المالك — دورك الحالي بيقفل الحقل ده."}
+              />
+              </div>
             </div>
             <div style={{ marginTop: "var(--space-3)" }}>
               <Button onClick={() => void save()} loading={busy}>احفظ الإعدادات</Button>

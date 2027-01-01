@@ -34,7 +34,10 @@ describe("حصة المنظمة للمالك", () => {
     const page = read("app/org/page.tsx");
     expect(page).toContain('from("organization_usage")');
     expect(page).toContain("usageVisible ? <Badge");
-    expect(page).toContain("usageVisible ? (");
+    // الحقل بقى **ظاهر ومقفول** بدل ما يختفي: عضو مشاهد لازم يشوف إن فيه سقف ميزانية، ويعرف إنه مش
+    // من حقه، بدل ما يستنتج إن المنتج مافيهوش الحاجة دي.
+    expect(page).toContain("disabled={!usageVisible}");
+    expect(page).toContain("سقف الميزانية بيتعدّل من حساب المالك");
   });
 
   it("«الفاضل» بيتحوّل لسقف من غير اختراع مصروف", () => {

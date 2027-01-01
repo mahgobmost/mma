@@ -184,7 +184,9 @@ export function Field({
           {error}
         </span>
       ) : help ? (
-        <span style={{ fontSize: "var(--text-xs)", color: t.muted }}>{help}</span>
+        // The help line has an id so the field can point at it: a closed field whose reason is written but
+        // not associated is a reason a screen reader never reads.
+        <span id={htmlFor ? `${htmlFor}-help` : undefined} style={{ fontSize: "var(--text-xs)", color: t.muted }}>{help}</span>
       ) : null}
     </div>
   );
@@ -216,10 +218,18 @@ export function Input({
   required,
   type = "text",
   inputMode,
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (next: string) => void;
+  /**
+   * A field the person can see and read but not change.
+   *
+   * A hidden field is read as «this product has no such setting», so a member asks where it is instead of
+   * learning it is not hers. The field stays, dims, and its `help` says why it is closed.
+   */
+  disabled?: boolean;
   placeholder?: string;
   help?: string;
   error?: string | null;
@@ -245,12 +255,15 @@ export function Input({
         inputMode={inputMode}
         value={value}
         placeholder={placeholder}
+        disabled={disabled}
+        // A field closed because of a permission says why through the line beside it, not only in its colour.
+        aria-describedby={disabled && help ? `${id}-help` : undefined}
         onChange={(event) => onChange(event.target.value)}
         // A red frame alone tells a screen reader nothing, and a form that answers only with a colour is a
         // form that answered nobody. The field says it is invalid, and the message is announced.
         aria-invalid={wrong ? true : undefined}
         aria-errormessage={error ? `${id}-error` : undefined}
-        style={fieldSkin(wrong)}
+        style={disabled ? { ...fieldSkin(wrong), background: "var(--surface-sunken, #f4f4f2)", color: "var(--text-muted)", cursor: "not-allowed" } : fieldSkin(wrong)}
       />
     </Field>
   );

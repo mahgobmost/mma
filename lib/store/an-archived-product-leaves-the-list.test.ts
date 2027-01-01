@@ -32,7 +32,10 @@ describe("المنتج المؤرشف بيخرج من القايمة ويرجع 
   it("صف مؤرشف مالوش غير «رجّعه» — مفيش تشغيل ولا أرشفة على حاجة مش في القايمة", () => {
     expect(page).toContain("{product.deleted_at ? (");
     expect(page).toContain("void restore(product)");
-    expect(page).toContain("canManage && !product.deleted_at ?");
+    // الإجراء بيتقفل بدور، وبيفضل موجود — بس الصف المؤرشف مالوش غير «رجّعه»: الحالة بتحدد الإجراء
+    // قبل الصلاحية.
+    expect(page).toContain("{product.deleted_at ? null : (");
+    expect(page).toContain("disabled={roleLoading || !canManage}");
   });
 
   it("شاشة التأكيد بتقول الفلتر الصح", () => {

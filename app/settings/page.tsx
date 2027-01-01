@@ -220,6 +220,13 @@ function Settings() {
             <Button onClick={() => void save()} loading={saving} disabled={loading || roleLoading || !workspaceId || !canManage} title={canManage ? undefined : roleWhy}>
               حفظ الإعدادات
             </Button>
+            {/* السبب مكتوب على الشاشة، مش مخبّي في `title`: عضو مشاهد بيفتح الشاشة ويلاقي الزرار
+                مقفول، ولازم يعرف من غير ما يحوّم بالماوس. */}
+            {roleLoading || canManage ? null : (
+              <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-muted)", alignSelf: "center" }}>
+                {roleWhy}
+              </span>
+            )}
           </>
         }
       />

@@ -325,6 +325,9 @@ function ProductsPage() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
+        {/* العناصر كلها موجودة في كل دور، والقفل مكتوب: عضو مشاهد لازم يعرف إن «تعديل» و«أرشفة»
+            موجودين ومقفولين عليه، بدل ما يستنتج إن المنتج مافيهوش الحاجات دي. */}
+        {roleLoading || canManage ? null : <Banner tone="info" title="دورك مشاهد — الكتالوج بيتقرا بس">{roleWhy} الأزرار اللي بتعدّل أو تأرشف موجودة ومقفولة لحد ما المالك يفتحها لك.</Banner>}
         {/* Sticky: the save buttons sit far down the list, and a note at the top of the page was a screen away
             from the button that caused it. */}
         {note ? <Banner sticky tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
@@ -400,10 +403,13 @@ function ProductsPage() {
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                {canManage ? (
+                {/* الصف المؤرشف مالوش غير «رجّعه» — حالة المنتج بتحدد الإجراء، والصلاحية بتقفله. */}
+                {product.deleted_at ? null : (
                   <Button
                     kind="secondary"
                     size="sm"
+                    disabled={roleLoading || !canManage}
+                    data-why={canManage ? undefined : roleWhy}
                     onClick={() => {
                       setFormTarget(asForm(product));
                       setFormOpen(true);
@@ -411,7 +417,7 @@ function ProductsPage() {
                   >
                     تعديل المنتج
                   </Button>
-                ) : null}
+                )}
                 {/* A product with an address of its own: a link the merchant can send, and a page she can
                     come back to. It used to exist only as a drawer inside this list. */}
                 <Button kind="tertiary" size="sm" href={`/products/${product.id}`} prefetch={false}>صفحة المنتج</Button>
@@ -449,8 +455,10 @@ function ProductsPage() {
                 <Button kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
                 </Button>
-                {canManage && !product.deleted_at ? (
-                  <Button kind="destructive" size="sm" onClick={() => setDeleting(product)}>
+                {/* الأرشفة موجودة في كل دور ومقفولة للمشاهد: عنصر مخفي بيخلّي العضو يفتكر إن المنتج
+                    مافيهوش أرشفة أصلاً، والسبب لازم يتقرا على الشاشة مش في `title`. */}
+                {!product.deleted_at ? (
+                  <Button kind="destructive" size="sm" disabled={roleLoading || !canManage} data-why={canManage ? undefined : roleWhy} onClick={() => setDeleting(product)}>
                     أرشفة
                   </Button>
                 ) : null}
