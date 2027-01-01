@@ -62,6 +62,8 @@ export default function StorePagesScreen() {
         .from("landing_pages")
         .select("id,headline,body")
         .eq("workspace_id", mine.id ?? "00000000-0000-0000-0000-000000000000")
+        // المؤرشف مش حيّ: صفحة متأرشفة مالهاش لينك بيتحرّر.
+        .is("archived_at", null)
         .order("created_at", { ascending: false })
         .limit(60);
       if (read.error) {

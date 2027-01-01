@@ -10,6 +10,8 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { unarchivePage } from "@/lib/pages/archive";
 import { toArabicDigits } from "@/lib/text/digits";
 import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { LandingTemplates } from "@/components/landing-templates";
@@ -42,6 +44,12 @@ function Pages() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // المؤرشف تاب في نفس القايمة، مش شاشة تانية: نفس الأعمدة ونفس الإجراءات، والفرق شرط واحد.
+  const [view, setView] = useState<"live" | "archived">("live");
+  // الأرشفة بتسأل قبل ما تعمل: الصفحة بتسيب القايمة، والقرار مش سهل التراجع من غير ما تعرف.
+  const [archiving, setArchiving] = useState<Row | null>(null);
+  // هل عمود الأرشفة موجود على الحي؟ لو لأ، الزرار بيقول كده بدل ما يفشل بصمت.
+  const [archivedReady, setArchivedReady] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,18 +61,47 @@ function Pages() {
     // `slug` is a column from 0133. Asking for it before the migration is applied would fail the
     // whole read, so the read is repeated without it — the screen keeps working, and the repair
     // button simply has no slug to work with until the column exists.
-    let read = await sb
-      .from("landing_pages")
-      .select("id,project_id,headline,campaign_promise,body,created_at,slug")
-      .order("created_at", { ascending: false })
-      .limit(300);
+    // المساحة بالاسم: القايمة كانت بتقرا الجدول بالسياسة بس، فحساب في أكتر من متجر يشوف صفحات
+    // المتجرين في قايمة واحدة.
+    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!workspaceId) {
+      setError("مفيش مساحة عمل مرتبطة بحسابك — اتأكد من العضوية وارجع.");
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    // العمود (`archived_at`) بيوصل بقاعدة البيانات في وقت غير وقت النشرة: لو لسه ماجاش، القايمة تفضل
+    // شغالة على الحيّ والمؤرشف يبان كأنه مش موجود بدل ما الشاشة كلها تقع.
+    let archivedReady = true;
+    const query = (withArchive: boolean) => {
+      const base = sb
+        .from("landing_pages")
+        .select("id,project_id,headline,campaign_promise,body,created_at,slug,archived_at")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(300);
+      if (!withArchive) return base;
+      return view === "archived" ? base.not("archived_at", "is", null) : base.is("archived_at", null);
+    };
+    let read = await query(true);
+    if (read.error && /archived_at/i.test(read.error.message)) {
+      archivedReady = false;
+      read = (await sb
+        .from("landing_pages")
+        .select("id,project_id,headline,campaign_promise,body,created_at,slug")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(300)) as typeof read;
+    }
     if (read.error && /slug/i.test(read.error.message)) {
       read = (await sb
         .from("landing_pages")
         .select("id,project_id,headline,campaign_promise,body,created_at")
+        .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: false })
         .limit(300)) as typeof read;
     }
+    setArchivedReady(archivedReady);
     const data = read.data;
     const readError = read.error;
     setLoading(false);
@@ -73,7 +110,7 @@ function Pages() {
     // A page with no `html` yet is a draft, not a page that does not exist. Filtering it out made the
     // screen say «٠ صفحة» about an account that had one — the same page whose public link 404s.
     setRows((data ?? []) as Row[]);
-  }, []);
+  }, [view]);
 
   /**
    * The row's own answer, with the form check this screen owns: a page is current only when it carries the
@@ -122,6 +159,59 @@ function Pages() {
       await load();
     } catch (err) {
       setError(humanWriteError(err, "الإصلاح ماشتغلش — جرّب تاني."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * أرشفة صفحة: بتسيب القايمة، والرابط بيبقى حر. مفيش حذف — المحتوى بيفضل، والرجوع ممكن.
+   */
+  async function archive(row: Row) {
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const write = await supabase()
+        .from("landing_pages")
+        .update({ archived_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .select("id");
+      if (write.error) {
+        setError(/archived_at/i.test(write.error.message)
+          ? "الأرشفة محتاجة تحديث القاعدة لسه ماتطبقش على المتجر ده."
+          : `الأرشفة مامشيتش — ${humanWriteError(write.error, "جرّب تاني.")}`);
+        return;
+      }
+      // RLS بترفض بصفر صفوف من غير خطأ: الصف اللي رجع هو الدليل.
+      if (!((write.data ?? []) as unknown[]).length) {
+        setError("الأرشفة مامشيتش — الصفحة مش من حقك تعدّلها. كلّم مالك المتجر.");
+        return;
+      }
+      setArchiving(null);
+      setNote("الصفحة اتأرشفت — سابت القايمة، ورابطها بقى حر.");
+      await load();
+    } catch (thrown) {
+      setError(`الأرشفة مامشيتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * الرجوع من الأرشيف. لو الرابط القديم بقى متاخد، الصفحة ترجع والمحتوى يفضل والرابط يفضل فاضي —
+   * بدل ما الرجوع كله يفشل عشان كلمة واحدة.
+   */
+  async function unarchive(row: Row) {
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const out = await unarchivePage(supabase() as never, row.id);
+      if (!out.ok) {
+        setError(out.message);
+        return;
+      }
+      setNote(out.message);
+      await load();
+    } catch (thrown) {
+      setError(`الرجوع مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
       setBusy(false);
     }
@@ -218,7 +308,11 @@ function Pages() {
           <>
             {/* The way in for a merchant who has the photos and the price, and nothing else yet. */}
             <Button href="/landing/new">لاندنج جديدة</Button>
-            <Badge tone="neutral">{toArabicDigits(String(rows.length))} صفحة</Badge>
+            {/* المؤرشف مش شاشة تانية: نفس القايمة، شرط واحد. */}
+            <Button kind={view === "archived" ? "primary" : "secondary"} onClick={() => setView(view === "archived" ? "live" : "archived")}>
+              {view === "archived" ? "الصفحات الحيّة" : "المؤرشف"}
+            </Button>
+            <Badge tone="neutral">{toArabicDigits(String(rows.length))} {view === "archived" ? "مؤرشفة" : "صفحة"}</Badge>
             <Badge tone={stale.length ? "warning" : "success"}>
               {stale.length ? `${toArabicDigits(String(stale.length))} بفورم قديم` : "كله على الفورم الجديد"}
             </Badge>
@@ -238,6 +332,22 @@ function Pages() {
 
         {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
         {note ? <Banner tone="info" onClose={() => setNote(null)}>{note}</Banner> : null}
+
+        {/* الأرشفة بتسأل باسم الصفحة، وبتقول إيه اللي هيحصل وإيه اللي مش هيحصل. */}
+        {archiving ? (
+          <div role="dialog" aria-label="أرشفة الصفحة" aria-modal="false" style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(16,24,40,.35)", display: "grid", placeItems: "center", padding: 16 }}>
+            <div style={{ background: "var(--surface-card)", borderRadius: 14, padding: 18, maxWidth: 460, width: "100%", display: "grid", gap: 10, boxShadow: "0 24px 48px rgba(16,24,40,.18)" }}>
+              <strong style={{ fontSize: "var(--text-sm)" }}>أرشفة «{archiving.headline ?? archiving.campaign_promise ?? "الصفحة"}»؟</strong>
+              <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.7, color: "var(--text-secondary)" }}>
+                الصفحة هتسيب القايمة ورابطها هيبقى حر لمتجر تاني. المحتوى مش بيتمسح — تلاقيها في «المؤرشف» وترجّعها في أي وقت.
+              </p>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <Button kind="secondary" onClick={() => setArchiving(null)} disabled={busy}>سيبها زي ما هي</Button>
+                <Button onClick={() => void archive(archiving)} disabled={busy} loading={busy}>أرشفها</Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {loading ? (
           <p style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>بنقرا الصفحات…</p>
@@ -333,6 +443,15 @@ function Pages() {
                           رجّع اللي قبلها
                         </Button>
                       ) : null}
+                      {view === "archived" ? (
+                        <Button kind="secondary" size="sm" onClick={() => void unarchive(row)} disabled={busy}>
+                          رجّعها
+                        </Button>
+                      ) : (
+                        <Button kind="tertiary" size="sm" onClick={() => setArchiving(row)} disabled={busy || !archivedReady} title={archivedReady ? undefined : "الأرشفة محتاجة تحديث القاعدة لسه ماتطبقش"}>
+                          أرشفة
+                        </Button>
+                      )}
                     </div>
                   );
                 },

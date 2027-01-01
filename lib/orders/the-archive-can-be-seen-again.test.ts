@@ -21,6 +21,8 @@ describe("المؤرشف بيتشاف تاني", () => {
     const page = readFileSync(join(root, "app/orders/page.tsx"), "utf8");
     expect(page).toContain('rpc("orders_page"');
     expect(page).toContain('...(tab === "archived" ? { p_archived: true } : {})');
+    // والتاب نفسه بيروح `all`: `archived` مش حالة، فتمريره كان بيصفّي كل حاجة ويرجّع صفر صفوف.
+    expect(page).toContain('p_tab: tab === "archived" ? "all" : tab,');
     // البارامتر مابيتبعتش على التابات التانية: الدالة القديمة بترفض أي بارامتر مش عارفاه.
     expect(page).not.toContain("p_archived: false");
   });

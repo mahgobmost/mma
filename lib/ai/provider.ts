@@ -307,7 +307,11 @@ export class ChainProvider implements ModelProvider {
       for (let attempt = 0; attempt <= this.waits.length; attempt += 1) {
         try {
           const result = await provider.generate(req, permit);
-          if (result.text.trim()) return { ...result, provider: provider.key };
+          // مزوّد بيرجّع `{ text: undefined }` (موديل رد بـtool_calls، أو شكل رد جديد) كان بيوقع السلسلة
+          // كلها بـ`Cannot read properties of undefined (reading 'trim')` — 500 بجسم فاضي على الشاشة.
+          // الرد الفاضي بيتحسب فاضي، والسلسلة تكمّل للمزوّد اللي بعده.
+          const answered = typeof result.text === "string" ? result.text : "";
+          if (answered.trim()) return { ...result, text: answered, provider: provider.key };
           failures.push(`${provider.key}:empty`);
           break;
         } catch (err) {

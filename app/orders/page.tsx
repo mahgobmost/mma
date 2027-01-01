@@ -152,7 +152,10 @@ function OrdersDesk() {
       }
       const { supabase } = await import("@/lib/supabase");
       const { data, error: readError } = await supabase().rpc("orders_page", {
-        p_tab: tab,
+        // «المؤرشف» مش تاب في القاعدة: التاب في القاعدة بيصفّي بالحالة، و`archived` مش حالة —
+        // فبعتُه كان بيرجّع صفر صفوف على حساب عنده مؤرشفين. المؤرشف بيتحدد بالبارامتر `p_archived`،
+        // والتاب بيروح `all` عشان صفّاية الحالة ماتقتلش النتيجة.
+        p_tab: tab === "archived" ? "all" : tab,
         p_search: search.trim(),
         p_limit: PAGE_SIZE,
         p_offset: page * PAGE_SIZE,

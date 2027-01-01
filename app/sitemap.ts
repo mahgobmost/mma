@@ -21,7 +21,8 @@ async function readPages(): Promise<{ rows: PageRow[]; error: string | null }> {
   const sb = publicReader();
   let lastError = "no read attempted";
   for (const columns of COLUMNS) {
-    const read = await sb.from("landing_pages").select(columns).order("created_at", { ascending: true }).limit(500);
+    // المؤرشف مابيتعرضش لمحركات البحث: لينكه بيبقى حر لمتجر تاني.
+    const read = await sb.from("landing_pages").select(columns).is("archived_at", null).order("created_at", { ascending: true }).limit(500);
     if (!read.error) return { rows: (read.data ?? []) as unknown as PageRow[], error: null };
     lastError = read.error.message;
   }

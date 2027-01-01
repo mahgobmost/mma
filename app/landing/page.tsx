@@ -55,6 +55,7 @@ function Landing() {
       .from("landing_pages")
       .select("id,campaign_promise,headline,subheadline,body,promise_match,violations,conflicts,created_at")
       .eq("project_id", projectId)
+      .is("archived_at", null)
       .order("created_at", { ascending: false })
       .limit(1);
     if (readError) { setError(humanError(readError)); return; }

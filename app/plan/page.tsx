@@ -57,7 +57,7 @@ function PlanPage() {
     if (first) setError(humanError(first));
     // Orders are the source of truth for what the plan earned. They are attached to the landing
     // pages of this project, so the pages come first and the orders follow them.
-    const pages = await sb.from("landing_pages").select("id").eq("project_id", id).limit(500);
+    const pages = await sb.from("landing_pages").select("id").eq("project_id", id).is("archived_at", null).limit(500);
     const pageIds = ((pages.data ?? []) as { id: string }[]).map((page) => page.id);
     if (pageIds.length > 0) {
       const orders = await sb

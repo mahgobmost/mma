@@ -112,74 +112,8 @@ async function handlePost(request: Request) {
     );
   }
 
-  const hooks = ((copiesRead.data ?? []) as Array<{ hook: string }>).map((c) => c.hook).filter(Boolean).slice(0, 8);
-  const conflicts = ((conflictsRead.data ?? []) as Array<{ field_a: string | null; description: string | null }>)
-    .map((c) => `${c.field_a ?? ""}: ${c.description ?? ""}`.trim())
-    .filter(Boolean);
-  const campaign: Campaign = { promise, hooks, offerTerms: [], openConflicts: conflicts.length ? conflicts : ["الشحن"] };
-
-  let cfAi: CloudflareAiBinding | undefined;
-  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
-  cfAi = (await aiBinding()) ?? undefined;
-  // A provider that cannot be created is a sentence for the merchant, not an empty 500: this threw
-  // outside the try below, so the screen showed nothing at all when no model key was configured.
-  let provider: ReturnType<typeof createProvider>;
-  try {
-    provider = createProvider(process.env, cfAi);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return NextResponse.json(
-      { ok: false, code: err instanceof NoModelKeyError ? "no_model_key" : "provider_error", message: message.slice(0, 300) },
-      { status: 400 },
-    );
-  }
-  const { system, prompt } = buildLandingPrompt(campaign, String(row.product_name ?? ""));
-
-  // This is the generator the product actually uses, and it was the one route that asked nothing: it went
-  // straight from the brain to the model while the free allowance was the thing paying for it. The gate is
-  // asked here now, and `provider.generate` will not run without the permit it hands back.
-  const today = await requestsToday(sb as never, row.workspace_id);
-  if (today.error) {
-    return NextResponse.json(
-      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
-      { status: 500 },
-    );
-  }
-  const allowance = await readAllowance(sb as never, row.organization_id);
-  if (allowance.state === "refused") {
-    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
-  }
-  const gate = issueSpendPermit({
-    requestsToday: today.count,
-    budget: allowance.budget,
-    // The ids come from the server's own read of the project, never from the request body.
-    record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id, workspaceId: row.workspace_id, ...usage }),
-  });
-  if (!gate.ok) {
-    return NextResponse.json(
-      gate.refusal.code === "daily_limit_reached"
-        ? { ok: false, code: "quota_exhausted", used: gate.refusal.used, limit: gate.refusal.limit, message: `الحصة اليومية للمولّد خلصت (${gate.refusal.used}/${gate.refusal.limit}). ${QUOTA_MESSAGE}` }
-        : { ok: false, code: gate.refusal.code, message: gate.refusal.message },
-      { status: gate.refusal.code === "daily_limit_reached" ? 409 : REFUSAL_STATUS },
-    );
-  }
-
-  let text = "";
-  try {
-    const result = await provider.generate({ system, prompt, maxTokens: 1200 }, gate.permit);
-    text = result.text.trim();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
-    if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
-    return NextResponse.json({ ok: false, code: "model_error", message: message.slice(0, 300) }, { status: 502 });
-  }
-
-  const slots = parseSlots(text);
-  if (!slots) {
-    return NextResponse.json({ ok: false, code: "unusable_answer", message: "الموديل مرجّعش JSON بالحقول المطلوبة.", raw: text.slice(0, 800) }, { status: 502 });
-  }
-
+  // الفحص قبل الموديل، مش بعده: نداء على برين ناقص بيرجع صفحة مخترعة أو رد فاضي، وبيتصرف من الحصة.
+  // الحقول الإجبارية بتتقرا هنا مرة واحدة، والرد بيقول الناقص بالاسم والعدد.
   // Every number on the page comes from this project's own brand brain. Nothing is written into the
   // code: the brand, the product name and the price are the merchant's, and when they are not there
   // the page is not built at all — a page with another shop's name on it is worse than no page.
@@ -236,10 +170,88 @@ async function handlePost(request: Request) {
         ok: false,
         code: "brain_incomplete",
         projectId,
-        message: `البراند برين ناقص: ${missing.join(" · ")} — لازم يتكتبوا قبل بناء اللاندنج.`,
+        filled: brain.filter((field) => asText(field.value).trim() !== "").length,
+        fields_total: 96,
+        message: `البراند برين ناقص: ${missing.join(" · ")} — لازم يتكتبوا قبل بناء اللاندنج. مش هنصرف نداء على برين ناقص، والحقول الناقصة دي هي اللي هتوقف الصفحة.`,
       },
-      { status: 409 },
+      { status: 422 },
     );
+  }
+
+  const hooks = ((copiesRead.data ?? []) as Array<{ hook: string }>).map((c) => c.hook).filter(Boolean).slice(0, 8);
+  const conflicts = ((conflictsRead.data ?? []) as Array<{ field_a: string | null; description: string | null }>)
+    .map((c) => `${c.field_a ?? ""}: ${c.description ?? ""}`.trim())
+    .filter(Boolean);
+  const campaign: Campaign = { promise, hooks, offerTerms: [], openConflicts: conflicts.length ? conflicts : ["الشحن"] };
+
+  let cfAi: CloudflareAiBinding | undefined;
+  // The binding is on the request's Cloudflare context, never on a global the worker does not set.
+  cfAi = (await aiBinding()) ?? undefined;
+  // A provider that cannot be created is a sentence for the merchant, not an empty 500: this threw
+  // outside the try below, so the screen showed nothing at all when no model key was configured.
+  let provider: ReturnType<typeof createProvider>;
+  try {
+    provider = createProvider(process.env, cfAi);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json(
+      { ok: false, code: err instanceof NoModelKeyError ? "no_model_key" : "provider_error", message: message.slice(0, 300) },
+      { status: 400 },
+    );
+  }
+  const { system, prompt } = buildLandingPrompt(campaign, String(row.product_name ?? ""));
+
+  // This is the generator the product actually uses, and it was the one route that asked nothing: it went
+  // straight from the brain to the model while the free allowance was the thing paying for it. The gate is
+  // asked here now, and `provider.generate` will not run without the permit it hands back.
+  const today = await requestsToday(sb as never, row.workspace_id);
+  if (today.error) {
+    return NextResponse.json(
+      { ok: false, code: "usage_read_failed", message: "مقدرناش نقرا عدّاد اليوم، فمش هنصرف نداء من غير ما نعرف الباقي." },
+      { status: 500 },
+    );
+  }
+  const allowance = await readAllowance(sb as never, row.organization_id);
+  if (allowance.state === "refused") {
+    return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: 500 });
+  }
+  const gate = issueSpendPermit({
+    requestsToday: today.count,
+    budget: allowance.budget,
+    // The ids come from the server's own read of the project, never from the request body.
+    record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id, workspaceId: row.workspace_id, ...usage }),
+  });
+  if (!gate.ok) {
+    return NextResponse.json(
+      gate.refusal.code === "daily_limit_reached"
+        ? { ok: false, code: "quota_exhausted", used: gate.refusal.used, limit: gate.refusal.limit, message: `الحصة اليومية للمولّد خلصت (${gate.refusal.used}/${gate.refusal.limit}). ${QUOTA_MESSAGE}` }
+        : { ok: false, code: gate.refusal.code, message: gate.refusal.message },
+      { status: gate.refusal.code === "daily_limit_reached" ? 409 : REFUSAL_STATUS },
+    );
+  }
+
+  let text = "";
+  try {
+    const result = await provider.generate({ system, prompt, maxTokens: 1200 }, gate.permit);
+    // الرد ممكن يوصل بلا نص (موديل رد بشكل مختلف، أو إجابة فاضية) — و`.trim()` على `undefined` كانت
+    // بتوقع المسار كله. الرد الفاضي بيتقال، مش بيوقع.
+    text = String(result.text ?? "").trim();
+    if (!text) {
+      return NextResponse.json(
+        { ok: false, code: "empty_answer", message: "المولّد رجّع رد فاضي — مفيش صفحة اتكتبت. جرّب تاني، ولو اتكرر غيّر الموديل من الإعدادات." },
+        { status: 502 },
+      );
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof NoModelKeyError) return NextResponse.json({ ok: false, code: "no_model_key", message: err.message }, { status: 400 });
+    if (isQuotaError(message)) return NextResponse.json({ ok: false, code: "quota_exhausted", message }, { status: 409 });
+    return NextResponse.json({ ok: false, code: "model_error", message: message.slice(0, 300) }, { status: 502 });
+  }
+
+  const slots = parseSlots(text);
+  if (!slots) {
+    return NextResponse.json({ ok: false, code: "unusable_answer", message: "الموديل مرجّعش JSON بالحقول المطلوبة.", raw: text.slice(0, 800) }, { status: 502 });
   }
 
   const ctaHref = String(body.ctaHref ?? "").trim();

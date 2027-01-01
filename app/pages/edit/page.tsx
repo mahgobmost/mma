@@ -33,6 +33,7 @@ import OutputsPanel from "./outputs-panel";
 import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
 import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { clockOf, latestVersion, restoreVersion, type PageVersion } from "@/lib/pages/versions";
 import { money } from "@/lib/money/format";
 
 type Values = Record<string, string | number | boolean | string[]>;
@@ -497,6 +498,80 @@ export default function StudioPage() {
       alive = false;
     };
   }, []);
+  // «رجّع اللي قبلها»: الحفظ كان نهائي. النسخ موجودة في `landing_page_versions` (trigger بيسجّل الجسم
+  // القديم مع كل حفظ)، فالرجوع مش محتاج جدول جديد — بيقرا آخر نسخة ويكتبها تاني.
+  const [versionNote, setVersionNote] = useState<string | null>(null);
+  const [versions, setVersions] = useState<PageVersion[] | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  // الجملة بتعدّي الـreload في `sessionStorage`: الشاشة بتقرا الصفحة مرة واحدة عند الفتح، وطلب
+  // «حدّث الصفحة» من المستخدم ممنوع.
+  useEffect(() => {
+    try {
+      const said = window.sessionStorage.getItem("mma:page-restored");
+      if (said) {
+        window.sessionStorage.removeItem("mma:page-restored");
+        setVersionNote(said);
+      }
+    } catch {
+      /* التخزين مقفول: الجملة تضيع، والرجوع نفسه حصل */
+    }
+  }, []);
+  async function listVersions() {
+    if (!sourceId) return;
+    try {
+      const read = await supabase().from("landing_page_versions").select("id,body,headline,written_by,written_at,source").eq("page_id", sourceId).order("written_at", { ascending: false }).limit(10);
+      if (read.error) {
+        setVersionNote(`النسخ ماجاتش — ${humanError(read.error)}`);
+        return;
+      }
+      setVersions((read.data ?? []) as PageVersion[]);
+    } catch (thrown) {
+      setVersionNote(`النسخ ماجاتش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    }
+  }
+  async function restoreTo(version: PageVersion) {
+    if (!sourceId || restoring) return;
+    setRestoring(true);
+    try {
+      const out = await restoreVersion(supabase() as never, sourceId, version.id);
+      if (!out.ok) {
+        setVersionNote(out.message);
+        return;
+      }
+      try {
+        window.sessionStorage.setItem("mma:page-restored", out.message);
+        if (out.slugFreed) window.sessionStorage.setItem("mma:slug-freed", "1");
+      } catch {
+        /* see above */
+      }
+      window.location.reload();
+    } catch (thrown) {
+      setVersionNote(`الرجوع مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setRestoring(false);
+    }
+  }
+  async function restorePrevious() {
+    if (!sourceId || restoring) return;
+    setRestoring(true);
+    try {
+      const { version, error } = await latestVersion(supabase() as never, sourceId);
+      if (error) {
+        setVersionNote(`النسخ ماجاتش — ${humanError(error)}`);
+        return;
+      }
+      if (!version) {
+        setVersionNote("مفيش نسخة أقدم — دي أول نسخة محفوظة للصفحة.");
+        return;
+      }
+      await restoreTo(version);
+    } catch (thrown) {
+      setVersionNote(`الرجوع مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   // Read by the product picker: the catalogue it lists is this page's store, not the cookie's.
   shownLandingId = sourceId;
   // The pages this workspace can open. The picker names them; it never shows an id.
@@ -1564,6 +1639,19 @@ export default function StudioPage() {
         </h1>
         <button type="button" onClick={() => save()} style={barButton("solid")}>
           حفظ
+        </button>
+        <button
+          type="button"
+          onClick={() => void restorePrevious()}
+          disabled={restoring || !sourceId}
+          aria-label="رجّع اللي قبلها"
+          title="بيرجّع الصفحة لآخر نسخة محفوظة قبل الحفظ الأخير"
+          style={{ ...barButton("outline"), opacity: restoring || !sourceId ? 0.55 : 1 }}
+        >
+          {restoring ? "بيرجّع…" : "رجّع اللي قبلها"}
+        </button>
+        <button type="button" onClick={() => { setVersions(null); void listVersions(); }} style={barButton("outline")}>
+          النسخ
         </button>
         {/* Undo and redo were in the code with no button anywhere: a control nobody can press is not a
             feature. They sit beside save, and they say when there is nothing to go back to. */}
@@ -2992,6 +3080,83 @@ export default function StudioPage() {
             </aside>
           );
         })() : null}
+        {versionNote ? (
+          <div
+            role="status"
+            style={{
+              position: "fixed",
+              top: "calc(12px + env(safe-area-inset-top))",
+              insetInlineStart: 12,
+              insetInlineEnd: 12,
+              marginInline: "auto",
+              maxWidth: "min(560px, calc(100vw - 24px))",
+              zIndex: 84,
+              background: "#fff",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border-hair)",
+              borderInlineStartWidth: 4,
+              borderInlineStartColor: "var(--accent-solid)",
+              borderRadius: 10,
+              padding: "10px 12px",
+              fontSize: 13,
+              display: "flex",
+              gap: 10,
+              alignItems: "center",
+              boxShadow: "0 10px 24px rgba(16,24,40,.10)",
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0 }}>{versionNote}</span>
+            <button type="button" onClick={() => setVersionNote(null)} aria-label="إغلاق" style={{ ...barButton("outline"), height: 28, padding: "0 10px" }}>
+              تم
+            </button>
+          </div>
+        ) : null}
+        {versions ? (
+          <div
+            role="dialog"
+            aria-label="نسخ الصفحة"
+            style={{
+              position: "fixed",
+              top: "calc(64px + env(safe-area-inset-top))",
+              insetInlineStart: 12,
+              insetInlineEnd: 12,
+              marginInline: "auto",
+              maxWidth: "min(520px, calc(100vw - 24px))",
+              zIndex: 84,
+              background: "#fff",
+              border: "1px solid var(--border-hair)",
+              borderRadius: 12,
+              padding: 12,
+              boxShadow: "0 18px 40px rgba(16,24,40,.14)",
+              display: "grid",
+              gap: 8,
+              maxHeight: "60vh",
+              overflowY: "auto",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <strong style={{ flex: 1, fontSize: 13 }}>النسخ المحفوظة</strong>
+              <button type="button" onClick={() => setVersions(null)} aria-label="إغلاق" style={{ ...barButton("outline"), height: 28, padding: "0 10px" }}>
+                إغلاق
+              </button>
+            </div>
+            {versions.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>مفيش نسخ محفوظة للصفحة دي لسه — أول «حفظ» بيعمل أول نسخة.</p>
+            ) : (
+              versions.map((version) => (
+                <div key={version.id} style={{ display: "flex", alignItems: "center", gap: 8, borderTop: "1px solid var(--border-hair)", paddingTop: 6 }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+                    {clockOf(version.written_at)}
+                    {version.written_by ? <span style={{ color: "var(--text-secondary)" }}> · {version.written_by.slice(0, 8)}</span> : null}
+                  </span>
+                  <button type="button" disabled={restoring} onClick={() => void restoreTo(version)} style={{ ...barButton("outline"), height: 28, padding: "0 10px", opacity: restoring ? 0.6 : 1 }}>
+                    رجّع دي
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        ) : null}
         {refusal && (
           <div
             role="alert"
