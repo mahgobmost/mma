@@ -18,6 +18,7 @@ import {
 } from "@/lib/store/page-sections";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { addMenu, moveMenu, pageChoices, parseMenu, removeMenu, type MenuLink } from "@/lib/storefront/menu";
 
 type Body = {
   slug?: string;
@@ -50,6 +51,13 @@ export default function StorePagesScreen() {
   const [busy, setBusy] = useState(false);
   // The merchant's own order of the shop's sections. Empty means the shop keeps its standing order.
   const [sections, setSections] = useState<StorePageSection[]>([]);
+  // The shop's own navigation. It was in the data and drawn by the storefront, and no screen ever wrote
+  // it — so the header could only show the links the app picks, and «العروض» had nowhere to go.
+  const [menu, setMenu] = useState<MenuLink[]>([]);
+  const [menuHref, setMenuHref] = useState("");
+  const [menuLabel, setMenuLabel] = useState("");
+  const [menuBusy, setMenuBusy] = useState(false);
+  const [menuNote, setMenuNote] = useState<string | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
 
   useEffect(() => {
@@ -86,6 +94,7 @@ export default function StorePagesScreen() {
       setBrand(facts?.brandName?.trim() || "");
       setName(facts?.brandName?.trim() || "");
       setSections(readSections((chosen?.body as { sections?: unknown } | undefined)?.sections));
+      setMenu(parseMenu((chosen?.body as { options?: { menu?: unknown } } | undefined)?.options?.menu));
       setState("ready");
     })();
   }, []);
@@ -135,6 +144,39 @@ export default function StorePagesScreen() {
   const slug = page?.body?.slug ?? "";
   // The preview wears the store's own clothes: the same theme row the storefront reads.
   const preview = applyOverrides(themeById((page?.body as { theme?: string } | undefined)?.theme), (page?.body as { themeOverrides?: Record<string, string | number> } | undefined)?.themeOverrides);
+
+  /** Saving the menu on its own: it is one list, and a merchant editing it should not have to save the
+   *  policies and the sections to see it work. */
+  const saveMenu = async () => {
+    if (!page) return;
+    setMenuBusy(true);
+    setMenuNote(null);
+    try {
+      const session = await supabase().auth.getSession();
+      const token = session.data.session?.access_token ?? "";
+      if (!token) {
+        setMenuNote("مفيش جلسة على المتصفح — سجّل دخول تاني، والقايمة لسه على الشاشة.");
+        return;
+      }
+      const response = await fetch("/api/storefront/menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ pageId: page.id, menu }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; menu?: unknown };
+      if (!response.ok || data.ok !== true) {
+        setMenuNote(data.message ?? "القائمة ماتحفظتش — جرّب تاني.");
+        return;
+      }
+      // What the row holds, not what was on screen: the route answers with it.
+      setMenu(parseMenu(data.menu));
+      setMenuNote(menu.length ? "القائمة اتحفظت — بتظهر في هيدر المتجر على كل الصفحات." : "القائمة اتفضّت — المتجر رجع للينكات الافتراضية.");
+    } catch (thrown) {
+      setMenuNote(humanWriteError(thrown, "القائمة ماتحفظتش — جرّب تاني."));
+    } finally {
+      setMenuBusy(false);
+    }
+  };
 
   return (
     <Shell title="صفحات المتجر">
@@ -233,6 +275,77 @@ export default function StorePagesScreen() {
                     />
                   </Field>
                 ))}
+              </div>
+            </Card>
+
+            <Card
+              title="قائمة المتجر"
+              description="لينكات الهيدر اللي العميل بيشوفها على كل صفحة. الترتيب من فوق لتحت هو ترتيبها في الهيدر، واللي مش في القايمة مش بيظهر."
+            >
+              {menu.length === 0 ? (
+                <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-muted)" }}>
+                  مفيش قايمة من عندك — المتجر بيعرض اللينكات الافتراضية (المنتجات، تتبّع الأوردر، عن المتجر). ضيف لينك تحت وهتبدأ قايمتك.
+                </p>
+              ) : (
+                <div style={{ display: "grid", gap: 6 }}>
+                  {menu.map((link, index) => (
+                    <div key={`${link.href}-${index}`} style={{ display: "flex", gap: 8, alignItems: "center", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "6px 10px", minWidth: 0 }}>
+                      <strong style={{ fontSize: "var(--text-13)", minWidth: 90 }}>{link.label}</strong>
+                      <span dir="ltr" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{link.href}</span>
+                      <Button kind="tertiary" size="sm" disabled={index === 0} onClick={() => setMenu((rows) => moveMenu(rows, index, -1))}>فوق</Button>
+                      <Button kind="tertiary" size="sm" disabled={index === menu.length - 1} onClick={() => setMenu((rows) => moveMenu(rows, index, 1))}>تحت</Button>
+                      <Button kind="tertiary" size="sm" onClick={() => setMenu((rows) => removeMenu(rows, index))}>امسح</Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginTop: 12, alignItems: "end" }}>
+                <label style={{ display: "grid", gap: 4, fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                  الصفحة
+                  <select
+                    value={menuHref}
+                    onChange={(event) => {
+                      const href = event.target.value;
+                      setMenuHref(href);
+                      const choice = pageChoices(page?.body?.slug ?? "", [
+                        { key: "about", title: "من نحن" },
+                        { key: "contact", title: "تواصل معانا" },
+                      ]).find((row) => row.href === href);
+                      if (choice && !menuLabel.trim()) setMenuLabel(choice.label);
+                    }}
+                    style={{ minHeight: 36, borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", padding: "0 10px" }}
+                  >
+                    <option value="">اختار صفحة</option>
+                    {pageChoices(page?.body?.slug ?? "", [
+                      { key: "about", title: "من نحن" },
+                      { key: "contact", title: "تواصل معانا" },
+                    ]).map((choice) => (
+                      <option key={choice.href} value={choice.href}>{choice.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <Input label="اسم اللينك" value={menuLabel} onChange={setMenuLabel} placeholder="العروض" help="اللي العميل بيقراه في الهيدر." />
+                <Button
+                  kind="secondary"
+                  onClick={() => {
+                    if (!menuHref) {
+                      setMenuNote("اختار الصفحة الأول.");
+                      return;
+                    }
+                    setMenu((rows) => addMenu(rows, { label: menuLabel || menuHref, href: menuHref }));
+                    setMenuLabel("");
+                    setMenuHref("");
+                    setMenuNote("اتضاف — احفظ القايمة عشان يظهر على المتجر.");
+                  }}
+                >
+                  ضيف للقايمة
+                </Button>
+              </div>
+
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, flexWrap: "wrap" }}>
+                <Button onClick={() => void saveMenu()} loading={menuBusy} disabled={!page}>حفظ القائمة</Button>
+                {menuNote ? <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{menuNote}</span> : null}
               </div>
             </Card>
 
