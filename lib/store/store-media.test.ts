@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { progressLabel } from "./upload-photo";
 import {
   MEDIA_CEILING_BYTES,
   MEDIA_MAX_SIDE,
@@ -164,19 +165,49 @@ describe("الراوت: الحارس والتخزين", () => {
 
 describe("الشاشة بتحوّل قبل ما ترفع", () => {
   const form = readFileSync(join(root, "app/products/product-form.tsx"), "utf8");
+  const editor = readFileSync(join(root, "app/pages/edit/page.tsx"), "utf8");
+  const uploader = readFileSync(join(root, "lib/store/upload-photo.ts"), "utf8");
 
-  it("الصورة الأساسية وصور الإضافية الاتنين بيروحوا على راوت المتجر", () => {
-    expect(form).toContain('fetch("/api/store/media"');
-    expect(form.match(/toWebp\(file\)/g)?.length).toBe(2);
+  it("فورم المنتج بيرفع بالـuploader المشترك، مش بـfetch مباشر", () => {
+    expect(form).toContain("uploadPhoto({");
+    expect(form).not.toContain('fetch("/api/store/media"');
     expect(form).not.toContain('fetch("/api/landing/media"');
+    // الصورة الأساسية وصور الإضافية الاتنين بيمروا على نفس الطريق.
+    expect(form.match(/await uploadPhoto\(/g)?.length).toBe(2);
   });
 
-  it("التحويل بيحصل قبل الرفع، مش بعده", () => {
-    expect(form.indexOf("toWebp(file)")).toBeLessThan(form.indexOf('fetch("/api/store/media"'));
+  it("محرر اللاندنج بيمر على نفس الطريق", () => {
+    expect(editor).toContain("uploadPhoto({");
+    expect(editor).not.toContain('fetch("/api/landing/media"');
   });
 
-  it("المتجر بيتبعت مع الطلب عشان الصورة ماتروحش لمتجر تاني", () => {
-    expect(form).toContain('form.append("workspace", workspaceId ?? "")');
-    expect(form).toContain('"x-workspace-id": workspaceId');
+  it("التحويل بيحصل جوه الـuploader قبل الرفع، مش بعده", () => {
+    expect(uploader.indexOf("await toWebp(file)")).toBeLessThan(uploader.indexOf('request.open("POST", "/api/store/media")'));
+  });
+
+  it("الرفع بيبعت الجلسة والمتجر، والنسبة بتتقري من الـXHR", () => {
+    expect(uploader).toContain("new XMLHttpRequest()");
+    expect(uploader).toContain('request.setRequestHeader("authorization"');
+    expect(uploader).toContain('request.setRequestHeader("x-workspace-id"');
+    expect(uploader).toContain("request.upload.onprogress");
+  });
+
+  it("رسالة الرفض بتيجي من السيرفر زي ما هي، ومابتدورش سبب من عندها", () => {
+    expect(uploader).toContain("new UploadRefused(");
+    expect(uploader).toContain("body.message ||");
+    expect(form).toContain("failure instanceof UploadRefused ? failure.message");
+    expect(editor).toContain("failure instanceof UploadRefused ? failure.message");
+  });
+});
+
+describe("السطر اللي تحت الحقل", () => {
+  it("بيقول بتحوّل، ثم النسبة، وبعد كده بيسكت", () => {
+    expect(progressLabel(null)).toBe("");
+    expect(progressLabel({ stage: "converting", percent: 0 })).toBe("بتحوّل الصورة…");
+    expect(progressLabel({ stage: "uploading", percent: 0 })).toBe("بترفع…");
+    expect(progressLabel({ stage: "uploading", percent: 40.4 })).toBe("بترفع… 40%");
+    expect(progressLabel({ stage: "uploading", percent: 100 })).toBe("بترفع…");
+    // رقم بره المدى مابيكسرش السطر
+    expect(progressLabel({ stage: "uploading", percent: 250 })).toBe("بترفع…");
   });
 });

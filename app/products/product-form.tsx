@@ -16,7 +16,7 @@ import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { toWebp } from "@/lib/store/encode-image";
+import { UploadRefused, progressLabel, uploadPhoto, type UploadProgress } from "@/lib/store/upload-photo";
 
 export type FormProduct = {
   id: string;
@@ -97,6 +97,8 @@ export default function ProductForm({
   const [active, setActive] = useState("1");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // «بتحوّل…» ثم «بترفع… 40%» ثم رسالة الرفض — سطر واحد تحت الحقل، ومابيفضلش معلّق.
+  const [uploadNote, setUploadNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   // A number the merchant typed that is not a number, said on its own field. «٣٤٩» و«1,200» إدخال عادي
   // في مصر — parseMoney بيقبلهم — والباقي بيتقال على الخانة نفسها بدل بانر فوق الفورم.
@@ -127,29 +129,23 @@ export default function ProductForm({
   const upload = async (file: File) => {
     setUploading(true);
     setError(null);
+    setUploadNote("");
     try {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
-      // الصورة بتتحوّل WebP جودة ٨٢ وأقصى ضلع ١٦٠٠ قبل ما تسيب الموبايل — اللي بيتخزن هو اللي
-      // بيتشحن لكل زائر. السيرفر بيعيد الفحص (نوع من البايتات، سقف ١٠ ميجا) ومش بياخد كلامنا.
-      const photo = await toWebp(file);
-      const form = new FormData();
-      form.append("file", photo);
-      form.append("kind", "image");
-      form.append("workspace", workspaceId ?? "");
-      const reply = await fetch("/api/store/media", {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
-        body: form,
+      // التحويل WebP جودة 0.82 وأقصى ضلع 1600 جوه الـuploader قبل ما الملف يسيب الموبايل، والسيرفر
+      // بيعيد الفحص بنفسه (النوع من البايتات، سقف 10 ميجا) — الشاشة مابتقررش بدل السيرفر.
+      const photo = await uploadPhoto({
+        file,
+        token,
+        workspaceId,
+        onProgress: (progress: UploadProgress) => setUploadNote(progressLabel(progress)),
       });
-      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string };
-      if (!reply.ok || !body.ok || !body.url) {
-        setError(body.message ?? "الصورة مااترفعتش.");
-        return;
-      }
-      setImageUrl(body.url);
+      // الرابط القديم بيفضل في مكانه لحد ما الصورة الجديدة توصل: رفض مابيمسحش صورة موجودة.
+      setImageUrl(photo.url);
     } catch (failure) {
-      setError(humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
+      setError(failure instanceof UploadRefused ? failure.message : humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
+      setUploadNote("");
       setUploading(false);
     }
   };
@@ -157,29 +153,20 @@ export default function ProductForm({
   const uploadGallery = async (file: File) => {
     setUploadingGallery(true);
     setError(null);
+    setUploadNote("");
     try {
       const token = (await supabase().auth.getSession()).data.session?.access_token ?? "";
-      // الصورة بتتحوّل WebP جودة ٨٢ وأقصى ضلع ١٦٠٠ قبل ما تسيب الموبايل — اللي بيتخزن هو اللي
-      // بيتشحن لكل زائر. السيرفر بيعيد الفحص (نوع من البايتات، سقف ١٠ ميجا) ومش بياخد كلامنا.
-      const photo = await toWebp(file);
-      const form = new FormData();
-      form.append("file", photo);
-      form.append("kind", "image");
-      form.append("workspace", workspaceId ?? "");
-      const reply = await fetch("/api/store/media", {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}`, ...(workspaceId ? { "x-workspace-id": workspaceId } : {}) },
-        body: form,
+      const photo = await uploadPhoto({
+        file,
+        token,
+        workspaceId,
+        onProgress: (progress: UploadProgress) => setUploadNote(progressLabel(progress)),
       });
-      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string };
-      if (!reply.ok || !body.ok || !body.url) {
-        setError(body.message ?? "الصورة مااترفعتش.");
-        return;
-      }
-      setImages((prev) => [...prev, body.url as string].slice(0, 5));
+      setImages((prev) => [...prev, photo.url].slice(0, 5));
     } catch (failure) {
-      setError(humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
+      setError(failure instanceof UploadRefused ? failure.message : humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
+      setUploadNote("");
       setUploadingGallery(false);
     }
   };
@@ -363,6 +350,7 @@ export default function ProductForm({
               {imageUrl ? "غيّري الصورة" : "ارفعي صورة"}
             </Button>
             {imageUrl ? <Button kind="tertiary" size="sm" onClick={() => setImageUrl("")}>شيلها</Button> : null}
+            {uploadNote ? <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>{uploadNote}</span> : null}
           </div>
         </Field>
 
@@ -400,6 +388,7 @@ export default function ProductForm({
             <Button kind="secondary" size="sm" loading={uploadingGallery} disabled={images.length >= 5} onClick={() => galleryInput.current?.click()}>
               ضيفي صورة
             </Button>
+            {uploadNote ? <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>{uploadNote}</span> : null}
           </div>
         </Field>
 

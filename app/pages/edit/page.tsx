@@ -34,6 +34,7 @@ import OutputsPanel from "./outputs-panel";
 import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
 import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { UploadRefused, progressLabel, uploadPhoto } from "@/lib/store/upload-photo";
 import { clockOf, latestVersion, restoreVersion, sameBody, type PageVersion } from "@/lib/pages/versions";
 import { money } from "@/lib/money/format";
 import { ErrorLine } from "@/components/ui/kit";
@@ -721,6 +722,8 @@ export default function StudioPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadNote, setUploadNote] = useState("");
   // A photo from the phone goes straight into the bucket, and the URL lands in the images box.
+  // صورة من الموبايل: بتتحوّل WebP جودة 0.82 وأقصى ضلع 1600، بتترفع على راوت المتجر، والرابط
+  // بيروح في خانة الصور. السطر اللي تحت الخانة بيقول «بتحوّل…» ثم النسبة ثم الرفض بنص السيرفر.
   async function uploadImage(file: File | null | undefined) {
     if (!file) return;
     setUploading(true);
@@ -729,18 +732,16 @@ export default function StudioPage() {
       const { supabase } = await import("@/lib/supabase");
       const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token ?? "";
-      const body = new FormData();
-      body.append("file", file);
-      const res = await fetch("/api/landing/media", { method: "POST", headers: { authorization: `Bearer ${token}` }, body });
-      const out = (await res.json()) as { ok?: boolean; url?: string; message?: string; code?: string };
-      if (!res.ok || !out.ok || !out.url) {
-        setUploadNote(out.message || out.code || "الرفع فشل");
-        return;
-      }
-      setDraft((d) => ({ ...d, images: (d.images ? d.images.trimEnd() + "\n" : "") + out.url }));
+      const photo = await uploadPhoto({
+        file,
+        token,
+        workspaceId: workspaceRef.current && workspaceRef.current !== "local" ? workspaceRef.current : null,
+        onProgress: (progress) => setUploadNote(progressLabel(progress)),
+      });
+      setDraft((d) => ({ ...d, images: (d.images ? d.images.trimEnd() + "\n" : "") + photo.url }));
       setUploadNote("اترفعت");
-    } catch (error) {
-      setUploadNote(error instanceof Error ? humanError(error) : "الرفع فشل");
+    } catch (failure) {
+      setUploadNote(failure instanceof UploadRefused ? failure.message : humanError(failure, "الرفع مامشيش — جرّب تاني."));
     } finally {
       setUploading(false);
     }
@@ -2127,8 +2128,7 @@ export default function StudioPage() {
                         onChange={(event) => void uploadImage(event.target.files?.[0])}
                         style={{ fontSize: 11, maxWidth: "100%" }}
                       />
-                      {uploading && <span style={{ fontSize: 11, color: "#5b6470" }}>بيرفع…</span>}
-                      {!uploading && uploadNote && <span style={{ fontSize: 11, color: "#5b6470" }}>{uploadNote}</span>}
+                      {uploadNote ? <span style={{ fontSize: 11, color: "#5b6470" }}>{uploadNote}</span> : uploading ? <span style={{ fontSize: 11, color: "#5b6470" }}>بترفع…</span> : null}
                     </span>
                   )}
                 </label>
