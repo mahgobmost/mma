@@ -33,6 +33,7 @@ import {
 } from "@/lib/orders/parity";
 import { sentence } from "@/lib/ui/messages";
 import { ordersCount } from "@/lib/text/arabic-count";
+import { nextStatuses } from "@/lib/cod/lifecycle";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { CHECKING, useTeamRole } from "@/lib/auth/role";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
@@ -77,6 +78,19 @@ const MOVE_TARGETS = TABS.filter((tab) => tab.kind === "status").map((tab) => ({
   key: tab.id.split(":")[1] ?? "",
   label: tab.label,
 }));
+
+/**
+ * الانتقالات اللي السيرفر هيقبلها من الحالة اللي الأوردر واقف فيها — من **نفس** القاعدة
+ * (`nextStatuses` في `lib/cod/lifecycle`)، مش من قايمة تانية في الواجهة.
+ *
+ * الديالوج كان بيعرض كل الحالات، والدوس على واحدة مش مسموحة بيرجع 409 من السيرفر — والتاجر يشوف
+ * الديالوج بيتقفل ومفيش حاجة حصلت. اللي بيحصل كده بيتعلم إن الدوس مش بيجيب نتيجة، فيبطل يدوس.
+ */
+function movesFrom(statuses: string[]): { key: string; label: string }[] {
+  if (!statuses.length) return [];
+  const allowed = statuses.map((status) => new Set(nextStatuses(status)));
+  return MOVE_TARGETS.filter((target) => allowed.every((set) => set.has(target.key as never)));
+}
 
 function riskOfRow(row: OrderRow): Risk {
   const level = row.risk ?? "new";
@@ -384,6 +398,8 @@ function OrdersDesk() {
         }
         // رسالة الراوت ممكن تكون كلام القاعدة الإنجليزي. اللي بيتكتب في الملاحظة جملة عربية،
         // والنص الخام بيروح للوج — قايمة رفض بالإنجليزي جنب أوردرات اتنقلت مش بتقول للتاجر حاجة.
+        // الرفض بيطلع للمستخدم بنص السيرفر العربي، والرسالة اللي مش عربي بتروح للوج وبيتعرض بدالها
+        // جملة عربية — ده اللي `sentence` بتعمله، ومابتسرجّعش فاضي أبدًا.
         else refused.push(sentence(json.code, json.message));
       }
       const label = MOVE_TARGETS.find((target) => target.key === next)?.label ?? next;
@@ -521,6 +537,12 @@ function OrdersDesk() {
   }
 
   const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0]!, [tab]);
+
+  // الحالات اللي المختارين واقفين فيها — الانتقال المعروض هو اللي مسموح لكلهم مع بعض.
+  const allowedMoves = useMemo(
+    () => movesFrom(rows.filter((row) => picked.has(row.id)).map((row) => row.status)),
+    [rows, picked],
+  );
   const pickedRows = useMemo(() => rows.filter((row) => picked.has(row.id)), [rows, picked]);
 
   return (
@@ -889,17 +911,24 @@ function OrdersDesk() {
           ) : null}
           {menu === "status" && (
             <div id="orders-bulk-status" className="eo-pop eo-pop-status" role="dialog" aria-label="حالة جديدة">
-              {MOVE_TARGETS.map((target) => (
-                <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>
-                  <span className="eo-dot" style={{ background: orderStateOf(target.key).tone }} />
-                  {target.label}
-                </button>
-              ))}
+              {allowedMoves.length === 0 ? (
+                <p role="status" style={{ margin: 0, padding: "8px 10px", fontSize: "var(--text-12)", color: "var(--text-secondary)" }}>
+                  مفيش انتقال مسموح من الحالة اللي الأوردر واقف فيها — دي حالة نهائية.
+                </p>
+              ) : (
+                allowedMoves.map((target) => (
+                  <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>
+                    <span className="eo-dot" style={{ background: orderStateOf(target.key).tone }} />
+                    {target.label}
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>
 
-        {note && <p className="eo-note">{note}</p>}
+        {/* الرسالة بتتعلن، مش بتترسم وبس: الرفض اللي بيتقري زي النجاح هو رفض ضايع. */}
+        {note && <p className="eo-note" role="alert" aria-live="assertive">{note}</p>}
 
         <div className="eo-tablewrap">
           <table className="eo-table" style={{ minWidth: `${tableMin}px` }}>
@@ -1093,7 +1122,7 @@ function OrdersDesk() {
       <Confirm
         open={confirmArchive}
         title="أرشفة الأوردرات"
-        body={`هيتأرشف ${ordersCount(picked.size)}: هيختفوا من القوايل والشغل اليومي، وتاريخهم بيفضل محفوظ.`}
+        body={`هيتأرشف ${ordersCount(picked.size)}: ${picked.size === 1 ? "هيختفي" : "هيختفوا"} من القوايل والشغل اليومي، ${picked.size === 1 ? "وتاريخه" : "وتاريخهم"} بيفضل محفوظ.`}
         confirmLabel="أيوه، أرشف"
         tone="primary"
         busy={busy}
