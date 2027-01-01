@@ -721,6 +721,8 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                   <Input
                     label="الكمية"
                     type="number"
+                    min={1}
+                    max={999}
                     value={String(line.quantity)}
                     onChange={(value) => setLines((current) => current.map((row, at) => (at === index ? { ...row, quantity: Math.max(1, Number(value) || 1) } : row)))}
                   />

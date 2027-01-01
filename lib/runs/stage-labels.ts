@@ -20,6 +20,11 @@ export function rejectionReason(lastError: string | null | undefined): string {
   if (text.startsWith("matrix_not_tagged")) return `مصفوفة القنوات فيها سطور مش موسومة — ${text}`;
   if (text.startsWith("distribution_not_tagged")) return `سطور التوزيع مش موسومة — ${text}`;
   if (text.startsWith("self_score_floor")) return `الوكيل نفسه قال إن المخرج ضعيف — ${text}`;
-  if (text.startsWith("unparseable")) return "الموديل رجّع كلام مش JSON، فالمرحلة ما اتحفظتش.";
+  if (text.startsWith("unparseable")) {
+    // السبب ونص الرد بيمشوا مع الرسالة: «رجّع كلام مش JSON» من غير اللي رجّعه بيخلي المستخدم يعيد
+    // نفس المحاولة اللي فشلت.
+    const detail = text.replace(/^unparseable:?\s*/, "").trim();
+    return detail ? `الموديل رجّع نص مش JSON، فالمرحلة ما اتحفظتش. ${detail}` : "الموديل رجّع نص مش JSON، فالمرحلة ما اتحفظتش.";
+  }
   return text;
 }

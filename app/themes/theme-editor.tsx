@@ -144,7 +144,15 @@ export default function ThemeEditor(p: Props) {
     if (f.type === "number") {
       return row(
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="number" value={String(v ?? "")} onChange={(e) => set(f._key, e.target.value)} style={inputStyle} />
+          {/* المدى من مخطط الثيم نفسه، والافتراضي بيحمي الحقل اللي المخطط مابيحددش له حد. */}
+          <input
+            type="number"
+            min={f.min ?? 0}
+            max={f.max ?? 1000000}
+            value={String(v ?? "")}
+            onChange={(e) => set(f._key, e.target.value)}
+            style={inputStyle}
+          />
           {f.min !== undefined && f.max !== undefined ? (
             <input type="range" min={f.min} max={f.max} value={Number(v) || f.min}
               onChange={(e) => set(f._key, e.target.value)} style={{ width: 90 }} />

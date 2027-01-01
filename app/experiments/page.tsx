@@ -257,6 +257,7 @@ function ExperimentsPage() {
                                   style={{ width: 68, padding: "4px 6px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", background: "var(--surface-sunken)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}
                                   type="number"
                                   min={0}
+                                  max={100000000}
                                   aria-label="ظهور"
                                   defaultValue={row.impressions}
                                   onBlur={(event) => void setNumbers(row, Number(event.target.value), row.conversions)}
@@ -265,6 +266,7 @@ function ExperimentsPage() {
                                   style={{ width: 68, padding: "4px 6px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", background: "var(--surface-sunken)", color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}
                                   type="number"
                                   min={0}
+                                  max={100000000}
                                   aria-label="تحويلات"
                                   defaultValue={row.conversions}
                                   onBlur={(event) => void setNumbers(row, row.impressions, Number(event.target.value))}

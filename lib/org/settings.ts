@@ -1,3 +1,4 @@
+import { checkNumber } from "../validation/range";
 // An organization's own settings: which models it runs, what it may spend, and the keys it issued.
 //
 // The spec's Organizations object lists AI Settings, API Keys, Budgets and Templates per
@@ -42,11 +43,13 @@ export function settingsProblems(input: Partial<OrgSettings>): Problem[] {
   }
   const budget = input.monthly_token_budget;
   if (budget !== undefined && budget !== null) {
-    if (!Number.isFinite(budget) || budget < 0) problems.push({ code: "bad_budget", message: "الميزانية لازم رقم صفر أو أكبر" });
+    const checked = checkNumber("org.token_budget", budget);
+    if (!checked.ok) problems.push({ code: "bad_budget", message: checked.message });
     if (budget > 0 && budget < 10_000) problems.push({ code: "tiny_budget", message: "ميزانية أقل من ١٠ آلاف توكِن مش هتشغّل مرحلة" });
   }
-  if (input.tokens_used !== undefined && input.tokens_used !== null && (!Number.isFinite(input.tokens_used) || input.tokens_used < 0)) {
-    problems.push({ code: "bad_usage", message: "الاستهلاك لازم رقم صفر أو أكبر" });
+  if (input.tokens_used !== undefined && input.tokens_used !== null) {
+    const used = checkNumber("org.token_usage", input.tokens_used);
+    if (!used.ok) problems.push({ code: "bad_usage", message: used.message });
   }
   if (input.templates !== undefined && !Array.isArray(input.templates)) {
     problems.push({ code: "bad_templates", message: "القوالب لازم تكون قائمة" });

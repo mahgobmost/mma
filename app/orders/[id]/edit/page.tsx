@@ -13,6 +13,7 @@ import { Banner, Button, Card, Input, PageHeader, Select, Skeleton, Textarea } f
 import { GOVERNORATES } from "@/lib/orders/governorates";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { checkNumber } from "@/lib/validation/range";
 
 type Order = {
   id: string;
@@ -127,6 +128,17 @@ function EditOrder() {
       if (moneyMoved && (qty !== "" || unit !== "")) {
         if (qty === "" || unit === "") {
           setError("الكمية وسعر الوحدة لازم يكونوا مكتوبين مع بعض، أو الاتنين فاضيين.");
+          return;
+        }
+        // نفس مدى السيرفر، قبل النداء: المستخدم بيشوف الخطأ فورًا، والسيرفر بيمنعه برضه لو الشاشة اتلفّت.
+        const quantityCheck = checkNumber("order.quantity", qty);
+        if (!quantityCheck.ok) {
+          setError(quantityCheck.message);
+          return;
+        }
+        const priceCheck = checkNumber("order.unit_price", unit);
+        if (!priceCheck.ok || priceCheck.value <= 0) {
+          setError(priceCheck.ok ? "سعر الوحدة لازم أكبر من صفر" : priceCheck.message);
           return;
         }
         const bearer = (await supabase().auth.getSession()).data.session?.access_token ?? "";

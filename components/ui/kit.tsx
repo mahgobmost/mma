@@ -218,6 +218,8 @@ export function Input({
   required,
   type = "text",
   inputMode,
+  min,
+  max,
   disabled = false,
 }: {
   label: string;
@@ -244,6 +246,9 @@ export function Input({
   required?: boolean;
   type?: string;
   inputMode?: "text" | "numeric" | "tel" | "email";
+  /** حد الحقل الرقمي: من نفس تعريف `RULES` في `lib/validation/range`، مش رقم مكتوب في الشاشة. */
+  min?: number;
+  max?: number;
 }) {
   const id = useId();
   const wrong = Boolean(error) || Boolean(invalid);
@@ -253,6 +258,8 @@ export function Input({
         id={id}
         type={type}
         inputMode={inputMode}
+        min={min}
+        max={max}
         value={value}
         placeholder={placeholder}
         disabled={disabled}

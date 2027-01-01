@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { planSettings, stageFailure } from "./save-plan";
 
@@ -5,19 +7,29 @@ const fields = (over: Partial<Record<string, string>> = {}) =>
   [
     { key: "qa.pass_threshold", label: "عتبة القبول في التقييم (%)" },
     { key: "qa.max_rounds", label: "أقصى عدد جولات إعادة" },
-    { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)" },
+    { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة" },
   ].map((field) => ({ ...field, raw: over[field.key] ?? "3" }));
 
 describe("خطة حفظ الإعدادات", () => {
-  it("حقل فاضي ليه معنى «مقفول» بيتحفظ بالقيمة دي، مش بيوقف الحفظ", () => {
-    const plan = planSettings([
-      { key: "qa.pass_threshold", label: "عتبة القبول في التقييم (%)", raw: "80" },
-      { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", raw: "", emptyMeans: 0 },
-    ]);
+  it("الحقل اللي إحنا اللي حدّدنا إن الفاضي فيه = صفر بيتحفظ بصفر", () => {
+    const plan = planSettings([{ key: "store.shipping_flat", label: "سعر الشحن", raw: "", emptyMeans: 0 }]);
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
-    expect(plan.planned).toHaveLength(2);
-    expect(plan.planned[1]).toEqual({ key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", value: 0 });
+    expect(plan.planned).toEqual([{ key: "store.shipping_flat", label: "سعر الشحن", value: 0 }]);
+  });
+
+  it("ومحكّم مستقل فاضي مايتخزنش صفر — «مقفول» مش رقم اختاره حد", () => {
+    const plan = planSettings(fields({ "qa.independent_judge": "" }));
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.planned.map((row) => row.key)).not.toContain("qa.independent_judge");
+    expect(plan.skipped).toContain("محكّم مستقل لكل مرحلة");
+  });
+
+  it("وشاشة الإعدادات مابتديش للحقل ده معنى «الفاضي = صفر»", () => {
+    const screen = readFileSync(join(process.cwd(), "app/settings/page.tsx"), "utf8");
+    const row = screen.split("\n").find((line) => line.includes('"qa.independent_judge"')) ?? "";
+    expect(row).not.toContain("emptyMeans");
   });
 
   it("حقل فاضي مالوش معنى «مقفول» بيتسيب زي ما هو، والباقي بيتحفظ", () => {

@@ -22,7 +22,9 @@ const EDITABLE: Array<{ key: string; label: string; hint: string; emptyMeans?: n
   { key: "qa.max_rounds", label: "أقصى عدد جولات إعادة", hint: "بعدها المخرج يتعلّم flagged ويظهر للمستخدم" },
   { key: "decision.min_confidence", label: "أقل ثقة مسموحة قبل التوليد (%)", hint: "أقل من كده المحرك يوقف ويسأل" },
   { key: "brand_brain.completeness_target", label: "هدف اكتمال البراند برين (%)", hint: "الحد اللي تحته التشغيل الكامل يتوقف" },
-  { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة (0 = مقفول)", hint: "بيدّي رقم جودة حقيقي لكل مرحلة، وبيكلّف نداء موديل زيادة لكل مرحلة", emptyMeans: 0 },
+  // الحقل الفاضي **مايتخزنش صفر**: «مقفول» قرار، و«مفيش رقم» حاجة تانية — والصفر المكتوب بيدّعي إن
+  // حد اختار. الفاضي بيتسيب زي ما هو، والغياب نفسه معناه مقفول.
+  { key: "qa.independent_judge", label: "محكّم مستقل لكل مرحلة", hint: "بيدّي رقم جودة حقيقي لكل مرحلة، وبيكلّف نداء موديل زيادة لكل مرحلة. سيبه فاضي = مقفول" },
 ];
 
 function Settings() {

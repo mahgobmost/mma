@@ -792,6 +792,8 @@ function OrderPage() {
                           label="المبلغ المحصّل"
                           type="number"
                           inputMode="numeric"
+                          min={0}
+                          max={1000000}
                           value={collectedDraft}
                           onChange={setCollectedDraft}
                           // An example, never the order's own total: a placeholder that repeats the value

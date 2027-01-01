@@ -1111,7 +1111,10 @@ export async function executeStage(
   }
 
   if (parsed === null) {
-    return { status: "failed", reason: "unparseable", error: "unparseable: المخرج مش JSON صالح", tokensIn, tokensOut, calls };
+    // «المخرج مش JSON» مش تشخيص: بعد محاولتين، اللي بيفيد إننا نشوف الموديل رجّع إيه. أول ٢٠٠ حرف
+    // من الرد بيمشي مع الرسالة، و`stage-labels` بتعرضها للمستخدم بدل الجملة العامة.
+    const head = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    return { status: "failed", reason: "unparseable", error: `unparseable: بعد محاولتين، أول ٢٠٠ حرف من رد الموديل: «${head}»`, tokensIn, tokensOut, calls };
   }
   if (errors.length > 0) {
     return { status: "needs_retry", reason: "invalid_output", errors, raw: text, tokensIn, tokensOut, calls };

@@ -12,6 +12,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
 import { humanError } from "@/lib/ui/error-text";
+import { checkNumber } from "@/lib/validation/range";
 
 export const dynamic = "force-dynamic";
 
@@ -55,12 +56,12 @@ export async function POST(request: Request) {
   // A count a person types: «٣» and «1,200» are numbers here, not NaN.
   const quantity = parseMoney(body.quantity) ?? NaN;
   const unitPrice = parseMoney(body.unitPrice) ?? NaN;
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
-    return fail(400, "bad_quantity", "الكمية عدد صحيح من 1 لـ999.");
-  }
-  if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000) {
-    return fail(400, "bad_unit_price", "سعر الوحدة رقم موجب.");
-  }
+  // نفس الدالة اللي الشاشة بتستخدمها: رقم واحد، مدى واحد، رسالة واحدة.
+  const quantityCheck = checkNumber("order.quantity", quantity);
+  if (!quantityCheck.ok) return fail(400, "bad_quantity", quantityCheck.message);
+  const priceCheck = checkNumber("order.unit_price", unitPrice);
+  if (!priceCheck.ok) return fail(400, "bad_unit_price", priceCheck.message);
+  if (priceCheck.value <= 0) return fail(400, "bad_unit_price", "سعر الوحدة لازم أكبر من صفر.");
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
