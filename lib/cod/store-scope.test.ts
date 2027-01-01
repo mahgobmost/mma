@@ -54,8 +54,11 @@ describe("a capped read says it is capped", () => {
       const text = source(path);
       expect(text).toContain(`const ${constant} =`);
       expect(text).toContain(`.limit(${constant})`);
-      // The same constant has to reach the screen, not just the query.
-      expect(text).toMatch(new RegExp(`>= ${constant}`));
+      // السقف لازم يوصل للشاشة، مش يفضل في الاستعلام بس. الداشبورد بقى يقول المقام الحقيقي من عدّ
+      // `count: "exact"` بدل جملة ثابتة عن السقف — فالحارس بيقبل الاتنين: الجملة القديمة، أو `coverageLine`
+      // على عدّ حقيقي.
+      const namesIt = new RegExp(`>= ${constant}`).test(text) || (text.includes("coverageLine(") && text.includes('count: "exact"'));
+      expect(namesIt).toBe(true);
     });
   }
 });

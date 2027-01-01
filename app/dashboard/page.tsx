@@ -2,6 +2,7 @@
 // The dashboard reads the orders that actually landed. A number that does not exist yet shows a dash,
 // never a zero dressed up as data.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { coverageLine } from "@/lib/reports/coverage";
 import { STATUSES } from "@/lib/orders/status";
 import { AuthGuard } from "@/components/auth-guard";
 import Link from "next/link";
@@ -75,6 +76,8 @@ const SHOW_EMPTY_NOTE = false;
 
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
+  // عدد أوردرات الفترة في القاعدة — المقام اللي بيقول الرقم ده على قد إيه من الداتا. `null` = العدّ فشل.
+  const [dbOrders, setDbOrders] = useState<number | null>(null);
   // Money that left the shop in the same window. Without it «اتحصّل» was a number that only grew.
   const [refunds, setRefunds] = useState<Array<{ order_id?: string | null; amount: number | null }>>([]);
   // فلوس لسه ماتحصّلتش: من الفيو `v_store_uncollected` (`0324`) — نفس مصدر الحقيقة، مش حساب تاني.
@@ -143,6 +146,14 @@ export default function DashboardPage() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(ORDERS_MAX);
+        // العدّ الحقيقي في نفس اللحظة: من غيره الشاشة بتطبع رقم الفترة على أول ٥٠٠ صف من غير ما تقول
+        // على قد إيه. عدّ فاشل = `null` = «مش عارفين»، مش صفر.
+        const counted = await client
+          .from("landing_orders")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", workspace.id)
+          .gte("created_at", since);
+        if (alive) setDbOrders(counted.error ? null : counted.count ?? null);
         // المردود بيخص **أوردر**، مش تاريخ: صف `refunded_at` بتاعه فاضي (اللي سجّله ما كتبش الوقت) أو
         // متسجل بعدين كان بيتشيل، فالشاشة تقول «مردود 0» والفلوس راجعة. النافذة نافذة الأوردر نفسه.
         const refundRows = await client
@@ -386,8 +397,8 @@ export default function DashboardPage() {
         eyebrow="الفترة"
         title="نظرة عامة"
         description={
-          (orders?.length ?? 0) >= ORDERS_MAX
-            ? `أرقام المتجر في الفترة المختارة، من أول ${ORDERS_MAX} أوردر — الفترة فيها أكتر، فقصّرها عشان الرقم يبقى كامل.`
+          orders
+            ? coverageLine(orders.length, dbOrders, "أوردر").text
             : "أرقام المتجر في الفترة المختارة، من الأوردرات نفسها."
         }
         actions={
