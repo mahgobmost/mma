@@ -32,7 +32,12 @@
   // Deploy and verification are separate jobs now: the Worker publishes what is on main, and the checks
   // report on the commit. A red check is fixed on its own merits, not by stopping the shop from shipping.
   "build": {
-    "command": "npm run build:worker"
+    // The heap cap is not a preference: the build type-checks the whole project (the tests included), and
+    // on the default V8 heap it dies with «JavaScript heap out of memory» — locally at ~1GB. A build that
+    // dies leaves the live Worker on the last version it managed to publish, which is how thirteen commits
+    // sat on main while the site served one from hours earlier. The cap only raises the ceiling; it does
+    // not reserve the memory.
+    "command": "NODE_OPTIONS=--max-old-space-size=4096 npm run build:worker"
   },
   // Nothing drove the queue or the schedules: both were written to be ticked, and the only tick was
   // a button. Every five minutes the cron promotes what is due and takes jobs off the queue, so an

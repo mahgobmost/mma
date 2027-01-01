@@ -5,6 +5,7 @@
 // screen does not invent a value: an empty slot comes back as its question, and a post that
 // breaks a channel rule comes back with the reason. What the owner sees is what will ship.
 import { useState } from "react";
+import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/kit";
@@ -187,23 +188,16 @@ function Outputs() {
         <div style={{ display: "grid", gap: "var(--space-5)", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", alignItems: "start", minWidth: 0 }}>
           <Card title="صفحة الهبوط" description="السلات بس — الصفحة نفسها قالب في الريبو، والموديل ما بيكتبش HTML.">
             <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
-              <Input label="اسم البراند" value={brandName} onChange={setBrandName} placeholder="XT Stores" />
-              <Field label="رابط الطلب في المتجر">
-                <input
-                  dir="ltr"
-                  value={ctaHref}
-                  onChange={(event) => setCtaHref(event.target.value)}
-                  placeholder="رابط صفحة الطلب"
-                  style={{ ...jsonSkin, minHeight: 40, fontFamily: "var(--font-body)", fontSize: "var(--text-sm)" }}
-                />
-              </Field>
-              <Input label="اسم المنتج" value={productName} onChange={setProductName} placeholder="اسم المنتج" help="اختياري." />
-              <Field label="السلات" help="كل سلة فاضية بترجع سؤالها بدل ما تتكتب من دماغها.">
-                <textarea dir="ltr" value={slotsText} onChange={(event) => setSlotsText(event.target.value)} style={jsonSkin} spellCheck={false} />
-              </Field>
-              <div>
-                <Button onClick={() => void buildLanding()} loading={landingBusy}>ابنِ الصفحة</Button>
-              </div>
+              {/* مسار واحد لبناء صفحة — قرار المستخدم. الشاشة دي كانت بتطلب من التاجر يكتب الهيدلاين
+                  والكوبي في محرر JSON، وده عكس وعد المنتج: البراند برين هو اللي بيكتب. البناء من
+                  `/landing/new`، وهنا بنعرض المخرجات بس. */}
+              <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "#6b7280", lineHeight: 1.8 }}>
+                بناء صفحة الهبوط بقى من مسار واحد:{" "}
+                <Link href="/landing/new" style={{ fontWeight: 700, color: "var(--accent-text, #00674d)" }}>
+                  صفحة جديدة
+                </Link>
+                . الشاشة دي بتعرض المخرجات، مش بتكتبها.
+              </p>
 
               {landing ? (
                 <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
