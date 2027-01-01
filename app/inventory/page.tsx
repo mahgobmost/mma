@@ -124,7 +124,10 @@ export default function InventoryPage() {
   const lowCount = rows.filter((row) => row.low).length;
   // Pieces on the shelf across every counted level — the number the header was missing while it said
   // «0 منتج متتبَّع» on a shop with four pieces in one option.
-  const pieces = rows.reduce((sum, row) => sum + (row.total ?? 0), 0);
+  // مجموع القطع اللي رقمها معروف. منتج متتبَّع ومجموعه مش مسجّل مش «0 قطعة»: بيتعد لوحده، والهيدر بيقول
+  // كام منتج الرقم مش مغطيهم بدل ما ينسب لهم صفرًا.
+  const pieces = rows.reduce((sum, row) => (row.total === null ? sum : sum + row.total), 0);
+  const piecesUnknown = rows.filter((row) => row.tracked && row.total === null).length;
   const countedLevels = rows.reduce((sum, row) => sum + row.levels.filter((level) => level.stock !== null).length, 0);
 
   const adjust = async (productId: string, variantId: string | null, levelLabel: string) => {
@@ -231,7 +234,7 @@ export default function InventoryPage() {
               <Banner tone={note.tone === "error" ? "error" : "success"} onClose={() => setNote(null)}>{note.text}</Banner>
             ) : null}
             <Card
-              title={`${trackedCount} منتج متتبَّع · ${pieces.toLocaleString("en-US")} قطعة · ${lowCount} تحت الحد`}
+              title={`${trackedCount} منتج متتبَّع · ${pieces.toLocaleString("en-US")} قطعة${piecesUnknown ? ` + ${piecesUnknown} منتج مجموعهم مش مسجّل` : ""} · ${lowCount} تحت الحد`}
               description={`${countedLevels.toLocaleString("en-US")} مستوى مخزون بيتعدّ (منتج أو خيار)${untrackedCount ? ` · ${untrackedCount} منتج من غير عدّ` : ""}. اللي بيتحرك مع البيع هو الخيار لما المنتج له خيارات، ورقم المنتج ساعتها مجموع للعرض بس.`}
             >
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>

@@ -35,7 +35,11 @@ export type StoreLine = {
   unit_price: number | null;
 };
 
-export type StoreWindow = { orders: number; revenue: number };
+/**
+ * الإيراد في النافذة، و`null` لما مفيش ولا أوردر فيه إجمالي مسجّل.
+ * `?? 0` هنا كان بيطبع «0 ج.م» على أسبوع فيه أوردرات بإجماليات مش مسجّلة — رقم جديد بثقة مكان «مش مقاس».
+ */
+export type StoreWindow = { orders: number; priced: number; revenue: number | null };
 
 export type ProductRevenue = {
   key: string;
@@ -68,7 +72,10 @@ export type StoreNumbers = {
   placed: number;
   cancelled: number;
   live: number;
-  revenue: number;
+  /** `null` = مفيش ولا أوردر حي بإجمالي مسجّل. مش صفر. */
+  revenue: number | null;
+  /** كام أوردر من الحيّة بإجمالي مسجّل — الإيراد مجموعه من دول بس، والباقي مش داخل فيه. */
+  priced: number;
   aov: number | null;
   customers: number;
   repeatCustomers: number;
@@ -92,7 +99,11 @@ function within(orders: StoreOrder[], now: Date, days: number): StoreOrder[] {
 function windowOf(orders: StoreOrder[]): StoreWindow {
   // The money in the window is `lib/cod/revenue.ts`'s answer, not a sum written here: the shop card,
   // the dashboard and the sales report all print «الإيراد», and three sums are three answers.
-  return { orders: orders.length, revenue: placedRevenue(orders).value ?? 0 };
+  return {
+    orders: orders.length,
+    priced: orders.filter((order) => !isLostStatus(order.status) && typeof order.total === "number" && Number.isFinite(order.total)).length,
+    revenue: placedRevenue(orders).value,
+  };
 }
 
 function round2(value: number): number {
@@ -180,7 +191,7 @@ export function storeReport(
 ): StoreNumbers {
   const cancelled = orders.filter((order) => isLostStatus(order.status)).length;
   const live = orders.filter((order) => !isLostStatus(order.status));
-  const revenue = placedRevenue(orders).value ?? 0;
+  const revenue = placedRevenue(orders).value;
   const priced = live.filter((order) => order.total !== null);
 
   const perPhone = new Map<string, number>();
@@ -197,6 +208,9 @@ export function storeReport(
     cancelled,
     live: live.length,
     revenue,
+    // الأوردرات اللي الإيراد اتحسب منها. اللي إجماليه مش مسجّل مش صفر: مش داخل في المجموع، ومعدود هنا
+    // عشان الشاشة تقول كام أوردر الرقم مغطيهمش.
+    priced: priced.length,
     // The same average the dashboard prints, from the same function: live orders, over the ones that
     // carry a value, and `null` — not zero — when nothing carries one.
     aov: averageOrder(orders).value,

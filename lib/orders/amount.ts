@@ -23,12 +23,12 @@ export function recordedFee(input: {
   wasQuantity: number | null;
   wasUnitPrice: number | null;
   shipping: number | null;
-  discount: number;
+  discount: number | null;
 }): number | null {
   // Without the parts there is no arithmetic to do, so the fee is unknown, not zero. Shipping is one of the
   // parts: a null delivery was never recorded, and folding it in as zero made the recomputed total drop the
   // delivery the customer actually paid — `orderParts` in this same file already calls that «مش معروف».
-  if (input.total === null || input.wasQuantity === null || input.wasUnitPrice === null || input.shipping === null) return null;
+  if (input.total === null || input.wasQuantity === null || input.wasUnitPrice === null || input.shipping === null || input.discount === null) return null;
   const parts = round(input.wasUnitPrice * input.wasQuantity + input.shipping - input.discount);
   const fee = round(input.total - parts);
   // The parts and the total agree: the shop charged no cash fee, and that is a fact worth printing.
@@ -43,7 +43,11 @@ export type OrderParts = {
   /** The goods before the discount: unit price × units. Null when the order never recorded a unit price. */
   goods: number | null;
   shipping: number | null;
-  discount: number;
+  /**
+   * الخصم اللي الأوردر سجّله. `null` لما العمود فاضي: ده «مش معروف» مش «مفيش خصم». الصفر هنا بيخلي
+   * الشاشة تطبع «مفيش خصم» على أوردر فيه خصم، وبيخلي `orderFee` تقرا الخصم كأنه رسوم تحصيل.
+   */
+  discount: number | null;
   fee: number | null;
   total: number | null;
   /** Every part is known and the parts add up to the printed total. */
@@ -66,13 +70,14 @@ export function orderParts(row: {
   shipping: number | null;
   discount: number | null;
 }): OrderParts {
-  const discount = row.discount ?? 0;
+  const discount = row.discount;
   const fee = orderFee(row);
   const units = row.quantity !== null && row.quantity >= 1 ? Math.floor(row.quantity) : null;
   const goods = row.unit_price !== null && units !== null ? round(row.unit_price * units) : null;
   const addsUp =
     goods !== null &&
     row.shipping !== null &&
+    discount !== null &&
     fee !== null &&
     row.total !== null &&
     Math.abs(round(goods + row.shipping - discount + fee) - row.total) < 0.01;
@@ -111,6 +116,6 @@ export function orderFee(row: {
     wasQuantity: row.quantity,
     wasUnitPrice: row.unit_price,
     shipping: row.shipping,
-    discount: row.discount ?? 0,
+    discount: row.discount,
   });
 }

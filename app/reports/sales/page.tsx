@@ -16,13 +16,17 @@ import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { chosenWorkspace } from "@/lib/workspaces/active";
 import { PrintOnlyLine, PrintReportButton } from "../print-report";
 
-type Bucket = { key: string; label: string; orders: number; revenue: number };
+type Bucket = { key: string; label: string; orders: number; revenue: number; unpriced: number };
+
+// صف الجدول بيقول كام أوردر إجماليه مش مسجّل، بدل ما يضيفهم صفرًا ويطبع رقمًا كاملًا وهو مش كامل.
+const bucketRevenue = (row: Bucket) =>
+  row.unpriced > 0 ? `${money(row.revenue)} + ${row.unpriced} مش مقاس` : money(row.revenue);
 type Totals = {
   orders: number;
   counted: number;
   lost: number;
   lostRate: number | null;
-  revenue: number;
+  revenue: number | null;
   average: number | null;
   shipping: number;
   // How many orders the shipping figure covers, and how many it could not: «مش مسجّل» is not zero, and a
@@ -241,7 +245,7 @@ function ReportView() {
           <>
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
               <Card title={moneyLabel("ordersValue")}>
-                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.revenue)}</div>
+                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.revenue === null ? "مش مقاس" : money(totals.revenue)}</div>
                 {/* قيمة الطلبات مش فلوس: 11 أوردر غير مدفوعين بيعملوا 7,078 جنيه، والمقبوض صفر. */}
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>{moneyNote("ordersValue")}</div>
               </Card>
@@ -283,7 +287,7 @@ function ReportView() {
                 columns={[
                   { key: "day", label: "اليوم", render: (row: Bucket & { id: string }) => readDay(row.key) },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => bucketRevenue(row) },
                 ]}
                 rows={dayRows}
                 empty={<EmptyState art="orders" title="مفيش أيام" description="مفيش أوردرات في الفترة دي." />}
@@ -295,7 +299,7 @@ function ReportView() {
                 columns={[
                   { key: "gov", label: "المحافظة", render: (row: Bucket & { id: string }) => row.label },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => bucketRevenue(row) },
                 ]}
                 rows={govRows}
                 empty={<EmptyState art="orders" title="مفيش محافظات" description="مفيش أوردرات في الفترة دي." />}
@@ -330,7 +334,7 @@ function ReportView() {
                 columns={[
                   { key: "product", label: "المنتج", render: (row: Bucket & { id: string }) => row.label },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => bucketRevenue(row) },
                 ]}
                 rows={productRows}
                 empty={<EmptyState art="orders" title="مفيش منتجات" description="مفيش أوردرات في الفترة دي." />}
@@ -342,7 +346,7 @@ function ReportView() {
                 columns={[
                   { key: "source", label: "المصدر", render: (row: Bucket & { id: string }) => row.label },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => bucketRevenue(row) },
                 ]}
                 rows={sourceRows}
                 empty={<EmptyState art="orders" title="مفيش مصادر" description="مفيش أوردرات في الفترة دي." />}

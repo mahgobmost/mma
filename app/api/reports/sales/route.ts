@@ -46,7 +46,11 @@ type Row = {
   product_id?: string | null;
 };
 
-type Bucket = { key: string; label: string; orders: number; revenue: number };
+/**
+ * صف في جدول التقرير. `unpriced` عدد الأوردرات اللي إجماليها مش مسجّل: دول مش داخلين في `revenue`
+ * ومعدودين لوحدهم. قبل كده كانوا بيتحسبوا صفر، فاليوم اللي فيه أوردر بإجمالي مجهول كان بيقرا كأنه مكتمل.
+ */
+type Bucket = { key: string; label: string; orders: number; revenue: number; unpriced: number };
 
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
@@ -72,10 +76,12 @@ function dayKey(iso: string): string {
   return `${at.getFullYear()}-${month}-${day}`;
 }
 
-function bump(map: Map<string, Bucket>, key: string, label: string, revenue: number) {
-  const found = map.get(key) ?? { key, label, orders: 0, revenue: 0 };
+function bump(map: Map<string, Bucket>, key: string, label: string, revenue: number | null) {
+  const found = map.get(key) ?? { key, label, orders: 0, revenue: 0, unpriced: 0 };
   found.orders += 1;
-  found.revenue += revenue;
+  // الإجمالي المجهول مش صفر: الأوردر بيتعد في `orders` وبيتعد في `unpriced`، ومش بيزود جنيه على المجموع.
+  if (revenue === null) found.unpriced += 1;
+  else found.revenue += revenue;
   map.set(key, found);
 }
 
@@ -224,7 +230,9 @@ export async function GET(request: Request) {
   let lost = 0;
 
   for (const row of rows) {
-    const amount = row.total === null ? 0 : Number(row.total);
+    // إجمالي الأوردر لو مش مسجّل بيفضل `null` ويوصل للجدول كـ«مش مقاس». `? 0` هنا كان بيضيف صفرًا صامتًا
+    // على اليوم والمحافظة والمصدر والمنتج، فالصفوف كانت بتقول رقمًا أقل من الحقيقة بثقة.
+    const amount = row.total === null ? null : Number(row.total);
     const state = normalizeOrderState(row.status);
     const isLost = isLostStatus(row.status);
     const payment = paymentStateOf(row.payment_status);

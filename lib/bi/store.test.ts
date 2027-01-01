@@ -54,15 +54,26 @@ describe("store numbers", () => {
       [order({ created_at: "2026-12-29T10:00:00Z", total: 500 }), order({ created_at: "2026-12-10T10:00:00Z", total: 300 }), order({ created_at: "2026-09-01T10:00:00Z", total: 999 })],
       now,
     );
-    expect(report.last7).toEqual({ orders: 1, revenue: 500 });
-    expect(report.last30).toEqual({ orders: 2, revenue: 800 });
+    expect(report.last7).toEqual({ orders: 1, priced: 1, revenue: 500 });
+    expect(report.last30).toEqual({ orders: 2, priced: 2, revenue: 800 });
   });
 
   it("says nothing rather than zero when there is nothing to average", () => {
     const report = storeReport([], now);
     expect(report.aov).toBeNull();
     expect(report.topProduct).toBeNull();
-    expect(report.revenue).toBe(0);
+    // مفيش أوردر خالص: مفيش رقم، مش «0 ج.م». `?? 0` هنا كان بيطبع صفر على متجر مفيهوش ولا أوردر.
+    expect(report.revenue).toBeNull();
+  });
+
+  it("an order whose total was never recorded is counted, not summed as zero", () => {
+    // 1,300 مسجّل + أوردرين إجماليهم مش مسجّل. قبل الإصلاح الإيراد كان 1,300 ومش بيقول إنه مغطي
+    // 3 أوردرات من 3 — رقم بيقرا كأنه كامل وهو مش كامل.
+    const report = storeReport([order({ total: 1300 }), order({ total: null }), order({ total: null })], now);
+    expect(report.revenue).toBe(1300);
+    expect(report.placed).toBe(3);
+    expect(report.priced).toBe(1);
+    expect(report.aov).toBe(1300);
   });
 });
 

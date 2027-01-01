@@ -94,7 +94,7 @@ describe("orderParts", () => {
     expect(parts.goods).toBe(1000);
     expect(parts.fee).toBe(30);
     expect(parts.addsUp).toBe(true);
-    expect(Math.round(((parts.goods ?? 0) + (parts.shipping ?? 0) - parts.discount + (parts.fee ?? 0)) * 100) / 100).toBe(980);
+    expect(Math.round(((parts.goods ?? 0) + (parts.shipping ?? 0) - (parts.discount ?? 0) + (parts.fee ?? 0)) * 100) / 100).toBe(980);
   });
 
   it("says the goods are unknown on a multi-line order instead of printing total − shipping", () => {
@@ -136,5 +136,29 @@ describe("تعديل بيانات العميل مش تعديل مبلغ", () => 
   it("الشاشة مابتبعتش المبلغ غير لما يتغير فعلًا", () => {
     expect(page).toContain("const moneyMoved =");
     expect(page).toContain("if (moneyMoved &&");
+  });
+});
+
+// الخصم الغائب كان بيتحول صفر في `orderParts`، والنتيجة إن الشاشة كانت تطبع «مفيش خصم» على أوردر فيه
+// خصم، و`orderFee` كانت تقرا الخصم كأنه رسوم تحصيل — رسوم مش موجودة، بالفرق بين الاتنين.
+describe("الخصم الغائب مش صفر", () => {
+  it("أجزاء الأوردر بتسيب الخصم مجهول ومش بتخترع رسوم", () => {
+    // 1,000 سلعة + 50 شحن، والإجمالي المسجّل 950 (فيه خصم 100 مش مسجّل في عموده).
+    const parts = orderParts({ total: 950, quantity: 1, unit_price: 1000, shipping: 50, discount: null });
+    expect(parts.discount).toBeNull();
+    // الصفر كان بيطلع رسوم = 950 − (1000 + 50 − 0) = −100، يعني «الشحن رخيص 100».
+    expect(parts.fee).toBeNull();
+    expect(parts.addsUp).toBe(false);
+  });
+
+  it("والخصم المسجّل بيفضل بيعدّي", () => {
+    const parts = orderParts({ total: 950, quantity: 1, unit_price: 1000, shipping: 50, discount: 100 });
+    expect(parts.discount).toBe(100);
+    expect(parts.fee).toBe(0);
+    expect(parts.addsUp).toBe(true);
+  });
+
+  it("و`orderFee` مابتحسبش رسوم على خصم مجهول", () => {
+    expect(orderFee({ total: 950, quantity: 1, unit_price: 1000, shipping: 50, discount: null })).toBeNull();
   });
 });

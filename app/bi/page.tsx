@@ -298,7 +298,15 @@ function BiPage() {
 
               <Card title="أرقام المتجر" description="من صفوف الأوردرات نفسها — الأوردر الملغي بيتعد أوردر ومش بيتعد فلوس.">
                 <div style={{ display: "grid", gap: 8 }}>
-                  <Line label="الإيراد (من غير الملغي)" value={money(shop.revenue)} formula="مجموع إجمالي الأوردر للأوردرات اللي مش ملغية ولا مرتجعة" />
+                  <Line
+                    label="الإيراد (من غير الملغي)"
+                    value={
+                      shop.revenue === null
+                        ? "مش مقاس — مفيش أوردر بإجمالي مسجّل"
+                        : `${money(shop.revenue)}${shop.priced < shop.live ? ` · من ${shop.priced} أوردر بسعر (${shop.live - shop.priced} إجماليهم مش مسجّل)` : ""}`
+                    }
+                    formula="مجموع إجمالي الأوردر للأوردرات اللي مش ملغية ولا مرتجعة — الأوردر اللي إجماليه مش مسجّل مش داخل في المجموع، ومعدود لوحده"
+                  />
                   <Line
                     label="المحصّل الصافي"
                     value={money(moneyNow.net)}
@@ -307,8 +315,8 @@ function BiPage() {
                   <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل أوردر اتسجل في آخر 90 يوم" />
                   <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
                   <Line label="العملاء" value={`${shop.customers} عميل · ${shop.repeatCustomers} رجعوا تاني`} formula="عدد أرقام الموبايل المختلفة، والمتكرر اللي طلب أكتر من مرة" />
-                  <Line label="آخر 7 أيام" value={`${shop.last7.orders} أوردر · ${money(shop.last7.revenue)}`} formula="أوردرات آخر 7 أيام وإيرادها" />
-                  <Line label="آخر 30 يوم" value={`${shop.last30.orders} أوردر · ${money(shop.last30.revenue)}`} formula="أوردرات آخر 30 يوم وإيرادها" />
+                  <Line label="آخر 7 أيام" value={`${shop.last7.orders} أوردر · ${shop.last7.revenue === null ? "مش مقاس" : money(shop.last7.revenue)}${shop.last7.priced < shop.last7.orders ? ` (من ${shop.last7.priced} بسعر)` : ""}`} formula="أوردرات آخر 7 أيام وإيرادها" />
+                  <Line label="آخر 30 يوم" value={`${shop.last30.orders} أوردر · ${shop.last30.revenue === null ? "مش مقاس" : money(shop.last30.revenue)}${shop.last30.priced < shop.last30.orders ? ` (من ${shop.last30.priced} بسعر)` : ""}`} formula="أوردرات آخر 30 يوم وإيرادها" />
                   {/* The card used to read «المنتج اللي جاب أكتر إيراد» while adding whole order totals
                       up by the first name in the order's sentence. It now says what it computes. */}
                   <Line

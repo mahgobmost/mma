@@ -74,7 +74,9 @@ export function confirmReady(lineCount: number, hasQuote: boolean): boolean {
   return lineCount > 0 && hasQuote;
 }
 
-export type ConfirmLine = { name: string; qty: number; unit: number };
+// `unit: null` = المنتج ده مش متسعّر. السطر بيقول «السعر مش مسجّل» بدل ما يطبع 0 ج.م، لأن الصفر رقم
+// العميل بيقراه كسعر، مش كنقص في البيانات.
+export type ConfirmLine = { name: string; qty: number; unit: number | null };
 
 export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[]; currency: string; theme: StoreTheme }) {
   if (!items.length) return null;
@@ -88,7 +90,7 @@ export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[];
               {item.name}
               <span style={{ color: theme.muted }} data-confirm-qty> × {item.qty}</span>
             </span>
-            <span style={{ fontFamily: theme.fontDisplay, whiteSpace: "nowrap" }}>{money(item.unit * item.qty, currency)}</span>
+            <span style={{ fontFamily: theme.fontDisplay, whiteSpace: "nowrap" }}>{item.unit === null ? "السعر مش مسجّل" : money(item.unit * item.qty, currency)}</span>
           </li>
         ))}
       </ul>
@@ -328,8 +330,15 @@ export default function CartClient({
         return shown;
       };
       const grew = next.filter((line) => line.qty > qtyOf(lines, line));
-      const value = grew.reduce((sum, line) => sum + (unitOf(line) ?? 0) * (line.qty - qtyOf(lines, line)), 0);
-      trackPixel("AddToCart", { currency, value, num_items: after - before, content_type: "product" });
+      const grewUnits = grew.map((line) => ({ line, unit: unitOf(line) }));
+      const value = grewUnits.some((entry) => entry.unit === null)
+        ? null
+        : grewUnits.reduce((sum, entry) => sum + (entry.unit as number) * (entry.line.qty - qtyOf(lines, entry.line)), 0);
+      // منتج مش متسعّر مش صفر: الحدث بيروح من غير `value` بدل ما يعلّم المنصة إن السلة قيمتها صفر.
+      trackPixel(
+        "AddToCart",
+        value === null ? { currency, num_items: after - before, content_type: "product" } : { currency, value, num_items: after - before, content_type: "product" },
+      );
     }
     setLines(next);
     try {
@@ -387,7 +396,7 @@ export default function CartClient({
   const confirmLines = joined.map((item) => ({
     name: item.row.name,
     qty: item.line.qty,
-    unit: item.variant?.price ?? shownPrice(item.row) ?? 0,
+    unit: item.variant?.price ?? shownPrice(item.row),
   }));
   const count = priced.reduce((sum, line) => sum + line.qty, 0);
   // One label for the count, used by the header and the fixed bar. Two hand-rolled ternaries drifted
@@ -396,21 +405,29 @@ export default function CartClient({
   const countLabel = arabicCount(count, PRODUCT_FORMS);
   // What the goods cost before shipping. One number for the in-page button and the fixed bar, so the
   // two can never disagree about the cart they are both describing.
-  const goodsTotal = joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0);
+  // سعر السطر: سعر الخيار لو العميل اختار، وإلا سعر المنتج. `null` لما المنتج نفسه مش متسعّر — وده مش
+  // «ببلاش». `?? 0` هنا كان بيحسب السطر بصفر، فالسلة تقول رقم أقل من اللي هيتحسب، والبكسل يعلّم المنصة
+  // إن السلة رخيصة.
+  const lineUnit = (item: (typeof joined)[number]): number | null => item.variant?.price ?? shownPrice(item.row);
+  const unpricedLines = joined.filter((item) => lineUnit(item) === null).length;
+  // الإجمالي بيبقى `null` لو أي سطر سعره مش معروف: مجموع فيه جزء ناقص مش إجمالي.
+  const goodsTotal = unpricedLines > 0 ? null : joined.reduce((sum, item) => sum + (lineUnit(item) as number) * item.line.qty, 0);
   // The value of the bag as the shop prices it: the variant's price when the shopper picked one, the
   // product's price otherwise. Without it Meta records the start of a checkout with no amount, and the
   // ad that started it is scored as a checkout worth nothing — no ROAS, no value-based bidding.
-  const cartValue = joined.reduce((sum, item) => sum + (item.variant?.price ?? shownPrice(item.row) ?? 0) * item.line.qty, 0);
+  // نفس رقم البضاعة، ونفس السبب: قيمة الحدث هي اللي المنصة بتتعلم منها.
+  const cartValue = goodsTotal;
   const startedRef = useRef(false);
   useEffect(() => {
     if (startedRef.current) return;
     if (!ready || priced.length === 0) return;
     startedRef.current = true;
-    trackPixel("InitiateCheckout", {
-      value: roundMoney(cartValue),
-      num_items: count,
-      currency,
-    });
+    // السلة اللي فيها سطر مش متسعّر بتروح من غير `value`: رقم أقل من الحقيقة بيثبت في المنصة وبيوجّه
+    // المزايدة عليه.
+    trackPixel(
+      "InitiateCheckout",
+      cartValue === null ? { num_items: count, currency } : { value: roundMoney(cartValue), num_items: count, currency },
+    );
   }, [ready, priced.length, cartValue, count]);
   // Every governorate the shop delivers to, not only the ones carrying a price. A place that vanished
   // from the list read as «we don't deliver there»; a place that says its rate is not set yet tells the
@@ -799,7 +816,7 @@ export default function CartClient({
                 the way forward for a shopper on a laptop too. The number is the goods total, and the label
                 says what is still missing instead of leaving a shopper to think 2,890 is the whole bill. */}
             <button type="button" onClick={() => goTo(2)} style={{ ...buttonStyle(theme), width: "100%", minHeight: 48 }} data-cart-next>
-              كمّل — {money(goodsTotal, currency)} + الشحن
+              {goodsTotal === null ? "كمّل — السعر مش مسجّل" : `كمّل — ${money(goodsTotal, currency)} + الشحن`}
             </button>
             <span style={{ fontSize: 12, color: theme.muted, textAlign: "center" }}>{flatShippingLine(rates, (amount) => money(amount, currency)) ?? "الشحن بيتحدد في الخطوة الجاية."}</span>
           </div>
@@ -892,7 +909,7 @@ export default function CartClient({
           >
             <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
               <span style={{ fontSize: 11, color: theme.muted }} data-cart-bar-count>{countLabel}</span>
-              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: theme.fontDisplay }} data-cart-bar-total>{money(goodsTotal, currency)}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: theme.fontDisplay }} data-cart-bar-total>{goodsTotal === null ? "مش مقاس" : money(goodsTotal, currency)}</span>
             </span>
             <button
               type="button"

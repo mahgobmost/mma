@@ -29,7 +29,9 @@ describe("أزرار المتجر", () => {
   it("وزرار السلة مابيقولش رقم ناقص على إنه الإجمالي", () => {
     // «قبل الشحن» عاش على زرار السلة. اللي فاضل منه جملة تأكيد الأوردر، وهي بتقولها صح بعد ما الأوردر اتسجل.
     expect(cart).not.toContain("كمّل — {money(goodsTotal, currency)} قبل الشحن");
-    expect(cart).toContain("كمّل — {money(goodsTotal, currency)} + الشحن");
+    expect(cart).toContain("كمّل — ${money(goodsTotal, currency)} + الشحن");
+    // وسطر سعره مش مسجّل مش بيطبع صفر: الزرار بيقول «السعر مش مسجّل» بدل «0 ج.م + الشحن».
+    expect(cart).toContain("كمّل — السعر مش مسجّل");
     // والزرار اللي بيخلص الأوردر بيقول الرقم اللي الشاري بيوافق عليه.
     expect(cart).toContain("أكّد الأوردر — ${money(quote.total, currency)}");
   });
