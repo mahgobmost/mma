@@ -84,13 +84,26 @@ export default {
         return;
       }
 
-      const schedules = await callInternal("/api/schedules/tick", env, ctx);
-      const fired = schedules.body && typeof schedules.body === "object" ? schedules.body.fired?.length ?? 0 : 0;
-
+      // كل مرحلة في try/catch لوحدها: مرحلة بترمي استثناء كانت بتقتل الكرون كله قبل ما يسجّل أي
+      // حاجة، فالمهام تقعد `queued` والدنيا تبدو ساكتة. الفشل بيتكتب في اللوج، والدورة اللي بعده
+      // بتكمّل شغلها.
+      let fired = 0;
       let ran = 0;
       let last = null;
+      try {
+        const schedules = await callInternal("/api/schedules/tick", env, ctx);
+        fired = schedules.body && typeof schedules.body === "object" ? schedules.body.fired?.length ?? 0 : 0;
+      } catch (err) {
+        console.log(`[cron] ${started} schedules_failed ${err instanceof Error ? err.message : String(err)}`);
+      }
       for (let i = 0; i < TICKS; i += 1) {
-        last = await callInternal("/api/jobs/tick", env, ctx);
+        try {
+          last = await callInternal("/api/jobs/tick", env, ctx);
+        } catch (err) {
+          // طلب مات في النص مش نهاية الدورة: اللي بعده بيكمّل، والصف اللي مات بيفضل `running` بنبضته.
+          console.log(`[cron] ${started} tick_failed ${err instanceof Error ? err.message : String(err)}`);
+          continue;
+        }
         const body = last.body;
         if (!body || typeof body !== "object" || !body.ran) break;
         ran += 1;
@@ -98,7 +111,7 @@ export default {
         // the whole tick on one broken job and starve the rest.
         if (body.ok === false) break;
       }
-      console.log(`[cron] ${started} cron=${event.cron} schedules_due=${fired} jobs_run=${ran} last_status=${last?.status ?? "none"}`);
+      console.log(`[cron] ${started} cron=${event.cron} schedules_due=${fired} jobs_run=${ran} last_status=${last?.status ?? "none"} last=${last?.body && typeof last.body === "object" ? JSON.stringify(last.body).slice(0, 300) : String(last?.body ?? "").slice(0, 120)}`);
     })();
 
     ctx.waitUntil(run);
