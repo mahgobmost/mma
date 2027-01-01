@@ -6,6 +6,7 @@
 // the acceptance function checks that, so a forwarded link is not an invitation.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { inviteButtonState } from "@/lib/team/invite-button";
 import { useTeamRole } from "@/lib/auth/role";
 import { checkInvite } from "@/lib/team/invite-check";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
@@ -155,6 +156,8 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
     }
   }
 
+  const inviteState = inviteButtonState({ email, busy, roleLoading, canManage, roleWhy, attempted });
+
   return (
     <section className="panel">
       <h2 className="mb-1">الفريق</h2>
@@ -186,7 +189,8 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         </label>
         <button
           className="btn btn-primary"
-          disabled={busy || roleLoading || !email.trim() || !canManage}
+          disabled={inviteState.disabled}
+          aria-describedby={inviteState.why ? "invite-email-why" : undefined}
           title={canManage ? undefined : roleWhy}
           onClick={() => {
             // الزرار مقفول والإيميل فاضي: مفيش نداء أصلاً. المحاولة نفسها بتعلّم الحقل وتنقل الفوكس
@@ -203,10 +207,15 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         </button>
       </div>
       <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
-      {/* الزرار مقفول والإيميل فاضي: السبب مكتوب على الشاشة، مش `title` بيفتح بالماوس. */}
-      {attempted && !email.trim() ? (
-        <p id="invite-email-why" className="mt-1 text-xs" role="alert" style={{ color: "var(--destructive)" }}>
-          اكتب إيميل عشان الزرار يبعت الدعوة.
+      {/* السبب الثابت: بيظهر طول ما الزرار مقفول، من غير ما حد يدوس. التحقق الأحمر بعد المحاولة تحته. */}
+      {inviteState.why ? (
+        <p id="invite-email-why" className="mt-1 text-xs text-muted">
+          {inviteState.why}
+        </p>
+      ) : null}
+      {inviteState.error ? (
+        <p className="mt-1 text-xs" role="alert" style={{ color: "var(--destructive)" }}>
+          {inviteState.error}
         </p>
       ) : null}
 
