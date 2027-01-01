@@ -17,6 +17,7 @@ import { requestsToday } from "../../../lib/ai/requests-today";
 import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
+import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
 export const runtime = "nodejs";
@@ -95,9 +96,14 @@ export async function POST(request: Request) {
   if (busy.error) {
     return NextResponse.json({ ok: false, code: "run_read_failed", message: "مقدرناش نتأكد إن فيه تشغيل شغال — جرّب تاني." }, { status: 500 });
   }
-  if (busy.data) {
+  const busyRow = busy.data as { id?: string; status?: string } | null;
+  if (busyRow && busyRow.status !== "paused_approval") {
     return NextResponse.json({ ok: false, code: "run_in_progress", message: "فيه تشغيل شغال على المشروع ده — استنى يخلص." }, { status: 409 });
   }
+  // A run that stopped on the day's quota is not a run to throw away: it says where it stopped, and the
+  // next press continues from the stage after it. Restarting from one would burn the finished stages a
+  // second time and, on a quota that runs out mid-day, might never finish at all.
+  const resumeRunId = busyRow?.status === "paused_approval" ? String(busyRow.id ?? "") : "";
 
   // The ceiling is asked before the first stage, with the real day's count.
   const today = await requestsToday(sb as never, row.workspace_id);
@@ -178,16 +184,19 @@ export async function POST(request: Request) {
 
   // The run exists before the first call, so a crash leaves a row that says what happened rather than
   // nothing at all.
-  const created = await sb
-    .from("runs")
-    .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, project_id: projectId, mode: "full", status: "queued", created_by: me.data.user.id })
-    .select("id")
-    .maybeSingle();
-  const runId = (created.data as { id?: string } | null)?.id ?? "";
-  if (created.error || !runId) {
-    return NextResponse.json({ ok: false, code: "run_not_created", message: "التشغيل ماتسجلش — مفيش صف رجع من القاعدة." }, { status: 500 });
+  let runId = resumeRunId;
+  if (!runId) {
+    const created = await sb
+      .from("runs")
+      .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, project_id: projectId, mode: "full", status: "queued", created_by: me.data.user.id })
+      .select("id")
+      .maybeSingle();
+    runId = (created.data as { id?: string } | null)?.id ?? "";
+    if (created.error || !runId) {
+      return NextResponse.json({ ok: false, code: "run_not_created", message: "التشغيل ماتسجلش — مفيش صف رجع من القاعدة." }, { status: 500 });
+    }
   }
-  const started = await sb.from("runs").update({ status: "running" }).eq("id", runId).select("id").maybeSingle();
+  const started = await sb.from("runs").update({ status: "running", finished_at: null }).eq("id", runId).select("id").maybeSingle();
   if (started.error || !(started.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_started", message: "التشغيل اتسجل بس مابدأش — جرّب تاني.", runId }, { status: 500 });
   }
@@ -205,17 +214,60 @@ export async function POST(request: Request) {
   const judge = createProvider(process.env, cfAi);
   const limit = { used: today.count, limit: 500, remaining: Math.max(0, 500 - today.count), exhausted: today.count >= 500 };
 
+  // What this run already finished. A resumed run continues after it; the stages it skipped come back as
+  // prior outputs so the next stage reads real work instead of an empty list.
+  const marks = resumeRunId
+    ? await sb.from("run_stages").select("id,stage_no,agent_key,status").eq("run_id", runId)
+    : { data: [] as Array<{ id: string; stage_no: number; agent_key: string; status: string }>, error: null };
+  const marksError = (marks as { error?: { message?: string } | null }).error;
+  if (marksError) {
+    return NextResponse.json({ ok: false, code: "run_stages_read_failed", message: "مقدرناش نقرا مراحل التشغيل اللي فات — جرّب تاني.", runId }, { status: 500 });
+  }
+  const stageRows = ((marks.data ?? []) as Array<{ id: string; stage_no: number; agent_key: string; status: string }>);
+  const point = resumePoint(order, stageRows);
+  const stageIdOf = new Map(stageRows.map((stage) => [stage.stage_no, stage.id]));
+
   const prior: NonNullable<StageInput["priorOutputs"]> = [];
+  if (point.skipped.length) {
+    const ids = point.skipped.map((stageNo) => stageIdOf.get(stageNo) ?? "").filter(Boolean);
+    const stored = await sb.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids);
+    if (stored.error) {
+      return NextResponse.json({ ok: false, code: "run_stages_read_failed", message: "مقدرناش نقرا مخرجات المراحل اللي خلصت — جرّب تاني.", runId }, { status: 500 });
+    }
+    const byStageId = new Map(((stored.data ?? []) as Array<{ run_stage_id: string; body: string | null; missing: unknown }>).map((out) => [out.run_stage_id, out]));
+    for (const stageNo of point.skipped) {
+      const out = byStageId.get(stageIdOf.get(stageNo) ?? "");
+      const agentKey = order[stageNo - 1] ?? "";
+      prior.push({
+        stageNo,
+        agentKey,
+        status: "done",
+        body: out?.body ?? "",
+        missing: Array.isArray(out?.missing) ? (out!.missing as string[]) : [],
+        recommendations: [],
+      });
+    }
+  }
+
+  if (resumeIsComplete(point, order)) {
+    await sb.from("runs").update({ status: "done", finished_at: new Date().toISOString() }).eq("id", runId).select("id").maybeSingle();
+    return NextResponse.json({ ok: true, runId, stages: [], count: 0, stagesPlanned: order.length, message: "الرن ده خلص مراحله خلاص." });
+  }
+
   const done: Array<{ stageNo: number; agentKey: string; status: string; score: number | null }> = [];
   let failure: { agentKey: string; message: string } | null = null;
 
   for (const [index, agentKey] of order.entries()) {
     const stageNo = index + 1;
-    const stage = await sb
-      .from("run_stages")
-      .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id })
-      .select("id")
-      .maybeSingle();
+    if (index < point.startIndex) continue;
+    const existingId = stageIdOf.get(stageNo) ?? "";
+    const stage = existingId
+      ? await sb.from("run_stages").update({ status: "running", started_at: new Date().toISOString() }).eq("id", existingId).select("id").maybeSingle()
+      : await sb
+          .from("run_stages")
+          .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id })
+          .select("id")
+          .maybeSingle();
     const stageId = (stage.data as { id?: string } | null)?.id ?? "";
     if (stage.error || !stageId) {
       failure = { agentKey, message: "المرحلة ماتسجلتش — مفيش صف رجع من القاعدة." };
@@ -240,6 +292,12 @@ export async function POST(request: Request) {
         record: (usage) => recordUsage(sb as never, { organizationId: row.organization_id!, workspaceId: row.workspace_id, runId, ...usage }),
       },
     );
+
+    // The permit is asked again before the next stage, with the count this run has spent so far — a static
+    // count let a chain walk past the ceiling because only the first stage ever asked.
+    limit.used += Math.max(1, Number((result as { calls?: number }).calls) || 1);
+    limit.remaining = Math.max(0, limit.limit - limit.used);
+    limit.exhausted = limit.used >= limit.limit;
 
     if (result.status === "done") {
       const output = result.output as AgentOutput;
@@ -266,6 +324,26 @@ export async function POST(request: Request) {
       continue;
     }
 
+    // The day's allowance ran out. The run is not failed — it is paused, it says which stage it reached,
+    // and the next press continues from there. Failing it would throw away the finished stages and invite
+    // a restart that burns what is left of the quota.
+    if (result.status === "failed" && result.reason === "quota_exhausted") {
+      await sb.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      await sb.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "quota_exhausted",
+          message: `الكوتة خلصت عند المرحلة ${stageNo} من ${order.length} — الرن محفوظ وهيكمّل من نفس المرحلة لما الحصة ترجع.`,
+          runId,
+          stoppedAtStage: stageNo,
+          stagesPlanned: order.length,
+          stages: done,
+        },
+        { status: 429 },
+      );
+    }
+
     const message = result.status === "failed" ? result.error : `المرحلة رجّعت نتيجة مش مقبولة (${result.reason}).`;
     await sb.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
     failure = { agentKey, message };
@@ -284,5 +362,5 @@ export async function POST(request: Request) {
   if (!(finished.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_closed", message: "التشغيل خلص مراحله بس حالته ماتكتبتش — جرّب تحديث الصفحة وكلّمنا لو فضل «شغال».", runId, stages: done }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, runId, stages: done, count: done.length });
+  return NextResponse.json({ ok: true, runId, stages: done, count: done.length, stagesPlanned: order.length });
 }
