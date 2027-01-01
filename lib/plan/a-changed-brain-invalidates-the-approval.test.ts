@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brainFingerprint, brainMap, changedFields, isEmptyBrainValue } from "./brain-fingerprint";
+import { brainFingerprint, brainMap, changedFields, isEmptyBrainValue, staleAfterApproval } from "./brain-fingerprint";
 
 const route = readFileSync(join(process.cwd(), "app/api/runs/route.ts"), "utf8");
 const page = readFileSync(join(process.cwd(), "app/plan/page.tsx"), "utf8");
@@ -50,7 +50,40 @@ describe("الاعتماد بيتلغي لما البراند برين يتغي�
 
   it("والشاشة بتقولها قبل ما يضغط، مش بعد ما يفشل", () => {
     expect(page).toContain("البراند برين اتغير بعد اعتماد الخطة");
-    expect(page).toContain("changedFields(saved?.plan?.brain_map, brainRows)");
+    // المقارنة بقت في دالة واحدة (`staleAfterApproval`) عشان الخطة اللي من غير بصمة ماتولّدش تحذير كاذب.
+    expect(page).toContain("staleAfterApproval(saved, brainRows)");
     expect(page).toContain("brain_map: brainMap(brainRows)");
+  });
+});
+
+// العطل اللي الحارس ده اتكتب عشانه: «اعتمد الخطة» كان بيحذّر في نفس اللحظة إن البراند اتغير، لأن الصف
+// الراجع من الإدخال مافيهوش `plan` — والمقارنة كانت بتعتبر كل حقل مليان «اتغيّر». المستخدم في حلقة:
+// يعتمد → يتحذّر → يعتمد، والتشغيل مايبدأش أبدًا.
+describe("approving is not a change", () => {
+  const rows = [
+    { field: "messaging.value_proposition", value: "شامبو طبيعي" },
+    { field: "strategy.do_dont", value: "ممنوع: أرخص" },
+    { field: "strategy.positioning", value: "الأول في مصر" },
+  ];
+
+  it("an approval that just happened is fresh, not stale", () => {
+    const saved = { status: "approved", plan: { brain_map: brainMap(rows) } };
+    expect(staleAfterApproval(saved, rows)).toEqual([]);
+  });
+
+  it("the row an insert returns without `plan` does not produce a warning", () => {
+    // الشكل اللي كان بيوصل: approved + مفيش plan خالص.
+    expect(staleAfterApproval({ status: "approved", plan: null }, rows)).toEqual([]);
+    expect(staleAfterApproval({ status: "approved" }, rows)).toEqual([]);
+  });
+
+  it("a real change after the approval still names the field", () => {
+    const saved = { status: "approved", plan: { brain_map: brainMap(rows) } };
+    const later = [...rows, { field: "messaging.banned_words", value: "أرخص" }];
+    expect(staleAfterApproval(saved, later)).toContain("messaging.banned_words");
+  });
+
+  it("a draft has nothing to be stale against", () => {
+    expect(staleAfterApproval({ status: "draft", plan: { brain_map: brainMap(rows) } }, [])).toEqual([]);
   });
 });

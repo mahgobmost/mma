@@ -47,3 +47,21 @@ export function changedFields(before: Record<string, string> | null | undefined,
   const all = new Set([...Object.keys(old), ...Object.keys(now)]);
   return [...all].filter((field) => old[field] !== now[field]).sort();
 }
+
+/**
+ * هل الخطة المعتمدة بقت قديمة؟
+ *
+ * **الخطة اللي من غير بصمة مابتتحذّرش.** ده مش تسامح: الاعتماد بيرجّع الصف من غير `plan` لو الـselect
+ * ماطلبوش، و`changedFields(undefined, rows)` بيعتبر كل حقل مليان «اتغيّر» — فالمستخدم كان يشوف
+ * «البراند برين اتغير (٣ حقول) — اعتمد الخطة تاني» في نفس لحظة ما الشاشة بتقول «الخطة معتمدة»،
+ * ويلف في حلقة: يعتمد، يتحذّر، يعتمد. الحقيقة إن مفيش بصمة نقارن بيها، فالسكوت أصدق من ادّعاء تغيير.
+ */
+export function staleAfterApproval(
+  saved: { status?: string | null; plan?: { brain_map?: Record<string, string> | null } | null } | null | undefined,
+  rows: readonly BrainRowLike[],
+): string[] {
+  if (!saved || saved.status !== "approved") return [];
+  const stamped = saved.plan?.brain_map;
+  if (!stamped || typeof stamped !== "object") return [];
+  return changedFields(stamped, rows);
+}

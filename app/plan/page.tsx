@@ -17,7 +17,7 @@ import { ProjectPicker } from "@/components/project-picker";
 import { StartRun } from "@/components/start-run";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { brainMap, changedFields } from "@/lib/plan/brain-fingerprint";
+import { brainMap, staleAfterApproval } from "@/lib/plan/brain-fingerprint";
 
 type SavedPlan = { id: string; status: string; goal: Partial<PlanGoal> | null; created_at: string; approved_at: string | null; plan?: { brain_map?: Record<string, string> } | null };
 
@@ -152,7 +152,8 @@ function PlanPage() {
       missing_knowledge: built.dependencies.missing_knowledge,
       approved_at: status === "approved" ? new Date().toISOString() : null,
       approved_by: status === "approved" ? user.data.user?.id ?? null : null,
-    }).select("id,status,goal,created_at,approved_at").maybeSingle();
+    // `plan` لازم في الـselect: من غيره الصف الراجع من غير بصمة، والمقارنة بتعتبر كل حقل «اتغيّر».
+    }).select("id,status,goal,created_at,approved_at,plan").maybeSingle();
     setBusy(false);
     if (insert.error) {
       setError(humanWriteError(insert.error));
@@ -170,7 +171,7 @@ function PlanPage() {
   const approved = saved?.status === "approved";
   // الخطة المعتمدة اتكتبت على براند برين معيّن. لو الحقول اتغيّرت بعده، التشغيل بيقرا نسخة قديمة —
   // والمستخدم لازم يعرف إن الحل «اعتمد تاني»، مش «جرّب تاني».
-  const staleFields = approved ? changedFields(saved?.plan?.brain_map, brainRows) : [];
+  const staleFields = staleAfterApproval(saved, brainRows);
   const stale = staleFields.length > 0;
 
   return (
