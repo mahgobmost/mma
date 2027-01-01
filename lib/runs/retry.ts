@@ -24,3 +24,27 @@ export function retryDecision(calls: number): { allowed: boolean; attempts: numb
   }
   return { allowed: true, attempts };
 }
+
+// ---------------------------------------------------------------------------
+// إعادة المرحلة نفسها لما المخرج يترفض — مش وقف الرن.
+//
+// العطل: مخرج فيه عنوان إعلاني من غير القناة (حقل واحد ناقص) كان بيقفل الرن كله عند ٥ من ٢٠ ويسمّي
+// المرحلة `flagged`. الحقل الناقص مش قرار محتوى محتاج إنسان — دي محاولة تانية بنفس الشرط، والحقل
+// الناقص بيتقال للموديل بالحرف. بعد المحاولة الزيادة بس المرحلة تتقفل للمراجعة.
+export const STAGE_RETRY_LIMIT = 1;
+
+/** هل نعيد نفس المرحلة؟ الرفض بسبب المخرج بس، ومحاولة زيادة مسموحة. */
+export function shouldRetryStage(status: string, attemptsUsed: number): boolean {
+  if (status !== "needs_retry") return false;
+  return attemptsUsed < STAGE_RETRY_LIMIT;
+}
+
+/**
+ * الحقل الناقص بيتقال للموديل في المحاولة التانية. أول ٨ أسباب بس: قايمة طويلة بتتحوّل نص عام
+ * والموديل بيسيب الحقل الأول اللي هو السبب الحقيقي.
+ */
+export function retryNoteFor(errors: readonly string[]): string {
+  const list = errors.filter((error) => typeof error === "string" && error.trim() !== "").slice(0, 8);
+  if (!list.length) return "";
+  return ["", "إعادة — محاولتك اللي فاتت اترفضت للأسباب دي بالحرف. صلّحها في نفس الشكل المطلوب:", ...list.map((error) => `- ${error.trim()}`)].join("\n");
+}

@@ -15,6 +15,7 @@ import { issueSpendPermit, REFUSAL_STATUS } from "../../../lib/ai/spend";
 import { recordUsage } from "../../../lib/ai/usage";
 import { requestsToday } from "../../../lib/ai/requests-today";
 import { readAllowance } from "../../../lib/org/quota";
+import { retryNoteFor, shouldRetryStage } from "../../../lib/runs/retry";
 import { refusalStatus } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { recordStageCalls } from "../../../lib/runs/call-log";
@@ -455,10 +456,15 @@ export async function POST(request: Request) {
   // «اتحفظت» ولا لأ — الرد بيقولها، والشاشة بتحذّر بدلها بدل ما الاقتراح يختفي في السكوت.
   let suggestionsSaved = true;
   let failure: { agentKey: string; message: string; stageNo?: number } | null = null;
+  // كل مرحلة ليها عدّاد محاولات في التشغيلة، والحقل اللي وقّع المحاولة اللي فاتت بيروح للمحاولة الجاية.
+  const stageAttempts = new Map<number, number>();
+  let retryNote = "";
   // آخر مرحلة اشتغل عليها الاستدعاء: الرد لما الرن يقف لازم يقول وقف فين، والرقم ده جوّه الحلقة.
   let lastStageNo = 0;
 
-  for (const [index, agentKey] of order.entries()) {
+  // حلقة برقم مش بـ`entries()`: المحاولة التانية للمرحلة نفسها بترجّع الرقم خطوة لورا.
+  for (let index = 0; index < order.length; index += 1) {
+    const agentKey = order[index] ?? "";
     const stageNo = index + 1;
     lastStageNo = stageNo;
     if (index < point.startIndex) continue;
@@ -484,7 +490,7 @@ export async function POST(request: Request) {
         runId,
         stageNo,
         agentKey,
-        promptText: prompts.get(agentKey) ?? "",
+        promptText: (prompts.get(agentKey) ?? "") + retryNote,
         brandBrain,
         qualityThreshold,
         priorOutputs: prior,
@@ -660,6 +666,7 @@ export async function POST(request: Request) {
         }
       }
 
+      retryNote = "";
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
       done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent, output) });
       // المرحلة اتسجلت خلاص، فمفيش خطر إن الاستدعاء الجاي يعيدها: بيكمّل من اللي بعدها.
@@ -704,6 +711,16 @@ export async function POST(request: Request) {
     // الرفض بيقول الشرط اللي فشل، مش الكود بس: `invalid_output` مش رسالة.
     // المرحلة اللي رجعت مخرج مش مقبول بترجع `needs_retry`؛ واللي فشلت بترجع `failed` وبتحمل رسالة
     // الكود. الاتنين بيتقالوا بالعربي وبعدد: اسم الحقل في الكود مكانه السجل، مش الشاشة.
+    // مخرج ناقص حقل بيتعاد بمحاولة تانية والسبب في البرومبت — مش بيوقف الرن كله. المحاولة الزيادة
+    // محسوبة في العدّاد، والمرحلة بعدها بتتقفل للمراجعة لو لسه مرفوضة.
+    const attemptsUsed = stageAttempts.get(stageNo) ?? 0;
+    if (shouldRetryStage(result.status, attemptsUsed)) {
+      stageAttempts.set(stageNo, attemptsUsed + 1);
+      retryNote = retryNoteFor(result.status === "needs_retry" ? result.errors : []);
+      // نفس المرحلة من الأول: `continue` بترجّع العدّاد لنفس الرقم، وصف المرحلة موجود ومعروف.
+      index -= 1;
+      continue;
+    }
     const message = result.status === "failed" ? (stageRefusalForUser(errorCodesOf(result.error)) || result.error) : retryMessage(result.status === "needs_retry" ? result.errors : [], String(result.reason));
     await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message });
     await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString(), last_error: message }).eq("id", stageId).select("id").maybeSingle();
@@ -713,7 +730,8 @@ export async function POST(request: Request) {
 
   // A run that stopped is a run that says why. «running» for ever is the state that hides a failure.
   if (failure) {
-    await db.from("runs").update({ status: "failed" }).eq("id", runId).select("id").maybeSingle();
+    // رن فاشل من غير سبب في الداتابيز: أي مراقبة أو تقرير بعدين بيقرا من الصف مش من رد HTTP.
+    await db.from("runs").update({ status: "failed", last_error: `${failure.agentKey}: ${failure.message}`.slice(0, 2000) }).eq("id", runId).select("id").maybeSingle();
     return NextResponse.json(
       { ok: false, code: "stage_failed", message: `التشغيل وقف عند ${failure.agentKey}: ${failure.message}`, runId, stoppedAtStage: failure.stageNo ?? lastStageNo, stagesPlanned: order.length, stagesDone: done.length, stages: done },
       { status: 502 },
