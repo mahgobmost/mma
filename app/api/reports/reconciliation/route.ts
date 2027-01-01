@@ -175,7 +175,6 @@ export async function GET(request: Request) {
   // filtering returns by the day they were typed compared two different sets and reported a
   // difference on every order that was placed at the end of a period and returned after it.
   type ReturnRow = { id: string; order_id: string; status: string; amount: number | null; refunded_at: string | null };
-  clock.mark("orders");
   const returnsRead = await readAll<ReturnRow>((offset, end) =>
     sb
       .from("store_returns")

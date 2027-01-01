@@ -109,8 +109,6 @@ export async function GET(request: Request) {
     },
     { pageSize: PAGE, maxPages: MAX_PAGES },
   );
-  let capped = !ordersRead.complete;
-  const orders: RawOrder[] = ordersRead.rows;
   {
     const read = { error: ordersRead.error ? { message: ordersRead.error } : null };
     if (read.error) {
@@ -128,6 +126,8 @@ export async function GET(request: Request) {
       );
     }
   }
+  const orders: RawOrder[] = ordersRead.rows;
+  let capped = !ordersRead.complete;
 
   // ---------- the lines behind the cost ----------
   const lines: RawLine[] = [];
