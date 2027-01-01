@@ -38,6 +38,7 @@ import { OrderShipping } from "@/components/order-shipping";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
 import { useTeamRole } from "@/lib/auth/role";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
@@ -129,7 +130,19 @@ function OrderPage() {
   const [collectedDraft, setCollectedDraft] = useState("");
   // التعديل على الأوردر (حالة، تحصيل، ملاحظة) للمالك والمحرر — و«مشاهد» بيشوف الإجراء مقفول بسبب مكتوب.
   // زر مقفول من غير سبب = المستخدم بيدوس ومفيش حاجة بتحصل.
-  const { canEdit: canWriteOrders, loading: roleLoading, message: roleWhy } = useTeamRole(order?.workspace_id ?? null);
+  // المساحة بتتقري الأول، مش من صف الأوردر: الدور لازم يكون معروف قبل أي قراية للصف. المشاهد كان
+  // بيفتح `/orders/<id>` ويشوف اسم العميل ورقمه وعنوانه، والقايمة عنده فاضية — يعني الباب مقفول
+  // والشباك مفتوح. بيانات عميل في متجر COD أغلى حاجة عند التاجر، فالمشاهد مايقراش الصف خالص.
+  const [wsId, setWsId] = useState<string | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const { supabase } = await import("@/lib/supabase");
+      const { id: active } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      setWsId(active);
+    })();
+  }, []);
+  const { role, canEdit: canWriteOrders, loading: roleLoading, message: roleWhy } = useTeamRole(wsId ?? order?.workspace_id ?? null);
+  const viewerBlocked = role === "viewer";
   const collectWhy = canWriteOrders ? null : (roleWhy ?? "دورك «مشاهد»: بيقرا الأوردر ومابيغيّرش فيه. تسجيل التحصيل وتغيير الحالة للمالك والمحرر.");
   const collectOff = busy || roleLoading || !canWriteOrders;
   const [share, setShare] = useState(false);
@@ -147,6 +160,12 @@ function OrderPage() {
 
   const load = useCallback(async () => {
     if (!id) return;
+    // مشاهد = مفيش قراية. الصف بيحمل اسم العميل ورقمه وعنوانه، وقراية «بس للعرض» مش قراية بريئة.
+    if (viewerBlocked) {
+      setOrder(null);
+      setLoaded(true);
+      return;
+    }
     const { supabase } = await import("@/lib/supabase");
     const client = supabase();
     const { data, error: readError } = await client
@@ -256,7 +275,7 @@ function OrderPage() {
       setBlockedUnknown(Boolean(blockedError));
     }
     setLoaded(true);
-  }, [id]);
+  }, [id, viewerBlocked]);
 
   useEffect(() => {
     void load();
@@ -566,7 +585,20 @@ function OrderPage() {
       <Shell title="أوردر">
         {error ? <Banner tone="error" title="قراية الأوردر فشلت">{error}</Banner> : null}
         {!loaded && !error ? <p className="eo-d-muted">بيحمّل…</p> : null}
-        {loaded && !order && !error ? (
+        {viewerBlocked ? (
+          <EmptyState
+            art="orders"
+            title="دورك «مشاهد» — مابيشوفش أوردرات العملاء"
+            description="أوردر العميل فيه اسمه ورقمه وعنوانه، ودور «مشاهد» بيقرا التقارير بس. اطلب من مالك المساحة يرفع دورك لو محتاج تفتح الأوردرات."
+            action={
+              <Link href="/orders" className="eo-d-btn">
+                → رجوع
+              </Link>
+            }
+          />
+        ) : null}
+
+        {loaded && !order && !error && !viewerBlocked ? (
           <EmptyState
             art="orders"
             title="الأوردر مش موجود"
@@ -579,7 +611,7 @@ function OrderPage() {
           />
         ) : null}
 
-        {order && state && pay ? (
+        {order && state && pay && !viewerBlocked ? (
           <>
             <PageHeader
               eyebrow="الأوردر"

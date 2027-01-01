@@ -419,7 +419,17 @@ export default function DashboardPage() {
               <Stat
                 label="متحصّل فعلًا"
                 value={stats ? money(stats.collected) : DASH}
-                note={stats ? `${money(stats.collectedGross)} محصّل من ${stats.collectedCount} أوردر · ${money(stats.withCourier)} مع المندوب (${stats.withCourierOrders} أوردر) · مردود ${money(stats.refunded)}` : undefined}
+                // الرقم فوق هو الرقم. السطر ده كان بيبدأ بنفس المبلغ («414 ج.م محصّل من 1 أوردر») فالكارت
+                // بيقول الرقم مرتين، وفي حالة الصفر بيبقى «— — محصّل من 0 أوردر». الشرح بس، بلا رقم مكرر.
+                note={
+                  stats
+                    ? [
+                        stats.collectedCount > 0 ? `${stats.collectedCount} أوردر` : "مفيش أوردر متحصّل في الفترة",
+                        `${money(stats.withCourier)} مع المندوب (${stats.withCourierOrders} أوردر)`,
+                        `مردود ${money(stats.refunded)}`,
+                      ].join(" · ")
+                    : undefined
+                }
               />
               <Stat
                 label="متوسط الأوردر"
