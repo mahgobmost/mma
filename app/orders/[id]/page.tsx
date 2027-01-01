@@ -720,7 +720,25 @@ function OrderPage() {
                 {menu === "payment" && (
                   <div id="order-payment-menu" className="eo-d-pop" role="dialog" aria-label="حالة الدفع">
                     {PAYMENT_STATES.map((item) => (
-                      <button key={item.key} type="button" onClick={() => void setPayment(item.key)}>
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          // «مدفوع» مش حالة بتتكتب لوحدها: القاعدة (0305) بترفض paid من غير مبلغ أو وقت،
+                          // والكتابة القديمة كانت بتسيب المبلغ والوقت فاضيين. الاختيار هنا بيفتح التحصيل
+                          // نفسه، فالرقم والوقت بيتسجلوا مع الحالة في خطوة واحدة.
+                          if (item.key === "paid" && !isCollectedStatus(order.payment_status)) {
+                            setMenu(null);
+                            setCollectAsk(
+                              order.cod_collected !== null && order.cod_collected !== undefined
+                                ? order.cod_collected
+                                : order.total,
+                            );
+                            return;
+                          }
+                          void setPayment(item.key);
+                        }}
+                      >
                         <span className="eo-d-dot" style={{ background: item.tone }} /> {item.label}
                       </button>
                     ))}
@@ -910,9 +928,11 @@ function OrderPage() {
                         />
                         <div className="eo-d-notes-foot">
                           <span className="eo-d-muted" style={{ fontSize: 12 }}>
-                            {order.payment_status === "paid"
-                              ? `اتحصّل ${amountCell(order.cod_collected ?? order.total)}${order.paid_at ? ` في ${new Date(order.paid_at).toLocaleDateString("ar-EG-u-nu-latn")}` : ""} — الرقم ده هو اللي التقارير بتحسبه محصّل.`
-                              : "لسه مش متحصّل. التسجيل هنا بيحوّله من «مع المندوب» لـ«متحصّل» — مش إجمالي الأوردر."}
+                            {order.payment_status === "paid" && order.cod_collected === null
+                              ? "مدفوع — المبلغ مش مسجل. اكتب المبلغ اللي اتسلّم فعلًا وسجّله، وإلا التقارير بتحسب إجمالي الأوردر."
+                              : order.payment_status === "paid"
+                                ? `اتحصّل ${amountCell(order.cod_collected ?? order.total)}${order.paid_at ? ` في ${new Date(order.paid_at).toLocaleDateString("ar-EG-u-nu-latn")}` : ""} — الرقم ده هو اللي التقارير بتحسبه محصّل.`
+                                : "لسه مش متحصّل. التسجيل هنا بيحوّله من «مع المندوب» لـ«متحصّل» — مش إجمالي الأوردر."}
                           </span>
                           <button type="button" className="eo-d-btn" disabled={collectOff} title={collectWhy ?? undefined} onClick={() => void saveCollected()}>
                             سجّل التحصيل

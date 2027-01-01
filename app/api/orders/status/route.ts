@@ -66,6 +66,28 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  // 0305: القاعدة بترفض `paid` من غير دليل (مبلغ > 0 أو وقت دفع أو دفع أونلاين). فالمسار يرفضه هنا
+  // برسالة تقول للمستخدم يعمل إيه، بدل ما يوصله خطأ قيد من القاعدة بعد ما يكون داس.
+  if (requestedPayment === "paid" && !askedCollected) {
+    const evidence = await sb.from("landing_orders").select("cod_collected,paid_at,payment_method").eq("id", orderId).maybeSingle();
+    const row = (evidence.data ?? null) as { cod_collected?: number | null; paid_at?: string | null; payment_method?: string | null } | null;
+    const online = ["card", "online", "wallet", "instapay"].includes(String(row?.payment_method ?? "").toLowerCase());
+    // مش `?? 0`: صفر مكتوب بيقول «اتحصّل صفر» والمجهول مش صفر. الرقم لازم يكون موجود وأكبر من صفر.
+    const collectedAmount = Number(row?.cod_collected ?? NaN);
+    const hasAmount = Number.isFinite(collectedAmount) && collectedAmount > 0;
+    const hasWhen = Boolean(row?.paid_at);
+    if (!hasAmount && !hasWhen && !online) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "payment_needs_evidence",
+          message: "«مدفوع» محتاج مبلغ أو وقت دفع. استخدم «سجّل التحصيل» واكتب المبلغ — التحصيل بيسجل المبلغ والوقت مع الحالة في خطوة واحدة.",
+        },
+        { status: 409 },
+      );
+    }
+  }
+
   const target = requested ? normalizeStatus(requested) : null;
   if (requested && !target) return NextResponse.json({ ok: false, code: "unknown_status", message: requested }, { status: 400 });
 

@@ -238,7 +238,9 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
                 <Link
                   href={`${home.href}/`}
                   onClick={onNavigate}
-                  prefetch={false}
+                  // الـprefetch بيجيب هيكل المسار (بفضل `app/loading.tsx`) مش الصفحة كاملة، فالكليك
+                  // بيلاقي إطار مرسوم على طول. الشاشات الثقيلة بتفضل تتحمّل عند فتحها.
+                  prefetch
                   style={{
                     flex: 1,
                     minWidth: 0,
