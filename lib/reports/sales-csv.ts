@@ -4,6 +4,7 @@
 // الاتنين معناه ملفين مختلفين لنفس الأوردر — وده بالظبط العيب اللي بيتكرر (حقيقتين من مصدرين). فالهيدر
 // والخانات وقاعدة اليوم هنا مرة واحدة، والمسارين بيقروا منها.
 import { orderStateOf, paymentStateOf } from "@/lib/orders/parity";
+import { roundMoney } from "@/lib/money/round";
 import { SHOP_TIMEZONE } from "@/lib/reports/window";
 
 export const SALES_CSV_HEADER = [
@@ -70,7 +71,9 @@ export function salesCsvCells(row: SalesCsvRow, refunded: number | null): Array<
     collected ?? "",
     refunded ?? "",
     // الصافي = المحصّل − المرتجع. مش معروف يفضل فاضي.
-    collected === null ? "" : Number(collected) - (refunded ?? 0),
+    // الصافي بالقرش: ٧٧٤.٥١ − ٧١٧.١٩ في الجافاسكريبت = ٥٧.٣١٩٩٩٩٩٩٩٩٩٩٩٣٦، وكان بيكتب الرقم ده
+    // بالحرف في الملف. الشاشة بتقول ٥٧.٣٢ (`netOfRefunds` بتقرّب) — والملف لازم يقول نفس الحاجة.
+    collected === null ? "" : roundMoney(Number(collected) - (refunded ?? 0)),
     row.shipping ?? "",
     row.campaign_source ?? row.source ?? "",
   ];

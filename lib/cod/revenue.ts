@@ -175,8 +175,10 @@ function sumTotals(
   const totals = orders
     .map(pick)
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  // الجمع الخام بيطلع كسر: ١٠ أوردرات بين ١٠٠ و١٠٠٠ جنيه طلعت ٦٧٣٢.٣٤٩٩٩٩٩٩٩٩٩٩ في الجافاسكريبت،
+  // وقاعدة البيانات بتقول ٦٧٣٢.٣٥. `refundedSum` بيقرّب من الأول، فالنصين مكانوش على نفس القاعدة.
   return {
-    value: totals.length ? totals.reduce((a, b) => a + b, 0) : null,
+    value: totals.length ? roundMoney(totals.reduce((a, b) => a + b, 0)) : null,
     count: totals.length,
   };
 }

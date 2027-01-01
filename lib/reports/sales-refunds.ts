@@ -2,6 +2,8 @@
 //
 // كان في مكانين: التقرير بيحسب «المرتجع» و«الصافي» من خريطة، والتصدير بيعمل خريطته بنفسه. الملف اللي
 // بيحسب المردود بطريقة والتقرير بطريقة تانية بيطلع رقمين لنفس الأوردر. فالقراية والخريطة هنا مرة واحدة.
+import { roundMoney } from "@/lib/money/round";
+
 export type RefundRead = { order_id: string | null; amount: number | null };
 
 type Chain = PromiseLike<{ data: unknown; error: { message: string } | null }> & {
@@ -21,7 +23,10 @@ export function refundsByOrder(rows: RefundRead[]): Map<string, number> {
     if (!row.order_id || row.amount === null || row.amount === undefined) continue;
     const amount = Number(row.amount);
     if (!Number.isFinite(amount)) continue;
-    map.set(row.order_id, (map.get(row.order_id) ?? 0) + amount);
+    // كل صف بيضيف مبلغ بقرشين، والجمع الخام بيطلع كسر: ٢٦٩.٦٧ + ٤٠٩.٥١ + ٧٣٣.١٢ =
+    // ١٤١٢.٣٠٠٠٠٠٠٠٠٠٠٠٢ في الجافاسكريبت. الرقم ده كان بيروح لخانة «المرتجع» في ملف المبيعات،
+    // بينما مجموع التقرير (`refundedSum`) بيقرّب — نفس التلات صفوف، رقمين.
+    map.set(row.order_id, roundMoney((map.get(row.order_id) ?? 0) + amount));
   }
   return map;
 }
