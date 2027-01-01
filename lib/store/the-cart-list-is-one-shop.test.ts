@@ -9,7 +9,10 @@ const root = process.cwd();
 describe("السلال والكوبونات لمتجر واحد", () => {
   it("قايمة السلال مقيّدة بالمساحة في الاستعلام", () => {
     const page = readFileSync(join(root, "app/carts/page.tsx"), "utf8");
-    expect(page).toContain('.from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id").eq("workspace_id", workspaceId)');
+    // العقد اتوسّع: نفس الاستعلام بقى بيطلب عدّ القاعدة كمان (`count: "exact"`) عشان العدّاد مايقولش
+    // سقف النداء على إنه الإجمالي. القيد بالمساحة هو اللي الحارس ده بيحميه، ولسه موجود.
+    expect(page).toMatch(/\.from\("store_carts"\)\s*\.select\("id,token,phone,lines,last_seen_at,recovered_order_id"(, \{ count: "exact" \})?\)/);
+    expect(page).toContain('.eq("workspace_id", workspaceId)');
     expect(page).toContain("activeWorkspaceId(");
   });
 
