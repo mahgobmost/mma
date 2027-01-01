@@ -32,10 +32,10 @@ describe("المنتج المؤرشف بيخرج من القايمة ويرجع 
   it("صف مؤرشف مالوش غير «رجّعه» — مفيش تشغيل ولا أرشفة على حاجة مش في القايمة", () => {
     expect(page).toContain("{product.deleted_at ? (");
     expect(page).toContain("void restore(product)");
-    // الإجراء بيتقفل بدور، وبيفضل موجود — بس الصف المؤرشف مالوش غير «رجّعه»: الحالة بتحدد الإجراء
-    // قبل الصلاحية.
-    expect(page).toContain("{product.deleted_at ? null : (");
-    expect(page).toContain("disabled={roleLoading || !canManage}");
+    // الصف المؤرشف مالوش غير «رجّعه» (الحالة بتحدد الإجراء)، والمشاهد مايشوفش إجراء كتابة خالص —
+    // الإخفاء مش التعطيل: زرار مقفول بيوعد بفعل، والصلاحية بتتقال في بانر ظاهر.
+    expect(page).toContain("{product.deleted_at || roleLoading || !canManage ? null : (");
+    expect(page).toContain("roleWhy");
   });
 
   it("شاشة التأكيد بتقول الفلتر الصح", () => {
