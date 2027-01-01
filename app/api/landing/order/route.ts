@@ -212,7 +212,6 @@ export async function POST(request: Request) {
   const country = header("cf-ipcountry").toLowerCase();
   // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
   // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
-  const clientIp = header("cf-connecting-ip");
   let referrerHost = "";
   try {
     const referrer = header("referer");
@@ -262,7 +261,6 @@ export async function POST(request: Request) {
       ...(coupon ? { coupon_code: coupon.code } : {}),
       ...(notes ? { notes } : {}),
       ...(country ? { ip_country: country } : {}),
-      ...(clientIp ? { ip: clientIp } : {}),
       ...(referrerHost ? { session_source: referrerHost } : {}),
       first_seen_at: new Date().toISOString(),
       // Sent, not left to the table's default: the function refuses a row without it, and a default

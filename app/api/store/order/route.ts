@@ -210,7 +210,6 @@ export async function POST(request: Request) {
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
   // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
   // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
-  const clientIp = header("cf-connecting-ip");
 
   // The count, the duplicate look and the write are one step inside the database (`order_place`): the
   // route used to count here and then insert, so two requests in the same moment both read a count
@@ -260,8 +259,8 @@ export async function POST(request: Request) {
       // Which option was bought, as its own column: the line above says it in words, and this lets a
       // report count a size without reading Arabic text.
       variant_id: chosen?.id ?? null,
-      // Where the order came from: the function reads it back when it counts the connection.
-      ...(clientIp ? { ip: clientIp } : {}),
+      // مفيش `ip` في الصف: `order_place` بقيت بتقرا الاتصال من هيدر الحافة نفسه. الرقم اللي بيتحسب عليه
+      // الحد مايتكتبش من العميل — وده كان الثغرة (٦ من ٦ أوردرات بتعدّي برقم مزوّر).
     },
     // What it sold, written by the same function in the same transaction. This path used to write the
     // line with a second call an anonymous visitor is not allowed to make, and that call came back with

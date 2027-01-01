@@ -274,7 +274,6 @@ export async function POST(request: Request) {
   const header = (name: string) => (request.headers.get(name) ?? "").trim();
   // هيدر Cloudflare بيكتبه الحافة نفسها وبيغلب أي قيمة من العميل؛ `x-forwarded-for` كان احتياطي
   // والزائر يقدر يكتبه — فاتشال. الرقم اللي بيتحسب عليه الحد لازم ييجي من الحافة.
-  const clientIp = header("cf-connecting-ip");
 
   const order = {
       workspace_id: store.workspace_id,
@@ -311,7 +310,6 @@ export async function POST(request: Request) {
       // that changes under the production path is an outage nobody edited a line for.
       payment_status: "unpaid",
       // The connection the cart came from, recorded on the row: the network limit below reads it back.
-      ...(clientIp ? { ip: clientIp } : {}),
     };
   // The email column arrives with its own migration. An order must never be lost because a column the
   // customer did not even have to fill is missing, so a write that fails on that column is retried
