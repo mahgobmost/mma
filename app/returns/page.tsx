@@ -170,15 +170,23 @@ export default function ReturnsPage() {
         headers: { "content-type": "application/json", authorization: `Bearer ${t}` },
         body: JSON.stringify({ action: "status", id: row.id, status: next.status, ...(refund === undefined ? {} : { amount: refund }) }),
       });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
-      if (!res.ok || body.ok === false) throw new Error(body.message || "الخطوة ماتنفذتش.");
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; hint?: string; restockTracked?: boolean | null };
+      if (!res.ok || body.ok === false) {
+        setLastAttempt({ row, ...(refund === undefined ? {} : { refund }) });
+        throw new Error(body.hint ? `${body.message} — ${body.hint}` : body.message || "الخطوة ماتنفذتش.");
+      }
+      setLastAttempt(null);
       // A money action says the money and the number. «اتسجلت الخطوة.» over a refund of 399 told the
       // merchant that something happened, not that 399 left the shop.
       setToast(
         refund !== undefined
           ? `اتسجل رد مبلغ ${egp(refund)} على المرتجع — الفلوس رجعت للعميل.`
           : next.status === "received"
-            ? "اتسجل وصول المرتجع ورجعت الكميات للمخزون."
+            ? body.restockTracked === true
+              ? "اتسجل وصول المرتجع ورجعت الكميات للمخزون."
+              : body.restockTracked === false
+                ? "اتسجل وصول المرتجع. المنتج ده رصيده مش متتبَّع، فمفيش كمية رجعت للكتالوج — ظبّط الرصيد لو بتعدّه."
+                : "اتسجل وصول المرتجع. مقدرناش نتأكد إن الكميات رجعت — راجع رصيد المنتج."
             : `اتسجلت الخطوة: ${STATUS_LABEL[next.status] ?? next.status}.`,
       );
       await load();
@@ -188,6 +196,10 @@ export default function ReturnsPage() {
       setBusy(null);
     }
   }
+
+  // آخر محاولة فشلت: الزرار «جرّب تاني» كان بينادي `load()` — يعني بيعيد قراءة القايمة و**مش بيبعت
+  // الطلب تاني**. المستخدم شايف محاولة وهي مش بتحاول. دلوقتي بنحفظ المحاولة نفسها ونعيدها.
+  const [lastAttempt, setLastAttempt] = useState<{ row: ReturnRow; refund?: number } | null>(null);
 
   const [open, setOpen] = useState(false);
   // Refunding is money leaving the shop. It is asked once, in the app's own dialog, with the amount and
@@ -213,8 +225,16 @@ export default function ReturnsPage() {
           <div style={{ marginBottom: 12 }}>
             <div role="alert" style={{ background: "var(--error-soft)", border: "1px solid var(--error-line)", borderRadius: "var(--radius-card)", padding: "10px 14px", color: "var(--text-primary)", fontSize: "var(--text-13)" }}>
               {error}{" "}
-              <button type="button" onClick={() => void load()} style={{ background: "none", border: 0, color: "var(--accent-text)", cursor: "pointer", font: "inherit", textDecoration: "underline" }}>
-                جرّب تاني
+              <button
+                type="button"
+                onClick={() => {
+                  // المحاولة الفاشلة بتتبعت تاني بنفس الصف ونفس المبلغ — مش إعادة قراءة القايمة.
+                  if (lastAttempt) void move(lastAttempt.row, lastAttempt.refund);
+                  else void load();
+                }}
+                style={{ background: "none", border: 0, color: "var(--accent-text)", cursor: "pointer", font: "inherit", textDecoration: "underline" }}
+              >
+                {lastAttempt ? "جرّب تاني" : "حدّث"}
               </button>
             </div>
           </div>

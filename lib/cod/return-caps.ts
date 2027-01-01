@@ -9,7 +9,6 @@
 // Both caps are pure functions here rather than checks inside the route, so the rule can be tested
 // without a database and the message can name the number that is actually available.
 
-import { isCollectedStatus } from "./revenue";
 import { roundMoney } from "../money/round";
 
 function round2(value: number): number {
@@ -46,12 +45,15 @@ export function refundRoom(
 ): RefundRoom {
   const recorded =
     typeof order.cod_collected === "number" && Number.isFinite(order.cod_collected) ? round2(order.cod_collected) : null;
-  const invoice = typeof order.total === "number" && Number.isFinite(order.total) ? round2(order.total) : null;
-  // Three cases, and they are not the same case:
-  //   a recorded collection  → that is the cash, whatever the invoice says;
-  //   delivered, none recorded → the invoice is the best record of what came in;
-  //   not delivered, none recorded → nothing came in, so the room is zero. Not the invoice.
-  const cap = recorded !== null ? recorded : isCollectedStatus(order.status) ? invoice : 0;
+  // **السقف هو المحصّل بس** — نفس قاعدة القاعدة (`0327`: `v_cap := coalesce(v_order.cod_collected, 0)`).
+  //
+  // كان هنا سطر بيقول «متسلّم ومفيش محصّل مسجّل → السقف = إجمالي الأوردر». القاعدة **مش** بتقول كده،
+  // والنتيجة اتقاست: أوردر متسلّم ٣٤٠ و`cod_collected` فاضي، الشاشة بتسمح برد ٣٤٠، والـtrigger بيرفض
+  // بـ`refund_exceeds_cap` والرد يوصل «الحفظ مامشيش» من غير سبب — والمرتجع يفضل عالق مستحيل يتقفل.
+  //
+  // التعريف واحد: مفيش استرداد لفلوس ما دخلتش. ولو الأوردر متسلّم والتحصيل مش مسجّل، الشاشة تقول
+  // «سجّل المبلغ المحصّل الأول» بدل ما تسمح وتفشل.
+  const cap = recorded !== null ? recorded : 0;
   const refunded = Number.isFinite(alreadyRefunded) ? round2(alreadyRefunded) : 0;
   const available = cap === null ? null : Math.max(0, round2(cap - refunded));
   return {

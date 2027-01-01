@@ -228,14 +228,33 @@ export async function POST(request: Request) {
     if (done.error) {
       // The amount is already on the row; put it back so a refused move leaves the return exactly as it was.
       if (next === "refunded" && refund !== null) await sb.from("store_returns").update({ amount: previousAmount }).eq("id", id).select("id,amount");
-      const message = done.error.message.includes("status_goes_forward_only")
-        ? "المرتجع مينفعش يرجع لخطوة ورا."
-        : done.error.message.includes("not_allowed")
-          ? "مش من حقك تحرّك المرتجع ده."
-          : done.error.message.includes("return_not_found")
-            ? "المرتجع ده مش موجود."
-            : humanWriteError(done.error);
-      return NextResponse.json({ ok: false, code: "return_status_failed", message }, { status: 400 });
+      const raw = done.error as { message?: string; hint?: string; details?: string; code?: string };
+      const text = String(raw.message ?? "");
+      const hint = String(raw.hint ?? "").trim();
+      // `refund_exceeds_cap` (0327) بيقول في الـhint بالظبط المتاح والمطلوب. الرسالة العامة كانت بتخفي
+      // السبب، والمرتجع يفضل عالق ومستحيل يتقفل واللي بيصلّح يخمّن.
+      const message = text.includes("refund_exceeds_cap")
+        ? hint || "مش هنقدر نسجّل رد المبلغ: الأوردر ده معندهوش كاش داخل يسدّ المبلغ. سجّل التحصيل الأول."
+        : text.includes("refund_amount_required") || text.includes("store_returns_refunded_needs_amount")
+          ? "مردود من غير مبلغ مرفوض — اكتب المبلغ اللي اترد فعلًا."
+          : text.includes("status_goes_forward_only")
+            ? "المرتجع مينفعش يرجع لخطوة ورا."
+            : text.includes("not_allowed")
+              ? "مش من حقك تحرّك المرتجع ده."
+              : text.includes("return_not_found")
+                ? "المرتجع ده مش موجود."
+                : humanWriteError(done.error);
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "return_status_failed",
+          message,
+          // نص القاعدة الخام + الـhint: الشاشة بتعرض العربي، واللي بيصلّح بيلاقي السبب.
+          ...(text ? { detail: text } : {}),
+          ...(hint ? { hint } : {}),
+        },
+        { status: 400 },
+      );
     }
     if (next === "refunded" && refund !== null) {
       // Read back rather than write again: the number is on the row, and «اتسجل» has to be the database's
@@ -249,7 +268,37 @@ export async function POST(request: Request) {
         );
       }
     }
-    return NextResponse.json({ ok: true, return: done.data, ...(next === "refunded" ? { amount: refund } : {}) });
+    // هل الكميات رجعت فعلًا؟ المنتج اللي رصيده `null` (غير متتبَّع) مابيتغيّرش في الكتالوج، والرسالة
+    // اللي بتقول «رجعت الكميات» على منتج غير متتبَّع رسالة بتكدب على شاشة. بنقرا الأرصدة قبل ما نقول.
+    let restockTracked: boolean | null = null;
+    if (next === "received") {
+      const items = await sb.from("store_return_items").select("product_id,variant_id,quantity,restock").eq("return_id", id);
+      if (!items.error) {
+        const lines = ((items.data ?? []) as Array<{ product_id: string | null; variant_id: string | null; quantity: number | null; restock: boolean | null }>)
+          .filter((line) => line.restock !== false && Number(line.quantity ?? 0) > 0);
+        if (lines.length === 0) restockTracked = false;
+        else {
+          const variantIds = lines.map((line) => line.variant_id).filter((value): value is string => Boolean(value));
+          const productIds = lines.map((line) => line.product_id).filter((value): value is string => Boolean(value));
+          const [variantStock, productStock] = await Promise.all([
+            variantIds.length ? sb.from("store_variants").select("id,stock").in("id", variantIds) : Promise.resolve({ data: [], error: null }),
+            productIds.length ? sb.from("store_products").select("id,stock").in("id", productIds) : Promise.resolve({ data: [], error: null }),
+          ]);
+          const tracked = [
+            ...((variantStock.data ?? []) as Array<{ stock: number | null }>),
+            ...((productStock.data ?? []) as Array<{ stock: number | null }>),
+          ].some((row) => typeof row.stock === "number");
+          // قراية فشلت = مش عارفين، والرسالة بتقول «اتسجل» بس من غير وعد بالكميات.
+          restockTracked = variantStock.error || productStock.error ? null : tracked;
+        }
+      }
+    }
+    return NextResponse.json({
+      ok: true,
+      return: done.data,
+      ...(next === "refunded" ? { amount: refund } : {}),
+      ...(next === "received" ? { restockTracked } : {}),
+    });
   }
 
   if (action !== "create") {

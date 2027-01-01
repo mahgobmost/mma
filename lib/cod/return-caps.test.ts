@@ -4,10 +4,14 @@ import { describe, expect, it } from "vitest";
 import { amountProblem, linesFromOrder, quantityProblem, refundRoom, soldLines, stripQuantity } from "./return-caps";
 
 describe("how much money an order can still give back", () => {
-  it("caps at the invoice when nobody recorded a collection", () => {
+  // 0327 غيّر القاعدة: السقف هو **المحصّل** بس، مش الإجمالي. الكود هنا كان لسه بياخد الإجمالي
+  // للأوردر المتسلّم، فالشاشة تسمح برد ٣٤٠ والقاعدة ترفض بـ`refund_exceeds_cap` — والمرتجع يفضل عالق.
+  it("متسلّم ومفيش محصّل مسجّل: مفيش مجال للرد، والسبب «مفيش كاش داخل»", () => {
     const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 0);
-    expect(room.cap).toBe(500);
-    expect(room.available).toBe(500);
+    expect(room.cap).toBe(0);
+    expect(room.available).toBe(0);
+    expect(room.why).toBe("nothing_collected");
+    expect(amountProblem(340, room)?.code).toBe("nothing_collected");
   });
 
   it("caps at the cash that actually came in when the courier wrote it down", () => {
@@ -16,13 +20,13 @@ describe("how much money an order can still give back", () => {
   });
 
   it("takes what earlier returns already gave back off the top", () => {
-    const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 200);
+    const room = refundRoom({ total: 500, cod_collected: 500, status: "delivered" }, 200);
     expect(room.refunded).toBe(200);
     expect(room.available).toBe(300);
   });
 
   it("never goes below zero when earlier refunds already passed the cap", () => {
-    expect(refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 800).available).toBe(0);
+    expect(refundRoom({ total: 500, cod_collected: 500, status: "delivered" }, 800).available).toBe(0);
   });
 
   // A cancelled parcel never collected a pound: its room is zero, not its invoice.
@@ -50,19 +54,22 @@ describe("how much money an order can still give back", () => {
   });
 
   it("says «اترد بالكامل» when the room is empty because it was all refunded", () => {
-    const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 500);
+    const room = refundRoom({ total: 500, cod_collected: 500, status: "delivered" }, 500);
     expect(room.why).toBe("fully_refunded");
   });
 
-  it("has no ceiling when the order never recorded a total", () => {
+  it("إجمالي الأوردر مش سقف: الغياب بيبقى صفر مش «مالانهاية»", () => {
+    // القاعدة مش بتعرف «إجمالي» كسقف خالص (0327). فحتى لو الإجمالي مش مسجّل، السقف = المحصّل.
     const room = refundRoom({ total: null, cod_collected: null, status: "delivered" }, 0);
-    expect(room.cap).toBeNull();
-    expect(room.available).toBeNull();
+    expect(room.cap).toBe(0);
+    expect(room.available).toBe(0);
+    const paid = refundRoom({ total: null, cod_collected: 200, status: "delivered" }, 0);
+    expect(paid.available).toBe(200);
   });
 });
 
 describe("an amount that is not a refund this order can pay", () => {
-  const room = refundRoom({ total: 500, cod_collected: null, status: "delivered" }, 0);
+  const room = refundRoom({ total: 500, cod_collected: 500, status: "delivered" }, 0);
 
   it("refuses 5000 on a 500 order and names what is available", () => {
     const problem = amountProblem(5000, room);
@@ -79,12 +86,12 @@ describe("an amount that is not a refund this order can pay", () => {
     expect(amountProblem(Number.NaN, room)?.code).toBe("bad_amount");
   });
 
-  it("refuses when the order has no total to cap against", () => {
-    expect(amountProblem(100, refundRoom({ total: null, status: "delivered" }, 0))?.code).toBe("no_total");
+  it("refuses when nothing was collected", () => {
+    expect(amountProblem(100, refundRoom({ total: 500, status: "delivered" }, 0))?.code).toBe("nothing_collected");
   });
 
   it("keeps piastres", () => {
-    const exact = refundRoom({ total: 100.55, cod_collected: null, status: "delivered" }, 0);
+    const exact = refundRoom({ total: 100.55, cod_collected: 100.55, status: "delivered" }, 0);
     expect(exact.available).toBe(100.55);
     expect(amountProblem(100.55, exact)).toBeNull();
     expect(amountProblem(100.56, exact)?.code).toBe("over_refund");
