@@ -120,7 +120,9 @@ export type ChainResult = {
   filled: string[];
   /** مفاتيح مش في الكتالوج — بتاعة المساحة، مش بتاعتنا. */
   unknown: string[];
-  /** `read` = مقدرناش نقرا · `write` = القاعدة رفضت الكتابة (صلاحية) */
+  /** `read` = مقدرناش نقرا · `write` = القاعدة رفضت الكتابة (صلاحية أو عمود ناقص) */
+  /** نص خطأ القاعدة عند فشل الكتابة — من غيره «الصلاحية منعت» بتتهم الصلاحية على العمود الناقص. */
+  detail?: string;
   error: "read" | "write" | null;
 };
 
@@ -148,7 +150,7 @@ export async function ensureAgentChain(
   sb: ChainClient,
   input: { workspaceId: string; organizationId: string; keys: string[] },
 ): Promise<ChainResult> {
-  const empty = (error: ChainResult["error"]): ChainResult => ({ prompts: new Map(), seeded: [], filled: [], unknown: [], error });
+  const empty = (error: ChainResult["error"], detail?: string): ChainResult => ({ prompts: new Map(), seeded: [], filled: [], unknown: [], error, ...(detail ? { detail } : {}) });
 
   const read = async (): Promise<{ definitions: DefinitionRow[]; versions: VersionRow[] } | null> => {
     const definitions = await sb
@@ -180,7 +182,9 @@ export async function ensureAgentChain(
       .from("agent_definitions")
       .insert({
         workspace_id: input.workspaceId,
-        organization_id: input.organizationId,
+        // المساحة اللي اتعملت من غير منظمة ليها `organization_id` فاضي؛ إرساله كـnull بيرفض الصف لو
+        // العمود NOT NULL — والرسالة كانت بتقول «الصلاحية منعت الكتابة» وهي مش صلاحية.
+        ...(input.organizationId ? { organization_id: input.organizationId } : {}),
         key: definition.key,
         name: definition.name,
         order_no: definition.orderNo,
@@ -189,19 +193,19 @@ export async function ensureAgentChain(
       .select("id")
       .maybeSingle();
     const definitionId = String((made.data as { id?: unknown } | null)?.id ?? "");
-    if (made.error || !definitionId) return empty("write");
+    if (made.error || !definitionId) return empty("write", made.error?.message ?? "مفيش صف رجع من agent_definitions");
     const version = await sb
       .from("agent_versions")
       .insert({
         workspace_id: input.workspaceId,
-        organization_id: input.organizationId,
+        ...(input.organizationId ? { organization_id: input.organizationId } : {}),
         agent_definition_id: definitionId,
         version: 1,
         source_text: definition.prompt,
         is_active: true,
       })
       .select("id");
-    if (version.error || !(version.data ?? []).length) return empty("write");
+    if (version.error || !(version.data ?? []).length) return empty("write", version.error?.message ?? "مفيش صف رجع من agent_versions");
     seeded.push(definition.key);
   }
 
@@ -210,14 +214,14 @@ export async function ensureAgentChain(
       .from("agent_versions")
       .insert({
         workspace_id: input.workspaceId,
-        organization_id: input.organizationId,
+        ...(input.organizationId ? { organization_id: input.organizationId } : {}),
         agent_definition_id: version.definitionId,
         version: version.version,
         source_text: version.prompt,
         is_active: true,
       })
       .select("id");
-    if (made.error || !(made.data ?? []).length) return empty("write");
+    if (made.error || !(made.data ?? []).length) return empty("write", made.error?.message ?? "مفيش صف رجع من agent_versions");
     seeded.push(version.key);
   }
 

@@ -32,6 +32,6 @@ describe("a governorate with no rate", () => {
     expect(source).toContain("recordedRate(");
     expect(source).toContain("!rate.recorded");
     // The total cannot be printed without the delivery price it is made of.
-    expect(source).toMatch(/shipping === null \? null : orderTotal/);
+    expect(source).toMatch(/shipping === null \? null : roundMoney\(orderTotal/);
   });
 });

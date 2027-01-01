@@ -14,6 +14,7 @@ import { orderTotal, rateMap, recordedRate, type ShippingRow } from "@/lib/order
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
+import { roundMoney } from "@/lib/money/round";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { useTeamRole } from "@/lib/auth/role";
 
@@ -41,6 +42,11 @@ function phoneProblem(value: string): string | null {
 function NewOrderPage() {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  // رسوم التحصيل اختيارية وبتتعلّم. الافتراضي صفر: أوردر تليفوني التاجر بيسعّره بنفسه، ورسوم غريبة على
+  // الرقم اللي اتفق عليه بتخليه يعدّل السعر كل مرة. ولما تتعلّم، بتتكتب في عمودها (`fee`) مش مدسوسة
+  // في السعر — عشان التقارير تفرّق بين سعر المنتج ورسوم التحصيل.
+  const [feeOn, setFeeOn] = useState(false);
+  const [feeValue, setFeeValue] = useState("15");
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [rates, setRates] = useState<Record<string, number>>({});
   /** The rates read failed: the prices are unknown, which is not the same as free delivery. */
@@ -86,7 +92,8 @@ function NewOrderPage() {
   const quantity = Number(draft.quantity);
   // No shipping price, no total: a total without the delivery is a number the merchant would sign and
   // the customer would be charged for twice.
-  const total = draft.unit.trim() === "" || shipping === null ? null : orderTotal(Number(draft.unit), quantity, shipping);
+  const fee = feeOn ? Math.max(0, Number(feeValue) || 0) : 0;
+  const total = draft.unit.trim() === "" || shipping === null ? null : roundMoney(orderTotal(Number(draft.unit), quantity, shipping) + fee);
 
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
@@ -141,6 +148,9 @@ function NewOrderPage() {
         // being overwritten as a bare sum.
         quantity: qty,
         unit_price: draft.unit.trim() === "" ? null : Number(draft.unit),
+        // العمود الحقيقي للرسوم: الإجمالي فوق بيتحسب بـ`unit × qty + shipping + fee`، والقاعدة
+        // (`0304`) بتقيس نفس المعادلة على الأعمدة.
+        ...(fee > 0 ? { fee } : {}),
         ...(draft.notes.trim() ? { notes: draft.notes.trim().slice(0, 500) } : {}),
       }).select("id").maybeSingle();
       if (!error && !(wrote as { id?: string } | null)?.id) {
@@ -264,12 +274,24 @@ function NewOrderPage() {
                           : money(shipping)}
                 </span>
               </div>
+              {/* رسوم التحصيل: افتراضي مقفولة، ولما تتعلّم بتتكتب في عمودها وتزيد الإجمالي. */}
+              <div style={{ display: "grid", gap: 6, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>
+                  <input type="checkbox" checked={feeOn} onChange={(event) => setFeeOn(event.target.checked)} />
+                  رسوم تحصيل (COD) — بتتكتب في عمودها وتزيد الإجمالي
+                </label>
+                {feeOn ? (
+                  <Input label="قيمة الرسوم" value={feeValue} onChange={setFeeValue} inputMode="numeric" help="الافتراضي ١٥ ج.م — غيّرها لو الرسوم عندك مختلفة." />
+                ) : null}
+              </div>
               {/* المكونات مكتوبة قبل الإجمالي: الرقم اللي هيتحفظ لازم يبان من إيه، وإلا رقم مش مساوي
                   لمكوناته بيتحفظ وكل تقرير بيحسبه صح وهو غلط. */}
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                 <span>الحساب</span>
                 <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>
-                  {draft.unit.trim() === "" ? "سعر الوحدة ناقص" : `${money(Number(draft.unit))} × ${Number.isFinite(quantity) ? Math.floor(quantity) : 1} + ${shipping === null ? "شحن غير مسجّل" : money(shipping)}`}
+                  {draft.unit.trim() === ""
+                    ? "سعر الوحدة ناقص"
+                    : `${money(Number(draft.unit))} × ${Number.isFinite(quantity) ? Math.floor(quantity) : 1} + ${shipping === null ? "شحن غير مسجّل" : money(shipping)}${fee > 0 ? ` + ${money(fee)} رسوم` : ""}`}
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
