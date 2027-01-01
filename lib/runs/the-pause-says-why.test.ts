@@ -45,3 +45,12 @@ describe("الحقول الناقصة توصل للشاشة", () => {
     expect(state).toContain("needsInput");
   });
 });
+
+describe("موقوفة مش فاشلة", () => {
+  it("المرحلة اللي وقفت وليها مخرج اسمها «موقوفة»، و«فشلت» للحالة اللي مالهاش مخرج", () => {
+    const ui = readFileSync(join(process.cwd(), "components/outputs/run-outputs.tsx"), "utf8");
+    expect(ui).toContain('flagged: "موقوفة"');
+    expect(ui).toContain('rejected: "فشلت"');
+    expect(ui).toContain("موقوفة، و");
+  });
+});

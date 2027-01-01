@@ -45,7 +45,9 @@ const RUN_STATUS: Record<string, string> = {
   queued: "في الطابور",
   canceled: "اتلغت",
 };
-const STAGE_STATUS: Record<string, string> = { done: "خلصت", flagged: "فشلت", running: "شغالة", pending: "لسه", rejected: "مرفوضة", stale: "قديمة" };
+// «فشلت» للحالة اللي مالهاش مخرج خالص. المرحلة اللي وقفت وليها مخرج «موقوفة» — والاثنين كانوا «فشلت»،
+  // فالمرحلة كانت معروضة فاشلة وجنبها «افتح المخرج» في نفس السطر.
+  const STAGE_STATUS: Record<string, string> = { done: "خلصت", flagged: "موقوفة", running: "شغالة", pending: "لسه", rejected: "فشلت", stale: "قديمة" };
 
 const agentName = (key: string): string => AGENT_CATALOG.find((agent) => agent.key === key)?.name ?? key;
 
@@ -163,7 +165,9 @@ export function RunOutputs({ projectId }: { projectId: string }) {
   const done = stages.filter((stage) => stage.status === "done").length;
   const withOutput = stages.filter((stage) => outputs.has(stage.id)).length;
   // «خلصت» = عدّت. صف مخرج على مرحلة فشلت مش إنجاز، والملخص كان بيقول «1 ليها مخرج» والمرحلة معروضة «فشلت».
-  const failed = stages.filter((stage) => stage.status === "flagged" || stage.status === "rejected").length;
+  // وقفت ≠ فشلت: الموقوفة ليها مخرج، والفاشلة مالهاش.
+  const stopped = stages.filter((stage) => stage.status === "flagged").length;
+  const failed = stages.filter((stage) => stage.status === "rejected").length;
   const flagged = stages.find((stage) => stage.status === "flagged");
   const reason = pauseReason({
     status: current?.status ?? null,
@@ -213,8 +217,8 @@ export function RunOutputs({ projectId }: { projectId: string }) {
     <Card
       title="مخرجات المراحل"
       description={
-        failed > 0
-          ? `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(failed))} وقفت، و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
+        stopped > 0 || failed > 0
+          ? `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(stopped))} موقوفة، و${toArabicDigits(String(failed))} فشلت، و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
           : `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
       }
     >
@@ -257,7 +261,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <Badge tone="neutral">{toArabicDigits(String(stage.stage_no))}</Badge>
                 <strong style={{ fontSize: "var(--text-13)" }}>{agentName(stage.agent_key)}</strong>
-                <Badge tone={stage.status === "done" ? "success" : stage.status === "flagged" ? "error" : "neutral"}>{STAGE_STATUS[stage.status] ?? stage.status}</Badge>
+                <Badge tone={stage.status === "done" ? "success" : stage.status === "rejected" ? "error" : "neutral"}>{STAGE_STATUS[stage.status] ?? stage.status}</Badge>
                 {stage.score !== null ? <Badge tone="info">{`${toArabicDigits(String(stage.score))} / 10`}</Badge> : null}
                 {output ? (
                   <Button kind="tertiary" onClick={() => setOpenStage(isOpen ? "" : stage.id)}>{isOpen ? "إغلاق المخرج" : "افتح المخرج"}</Button>
