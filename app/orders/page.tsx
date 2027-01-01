@@ -861,6 +861,13 @@ function OrdersDesk() {
               أرشفة
             </button>
           </div>
+          {/* السبب في `title` لوحده مش بيبان على الموبايل ومش بيتشاف في أي فحص: الزرار مقفول ومحدش عارف ليه.
+              السطر ده بيقول السبب نص ظاهر جنب الأزرار. */}
+          {!roleLoading && !canEdit ? (
+            <p role="status" style={{ margin: "6px 0 0", fontSize: "var(--text-12)", color: "var(--text-secondary)" }}>
+              {roleWhy ?? "دورك في المساحة بيسمح بالعرض بس — الأرشفة وتغيير الحالة محتاجين صلاحية تعديل."}
+            </p>
+          ) : null}
           {menu === "status" && (
             <div id="orders-bulk-status" className="eo-pop eo-pop-status" role="dialog" aria-label="حالة جديدة">
               {MOVE_TARGETS.map((target) => (
