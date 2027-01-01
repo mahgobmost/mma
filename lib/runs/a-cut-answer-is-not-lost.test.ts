@@ -24,6 +24,12 @@ describe("الرد المقطوع", () => {
     expect(repairTruncatedJson('{"a": 1}')).toBeNull();
   });
 
+  it("والرد التالت المصلَّح بيتحسب بأخطائه الجديدة مش القديمة", () => {
+    const source = readFileSync(join(process.cwd(), "lib/runs/execute.ts"), "utf8");
+    expect(source).toContain("const v3 = validateOutput(parsed);");
+    expect(source).toContain("errors = !v3.ok || !t3.passed");
+  });
+
   it("والراوت بيستخدمها قبل ما يقول unparseable", () => {
     const source = readFileSync(join(process.cwd(), "lib/runs/execute.ts"), "utf8");
     expect(source).toContain("repairTruncatedJson(text)");

@@ -1127,6 +1127,13 @@ export async function executeStage(
       calls.push({ kind: "repair", round: 3, model: third.provider ?? null, promptTokens: tokenOrNull(third.tokensIn), completionTokens: tokenOrNull(third.tokensOut), durationMs: Date.now() - lastStart, outcome: "ok", errorText: null });
       text = third.text;
       parsed = withLoadedSkills(extractJson(third.text) ?? lenientJson(third.text.slice(third.text.indexOf("{"), third.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(third.text), input);
+      // الأخطاء بتتحسب من جديد على الرد التالت. من غير كده الرد المصلَّح كان بيعدّي وفيه «unparseable»
+      // قديم من المحاولة اللي قبله، فالمرحلة تترفض بردّ اتصلح فعلًا.
+      if (parsed !== null) {
+        const v3 = validateOutput(parsed);
+        const t3 = selfTest(parsed);
+        errors = !v3.ok || !t3.passed ? [...v3.errors, ...t3.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       calls.push({ kind: "repair", round: 3, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - lastStart, outcome: "http_error", errorText: message.slice(0, 500) });
