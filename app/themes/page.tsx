@@ -478,6 +478,20 @@ export default function ThemesPage() {
               </label>
             ) : null}
             {state === "ready" ? <Badge tone="success">{`الحالي: ${(ALL_THEMES[chosen] ?? DEFAULT_THEME).name}`}</Badge> : null}
+            {/* الزرار كان موجود في الحالة الفاضية بس، والرسالة في `/dashboard` بتودّي عليه من كل حالة —
+                يعني اللي عنده متجر (حتى مش منشور) بيدوّر على زرار مش موجود. بقى ظاهر دايمًا، ومتقفول
+                بنص سببه لما المتجر يكون موجود أصلًا. */}
+            {state === "loading" ? null : (
+              <Button
+                kind="secondary"
+                loading={creating}
+                disabled={roleLoading || !canManage || stores.length > 0}
+                data-why={stores.length > 0 ? "المتجر موجود بالفعل — الثيم بيتظبط من الكروت تحت" : canManage ? undefined : createWhy}
+                onClick={() => void createStore()}
+              >
+                {stores.length > 0 ? "المتجر موجود" : "اعملي متجرك"}
+              </Button>
+            )}
             {/* A real link, not `window.open`: a window opened from a handler can come up on about:blank —
                 a blank tab reads as «the shop was deleted», and the merchant has nothing to click. With no
                 published slug the button is disabled and says why, instead of disappearing or opening
