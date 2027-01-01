@@ -42,7 +42,7 @@ export default function ResetPasswordPage() {
     const { error: failure } = await supabase().auth.updateUser({ password });
     setBusy(false);
     if (failure) {
-      setError(humanError(failure, "كلمة السر ماتغيرتش: "));
+      setError(humanError(failure, "كلمة السر ماتغيرتش — السيرفر مردّش. جرّب تاني."));
       return;
     }
     setDone(true);

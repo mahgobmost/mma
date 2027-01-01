@@ -362,6 +362,12 @@ export default function ShippingPage() {
             >
               حفظ أسعار الشحن
             </Button>
+            {/* السبب ظاهر، مش في `title` بس — «للمالك بس» لازم تتقرا على الموبايل كمان. */}
+            {roleLoading || !canManage ? (
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }} data-why>
+                {roleLoading ? "بنتأكد من صلاحيتك…" : "أسعار الشحن للمالك بس — المحرر بيشتغل على المنتجات والأوردرات."}
+              </span>
+            ) : null}
           </span>
           {/* One message, once. The same sentence was printed twice on this screen — a banner at the top and
               a line under the button — so a person read a failure and then read it again. */}

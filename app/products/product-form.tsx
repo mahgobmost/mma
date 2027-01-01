@@ -259,6 +259,12 @@ export default function ProductForm({
           <Button size="sm" loading={busy} onClick={() => void save()} disabled={!name.trim() || uploading}>
             {product ? "احفظي التعديل" : "أضيفي المنتج"}
           </Button>
+          {/* زرار مقفول لازم يقول ليه على الشاشة، مش في `title` بس: على الموبايل مفيش hover. */}
+          {!name.trim() || uploading ? (
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }} data-why>
+              {uploading ? "بنرفع الصورة الأول…" : "اكتبي اسم المنتج الأول عشان الزرار يفتح."}
+            </span>
+          ) : null}
         </>
       }
     >

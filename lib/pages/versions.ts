@@ -63,8 +63,13 @@ export async function restoreVersion(
     }
     return { ok: false, message: `الرجوع مامشيش — ${call.error.message}`, slugFreed: false };
   }
-  const body = (call.data ?? {}) as { ok?: boolean; written_at?: string; slug_freed?: boolean; message?: string };
+  const body = (call.data ?? {}) as { ok?: boolean; written_at?: string; slug_freed?: boolean; changed?: boolean; message?: string };
   if (!body.ok) return { ok: false, message: body.message ?? "الرجوع مامشيش — جرّب تاني.", slugFreed: false };
+  // `changed: false` معناها النسخة دي مطابقة للصفحة: الدالة كتبت نفس القيمة. «تم» هنا كذب مهذّب —
+  // التاجر بيعمل reload ويلاقي كل حاجة زي ما هي ويفتكر إن الرجوع اشتغل.
+  if (body.changed === false) {
+    return { ok: false, message: "النسخة دي مطابقة للصفحة — مفيش حاجة ترجع. جرّب نسخة أقدم من «النسخ».", slugFreed: false };
+  }
   const slugFreed = body.slug_freed === true;
   const when = body.written_at ? clockOf(body.written_at) : "";
   if (slugFreed) {

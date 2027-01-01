@@ -34,7 +34,9 @@ export default function SignupPage() {
     // stayed on «بينشئ…» for ever with nothing said. The login screen was fixed the same way.
     try {
       const { data, error: failure } = await supabase().auth.signUp({ email: email.trim(), password });
-      if (failure) setError(humanError(failure, "مقدرناش ننشئ الحساب: "));
+      // الرسالة بتوصل فاضية لما الشبكة تقطع، والـfallback اللي كان بينتهي بـ«: » كان بيطبع
+      // «مقدرناش ننشئ الحساب: » وبس. الجملة كاملة، ومفيش نص معروض بينتهي بنقطتين.
+      if (failure) setError(humanError(failure, "مقدرناش ننشئ الحساب — الشبكة قطعت قبل ما السيرفر يرد. جرّب تاني."));
       else if (data.session) router.replace("/onboarding/");
       else setMsg("تم إنشاء الحساب. محتاج تأكيد الإيميل قبل الدخول.");
     } catch (caught) {

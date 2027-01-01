@@ -130,3 +130,20 @@ describe("الرجوع بيتأكد من الصفحة", () => {
     expect(after).toContain("الرجوع مامشيش");
   });
 });
+
+// `0280` بترجّع `changed`: لو النسخة مطابقة للصفحة، الكتابة بتحصل بنفس القيمة. الشاشة لازم تقول
+// «مفيش حاجة ترجع» بدل «تم».
+describe("changed من الدالة", () => {
+  it("false = مفيش حاجة ترجع", async () => {
+    const sb = { rpc: () => Promise.resolve({ data: { ok: true, changed: false, written_at: "2027-01-01T02:08:43Z" }, error: null }) };
+    const out = await restoreVersion(sb as never, "p1", "v1");
+    expect(out.ok).toBe(false);
+    expect(out.message).toContain("مفيش حاجة ترجع");
+  });
+
+  it("true = رجوع فعلي", async () => {
+    const sb = { rpc: () => Promise.resolve({ data: { ok: true, changed: true, written_at: "2027-01-01T02:08:43Z" }, error: null }) };
+    const out = await restoreVersion(sb as never, "p1", "v1");
+    expect(out.ok).toBe(true);
+  });
+});
