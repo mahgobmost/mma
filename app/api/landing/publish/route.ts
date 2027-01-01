@@ -1,6 +1,7 @@
 // Publishing from the editor: the same words and facts, the options the merchant picked, and the
 // gates standing in front of the public link. A page that fails a gate is not published at all.
 import { NextResponse } from "next/server";
+import { humanError } from "@/lib/ui/error-text";
 import { isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { liveRows } from "@/lib/api/live-rows";
 import { createClient } from "@supabase/supabase-js";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
         code: "source_not_found",
         // The database's own sentence is for the log. The merchant gets one she can act on, and it says
         // which of the two things happened: a real read failure, or a page that is not hers to publish.
-        message: read.error ? `قراية الصفحة فشلت: ${read.error.message}` : "الصفحة دي مش موجودة أو مش من حقك تنشرها.",
+        message: read.error ? humanError(read.error, "قراية الصفحة فشلت — جرّبي تنشري تاني، ولو اتكرر اعملي ريفريش.") : "الصفحة دي مش موجودة أو مش من حقك تنشرها.",
       },
       { status: 404 },
     );

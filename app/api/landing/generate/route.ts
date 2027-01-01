@@ -99,7 +99,7 @@ async function handlePost(request: Request, trace: Trace) {
   // do quietly. A read that fails stops the generation and says why.
   if (conflictsRead.error) {
     return NextResponse.json(
-      { ok: false, code: "conflicts_read_failed", message: `مقدرناش نقرا تعارضات البرين — مش هبني صفحة من غير ما أعرف إن كان فيه تعارض. (${conflictsRead.error.message})` },
+      { ok: false, code: "conflicts_read_failed", message: humanError(conflictsRead.error, "مقدرناش نقرا تعارضات البرين — مش هبني صفحة من غير ما أعرف إن كان فيه تعارض.") },
       { status: 400 },
     );
   }

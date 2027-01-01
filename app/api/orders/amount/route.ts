@@ -11,7 +11,7 @@ import { parseMoney } from "@/lib/store/price";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { checkNumber } from "@/lib/validation/range";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 
@@ -203,7 +203,7 @@ export async function POST(request: Request) {
       details: write.error.details ?? "(none)",
       patch,
     });
-    return fail(400, "amount_write_failed", humanError(write.error, "المبلغ ماتحفظش — القاعدة رفضت الكتابة، والسبب اتسجل."));
+    return fail(400, "amount_write_failed", humanWriteError(write.error, "المبلغ ماتحفظش — جرّب تاني."));
   }
   if (!write.data || write.data.length === 0) {
     return fail(404, "order_not_found", "مفيش أوردر بالرقم ده، أو مش من حقك تعدله.");

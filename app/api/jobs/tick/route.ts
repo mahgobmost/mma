@@ -4,6 +4,7 @@
 // request that eventually times out, and the failure lands on all of them at once. Each kind has
 // one handler below; a kind with no handler fails loudly instead of pretending to work.
 import { NextResponse } from "next/server";
+import { humanError } from "@/lib/ui/error-text";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { afterFailure, nextJob, type Job } from "../../../../lib/jobs/queue";
@@ -235,7 +236,7 @@ export async function POST(request: Request) {
     .order("priority", { ascending: true })
     .order("created_at", { ascending: true })
     .limit(5);
-  if (error) return NextResponse.json({ ok: false, code: "job_read_failed", message: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ ok: false, code: "job_read_failed", message: humanError(error, "مقدرناش نقرا الشغل المستني — جرّب تاني.") }, { status: 400 });
 
   const job = nextJob((data ?? []) as Row[], now);
   if (!job) return NextResponse.json({ ok: true, ran: null, message: "مفيش شغل مستني." });

@@ -121,7 +121,7 @@ export async function POST(request: Request) {
         // The row as it stands after the write, so the page is counted against what is stored, not against
         // the fact that the write was accepted.
         .select("id,body");
-      if (back.error) { skipped.push({ id: row.id, reason: `write_failed:${back.error.message}` }); continue; }
+      if (back.error) { console.error(`republish: backup_write_failed: ${back.error.message}`, { page: row.id }); skipped.push({ id: row.id, reason: "write_failed" }); continue; }
       const restoredRow = ((back.data ?? []) as Array<{ id: string; body?: { html?: unknown; render_version?: unknown } | null }>)[0];
       if (!restoredRow) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
       const restored = republishVerdict(restoredRow.body, stored.backup.html, RENDER_VERSION);
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
       // The row as it stands after the write: the stored HTML and the version are compared with what this
       // run built, because a row coming back proves the write was accepted, not that the page changed.
       .select("id,body");
-    if (written.error) { skipped.push({ id: row.id, reason: `write_failed:${written.error.message}` }); continue; }
+    if (written.error) { console.error(`republish: write_failed: ${written.error.message}`, { page: row.id }); skipped.push({ id: row.id, reason: "write_failed" }); continue; }
     const writtenRow = ((written.data ?? []) as Array<{ id: string; body?: { html?: unknown; render_version?: unknown } | null }>)[0];
     if (!writtenRow) { skipped.push({ id: row.id, reason: "write_refused" }); continue; }
     const verdict = republishVerdict(writtenRow.body, html, RENDER_VERSION);
@@ -221,7 +221,7 @@ export async function POST(request: Request) {
     if (head === "no_slots_or_facts") return "الصفحة ناقصة الكلام أو بيانات المنتج";
     if (head === "no_backup") return "مفيش نسخة قديمة ترجع لها";
     if (head === "write_refused") return "القاعدة رفضت التحديث — الصفحة زي ما هي";
-    if (head === "write_failed") return `الكتابة فشلت: ${tail}`;
+    if (head === "write_failed") return "الكتابة فشلت — الصفحة زي ما هي، جرّب تاني";
     if (head === "write_unverified") return `التحديث ماتأكدش: ${tail}`;
     if (head === "gates_failed") return `بوابات النشر رفضت: ${tail}`;
     return "الصفحة اتخطّت";
