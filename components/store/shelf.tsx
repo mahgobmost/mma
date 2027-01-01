@@ -53,12 +53,15 @@ export function Shelf({
   viewAllLabel?: string;
   /** أي مجموعة حشو في اللوحة بتحكم الرف ده: «شبكة المنتجات» أو «منتجات مميزة». */
   spaceKey?: SectionSpaceKey;
-  /** سلايدر بـsnap على الموبايل (كارت ٤٠٪) زي صفوف المرجع، وشبكة على الديسكتوب. */
+  /**
+   * صف بيسحب بالعرض على كل مقاس، زي صفوف المرجع: أربع كروت في الشاشة الكبيرة، اتنين في التابلت،
+   * وكارت ٤٠٪ على الموبايل. الصف مكانه جوه عمود الصفحة، فالسحب بيدور جوه الصف نفسه ومش بيسحب الصفحة.
+   */
   snap?: boolean;
 }) {
   if (!items.length) return null;
   return (
-    <section id={id} style={sectionSpaceStyle(spaceKey, "clamp(32px, 5vw, 64px)")}>
+    <section id={id} className="st-shelf" style={sectionSpaceStyle(spaceKey, "clamp(32px, 5vw, 64px)")}>
       {/* The section title is the one line that tells a shopper what she is looking at. It was drawn as an
           eyebrow — 10px tracked capitals — the same weight as a label, on every shelf of the page. */}
       {/* Shelf title at 20/800 with a hairline over it: it was `clamp(15px, 1.1vw, 16px)` at weight 700,
@@ -66,9 +69,14 @@ export function Shelf({
       <h2 className="st-shelf-title" style={{ margin: 0, paddingTop: 18, borderTop: `1px solid ${theme.line}`, fontFamily: theme.fontDisplay, fontSize: "clamp(18px, 1.4vw, 20px)", fontWeight: 800, letterSpacing: "0", lineHeight: 1.3, color: theme.ink }}>{title}</h2>
       {snap ? (
         <style>{`
+          .st-shelf-snap{display:flex!important;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:0;padding-inline:0;margin-inline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}
+          .st-shelf-snap::-webkit-scrollbar{display:none}
+          .st-shelf-snap>li{flex:0 0 calc(25% - 12px);scroll-snap-align:start}
+          @media (max-width:1023px){.st-shelf-snap>li{flex:0 0 calc(33.333% - 11px)}}
           @media (max-width:640px){
             /* من غير هامش سالب: الصف بيفضل جوه عمود الصفحة، فمفيش أي احتمال لسكرول أفقي على ٣٩٠. */
             .st-shelf-snap{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:0;padding-inline:0;margin-inline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+            .st-shelf-snap{gap:10px}
             .st-shelf-snap>li{flex:0 0 calc(40% - 5px);scroll-snap-align:start}
           }
         `}</style>

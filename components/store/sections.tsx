@@ -4,7 +4,8 @@
 import type { StoreTheme } from "../../lib/store/themes";
 import { TITLE_GAP } from "../../lib/store/themes";
 import { sectionSpaceStyle } from "../../lib/store/section-space";
-import { Eyebrow } from "./shell";
+import { Eyebrow, buttonStyle } from "./shell";
+import { whatsappHref } from "./whatsapp";
 import type { Faq, Feature } from "../../lib/store/sections";
 import { visibleSections, type StorePageSection } from "../../lib/store/page-sections";
 
@@ -15,18 +16,23 @@ export function StoreSections({
   features,
   faqs,
   offer,
+  whatsapp = null,
   sections,
 }: {
   theme: StoreTheme;
   features: Feature[];
   faqs: Faq[];
   offer: string | null;
+  /** الرقم اللي التاجر نشره. مفيش رقم = مفيش كارت: زرار واتساب من غير رقم بيودّي لمكان فاضي. */
+  whatsapp?: string | null;
   /** The merchant's own arrangement, when they made one. Empty means the standing order below. */
   sections?: StorePageSection[];
 }) {
   const arranged = sections ? visibleSections(sections) : [];
+  // The card beside the questions is the merchant's own number or it is not there.
+  const wa = whatsappHref(whatsapp);
   if (arranged.length) {
-    return <>{arranged.map((section) => <ArrangedSection key={section.id} section={section} theme={theme} features={features} faqs={faqs} offer={offer} />)}</>;
+    return <>{arranged.map((section) => <ArrangedSection key={section.id} section={section} theme={theme} features={features} faqs={faqs} offer={offer} whatsapp={whatsapp} />)}</>;
   }
   return (
     <>
@@ -53,10 +59,16 @@ export function StoreSections({
       ) : null}
 
       {faqs.length ? (
-        <section style={{ ...sectionSpaceStyle("faq", "clamp(56px, 8vw, 96px)"), background: theme.paper, borderBottom: `1px solid ${theme.line}` }}>
+        <section className="st-faq" style={{ ...sectionSpaceStyle("faq", "clamp(56px, 8vw, 96px)"), background: theme.paper, borderBottom: `1px solid ${theme.line}` }}>
           {/* Questions are read, not scanned: a full-width row with the question pinned to one edge
-              and a metre of empty space beside it reads as a broken table, so the column narrows. */}
-          <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
+              and a metre of empty space beside it reads as a broken table, so the column narrows.
+              Where the shop published a number, the card beside the questions is the shortest way to
+              ask a person — and it is a real link to that number, not a form that goes nowhere. */}
+          <style>{`
+            @media (max-width:900px){.st-faq-grid{grid-template-columns:minmax(0,1fr)!important}}
+          `}</style>
+          <div style={{ maxWidth: 1040, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box", display: "grid", gap: "clamp(24px, 3vw, 40px)", gridTemplateColumns: wa ? "minmax(0,1fr) minmax(0,300px)" : "minmax(0,1fr)", alignItems: "start" }} className="st-faq-grid">
+            <div>
             <Eyebrow theme={theme}>أسئلة شائعة</Eyebrow>
             <div style={{ marginTop: TITLE_GAP, display: "grid" }}>
               {faqs.map((faq, index) => (
@@ -66,11 +78,25 @@ export function StoreSections({
                 </details>
               ))}
             </div>
+            </div>
+            {wa ? <WhatsAppCard theme={theme} href={wa} /> : null}
           </div>
         </section>
       ) : null}
 
     </>
+  );
+}
+
+/** الكارت اللي جنب الأسئلة: رقم التاجر اللي نشره، ومفيش كارت من غير رقم. */
+function WhatsAppCard({ theme, href }: { theme: StoreTheme; href: string }) {
+  return (
+    <aside style={{ border: `1px solid ${theme.line}`, borderRadius: 16, padding: 22, background: theme.card, display: "grid", gap: 10, justifyItems: "start" }}>
+      <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: ".2px", color: theme.muted }}>لسه عندك سؤال؟</span>
+      <strong className="st-display" style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.4 }}>كلّمنا على واتساب</strong>
+      <span style={{ fontSize: 14, lineHeight: 1.7, color: theme.muted }}>بنرد على الأسئلة بنفسنا، والأوردر بيتبعت من غير حساب.</span>
+      <a href={href} style={{ ...buttonStyle(theme), display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 20px", textDecoration: "none", fontSize: 15, marginTop: 4 }}>افتح واتساب</a>
+    </aside>
   );
 }
 
@@ -81,12 +107,14 @@ function ArrangedSection({
   features,
   faqs,
   offer,
+  whatsapp = null,
 }: {
   section: StorePageSection;
   theme: StoreTheme;
   features: Feature[];
   faqs: Faq[];
   offer: string | null;
+  whatsapp?: string | null;
 }) {
   if (section.kind === "offer") {
     const line = section.body ?? section.title ?? offer;
@@ -119,9 +147,11 @@ function ArrangedSection({
 
   if (section.kind === "faq") {
     if (!faqs.length) return null;
+    const wa = whatsappHref(whatsapp);
     return (
       <section style={{ ...sectionSpaceStyle("faq", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
-        <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
+        <div style={{ maxWidth: 1040, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box", display: "grid", gap: "clamp(24px, 3vw, 40px)", gridTemplateColumns: wa ? "minmax(0,1fr) minmax(0,300px)" : "minmax(0,1fr)", alignItems: "start" }} className="st-faq-grid">
+          <div>
           <Eyebrow theme={theme}>{section.title ?? "أسئلة بتتكرر"}</Eyebrow>
           <div style={{ marginTop: TITLE_GAP, display: "grid" }}>
             {faqs.map((faq, index) => (
@@ -131,6 +161,8 @@ function ArrangedSection({
               </details>
             ))}
           </div>
+          </div>
+          {wa ? <WhatsAppCard theme={theme} href={wa} /> : null}
         </div>
       </section>
     );

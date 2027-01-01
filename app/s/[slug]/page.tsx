@@ -3,11 +3,13 @@
 // The frame (header, navigation, footer) is shared with the product page so the two cannot drift
 // apart. Nothing here invents a product, a price or a picture: a row without a price says so, and a
 // store with no products says that instead of showing an empty grid.
-import { egp, shopCurrency, shownPrice } from "../../../lib/store/money";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StoreNotFound } from "../../../components/store/not-found";
+import { StoreFooter, StoreHeader } from "../../../components/store/shell";
+import { shownPrice } from "../../../lib/store/money";
+import { allFree, storeFaqs } from "../../../lib/store/sections";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { storeCurrency, storeOptions, storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
@@ -17,14 +19,10 @@ import { popupHasOffer, storePopup } from "../../../lib/store/offer-popup";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
-import { TITLE_GAP, withAlpha } from "../../../lib/store/themes";
-import { sectionSpaceStyle } from "../../../lib/store/section-space";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
 import { storeCopy } from "../../../lib/store/copy";
 import { introImagesFor, readIntro } from "../../../lib/store/intro";
-import { bestsellers, deliveredCounts, productCountLabel } from "../../../lib/store/bestsellers";
-import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
 import { HeroSlider } from "../../../components/store/hero-slider";
 import { readBanners } from "../../../lib/store/banners";
@@ -34,11 +32,7 @@ import { StoreMarquee } from "../../../components/store/marquee";
 import { OfferCards } from "../../../components/store/offer-cards";
 import { CategoryCircles } from "../../../components/store/category-circles";
 import { StoreBottomBar } from "../../../components/store/bottom-bar";
-import { ProductImage } from "../../../components/store/product-image";
 import { Shelf } from "../../../components/store/shelf";
-import { ReviewsCarousel } from "../../../components/store/reviews-carousel";
-import { QuickAdd } from "../../../components/store/quick-add";
-import { NO_REVIEWS_LINE, allFree, storeFaqs, storeFeatures } from "../../../lib/store/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -98,31 +92,22 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     return wide.error ? await readProducts(COLUMNS) : wide;
   };
   // Six reads, one wait. The page used to sit through them one after the other — currency, then the
-  // shelf, then the sold counts, then the groups, then the motion settings, then the pixels — and every
+  // shelf, then the groups, then the motion settings, then the pixels — and every
   // one of those round trips happened before the first byte of HTML, which is before the browser can
   // even ask for the hero picture. Nothing below depends on another's answer, so they all start now.
   // عملة المتجر من نفس المكان اللي `/settings` بيكتب فيه. المنتج بيحمل عملته هو كبديل، والجنيه آخر
   // واحد. الرمز للعرض بس — الأرقام ماتتحولش بسعر صرف.
-  // What actually sold, for the one shelf that claims it. Delivered orders only: an order placed and not
-  // delivered is not demand yet, and a cancelled one is the opposite of it.
-  const [shopCurrencyCode, products, sold, groups, motion, pixels] = await Promise.all([
+  const [shopCurrencyCode, products, groups, motion, pixels, options] = await Promise.all([
     storeCurrency(slug),
     readCatalogue(),
-    sb
-      .from("landing_orders")
-      .select("product_id,quantity")
-      .eq("landing_id", store.id)
-      .eq("status", "delivered")
-      .limit(500),
     collectionsFor(store.workspace_id),
     storeMotion(slug),
     storePixels(slug),
+    storeOptions(slug),
   ]);
   const rows = ((products.data ?? []) as unknown as Array<ProductRow & { deleted_at?: string | null }>).filter(
     (row) => !row.deleted_at,
   );
-  // A failed read is not a reason to claim a ranking: no orders known, no shelf.
-  const bestSellers = sold.error ? [] : bestsellers(rows, deliveredCounts((sold.data ?? []) as Array<{ product_id?: string | null; quantity?: number | null }>));
 
   // Everything below the products is read from the store's own numbers: how many products it holds,
   // what it charges to ship where, and the one banner line the merchant wrote. Nothing is invented.
@@ -161,28 +146,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // الكل» ومش بيعرض كل حاجة. الصفحة نفسها بتحمل المجموعات كفلتر.
   const viewAllHref = storePath(slug, "products");
 
-  // The editorial block: one wide picture with one line on it. The merchant writes it in
-  // options.editorial {image, title, line}; without an image, the shop's own second product photo
-  // carries it. It used to be built here and rendered nowhere, so a merchant who wrote a picture and
-  // a line saw neither. It renders only when she wrote one of the three: a shop that never wrote one
-  // keeps its plain shelf, and no banner is invented for it.
-  const writtenEditorial = (store.body?.options as { editorial?: { image?: unknown; title?: unknown; line?: unknown } } | undefined)?.editorial;
-  const wroteEditorial = [writtenEditorial?.image, writtenEditorial?.title, writtenEditorial?.line].some(
-    (value) => typeof value === "string" && value.trim() !== "",
-  );
-  const secondRow = rows[1] ?? null;
-  const editorialImage = typeof writtenEditorial?.image === "string" && writtenEditorial.image.trim()
-    ? writtenEditorial.image.trim()
-    : secondRow?.image_url ?? null;
-  const editorial = wroteEditorial && editorialImage
-    ? {
-        image: editorialImage,
-        title: typeof writtenEditorial?.title === "string" && writtenEditorial.title.trim()
-          ? writtenEditorial.title.trim()
-          : brand,
-        line: typeof writtenEditorial?.line === "string" && writtenEditorial.line.trim() ? writtenEditorial.line.trim() : null,
-      }
-    : null;
+  // البانر التحريري (options.editorial) خرج من الرئيسية: الرئيسية بقت الخمسة عشر بلوك بتوع المرجع
+  // ومفيش فيهم بانر تحريري. الكود اللي بيبنيه اتشال بدل ما يفضل مبني ومش مرسوم، وكلمة التاجر لسه
+  // في داتا المتجر وبترسم في الأقسام المرتّبة.
 
   // One tile per collection, with its own picture and its own count. The count is the shop's own
   // catalogue, not a claim: it is how many products the group actually holds right now.
@@ -202,7 +168,6 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     .slice(0, 6);
   const banners = readBanners(store.body?.options);
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
-  const features = storeFeatures(sectionInput);
   const faqs = storeFaqs(sectionInput);
 
   // A shop with no published phone gets no «تواصل» link: an empty contact page is worse than none.
@@ -212,6 +177,18 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     <div className="st-page" data-store={slug} dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
           visitor on a screen reader started the page with no heading at all. */}
+      {/* The reference's own vertical rhythm, in one place: an announcement bar, a header, a 432px
+          hero, a 47px marquee, a 744px offers block, a 238px departments row, 598px per collection row,
+          a 536px questions block. Applied as a minimum and only above 1024px — a phone measures itself
+          by its content, and a reserved height there is empty space with nothing in it. */}
+      <style>{`
+        @media (min-width:1024px){
+          .st-offers{min-height:744px}
+          .st-cats{min-height:238px}
+          .st-shelf{min-height:598px}
+          .st-faq{min-height:536px}
+        }
+      `}</style>
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} collectionTiles={groupTiles.map((tile) => ({ name: tile.name, image: tile.image }))} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} announce={copy.announce} />
       <StorePixels pixels={pixels} />
@@ -279,39 +256,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           <p style={{ marginTop: 24, fontSize: 14, color: theme.muted }}>المتجر بيجهّز نفسه — المنتجات هتظهر هنا بعد شوية.</p>
         ) : null}
 
-        {/* The reference shop's own order, top to bottom: new arrivals, then the pieces the merchant
-            wants to lead with, then the two rooms of the shop, then the whole shelf. Every title here
-            is one a cash-on-delivery shop can stand behind — «الأكتر طلبًا» is her choice, not a sales
-            figure, and no count is printed anywhere. */}
-        {/* The merchant's own wide picture, with her own line on it. Above the shelf because that is
-            where she put it in her page: the first thing a shopper reads after the banner. */}
-        {editorial ? (
-          <section style={sectionSpaceStyle("products", "clamp(32px, 5vw, 64px)")}>
-            <div style={{ position: "relative", overflow: "hidden", borderRadius: 2 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={editorial.image}
-                alt={editorial.title}
-                loading="lazy"
-                decoding="async"
-                style={{ width: "100%", height: "clamp(240px, 34vw, 420px)", objectFit: "cover", objectPosition: "center", display: "block" }}
-              />
-              {/* التعتيم بلون حبر الثيم مش أسود محروق: الصورة تفضل واضحة، والنص يبقى مقروء من ناحية الكلام. */}
-              <span
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  background: `linear-gradient(to top, ${withAlpha(theme.ink, 0.58)}, ${withAlpha(theme.ink, 0.14)} 55%, ${withAlpha(theme.ink, 0)})`,
-                }}
-              />
-              <div style={{ position: "absolute", insetInline: 24, bottom: 24, color: "#fff", display: "grid", gap: 6 }}>
-                <span style={{ fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 3vw, 30px)", fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{editorial.title}</span>
-                {editorial.line ? <span style={{ fontSize: 15, lineHeight: 1.6, maxWidth: "48ch" }}>{editorial.line}</span> : null}
-              </div>
-            </div>
-          </section>
-        ) : null}
-
+        {/* The reference's home is fifteen blocks, and these are rows seven to twelve: one row per
+            collection the shop actually holds, a horizontal row of four at a time. No «new arrivals»,
+            no «best sellers», no «the whole shelf» — three shelves of the same products under three
+            titles is three chances to look like a shop that padded its page. */}
         {collectionRows.length ? (
           collectionRows.map((group) => (
             <Shelf
@@ -327,52 +275,18 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             />
           ))
         ) : (
-          <Shelf currency={shopCurrencyCode} id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
+          // A shop that never grouped its products still has products. One row, under the shop's own
+          // word for them — an empty home page would be a worse answer than a plain shelf.
+          <Shelf currency={shopCurrencyCode} id="products" title="منتجات المتجر" items={rows} slug={slug} theme={theme} snap viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
         )}
-        {/* Only from delivered orders, and only when there are two of them to rank: the shelf used to be
-            `rows.slice(4, 8)` — the fourth to eighth product in whatever order the read came back in —
-            under a title that says people buy these most. */}
-        {bestSellers.length ? <Shelf currency={shopCurrencyCode} title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} spaceKey="featured" /> : null}
-
-        <Shelf currency={shopCurrencyCode} title="كل الرف" items={rows} slug={slug} theme={theme} />
-
-        {/* كمّل اللوك: a real section, and only when the shop holds enough to make one. Two
-            products are the minimum for a pair; with fewer the block would repeat the shelf above it. */}
-        {rows.length >= 2 ? (
-          <section style={{ ...sectionSpaceStyle("products", "clamp(32px, 5vw, 64px)"), borderTop: `1px solid ${theme.line}` }}>
-            <Eyebrow theme={theme}>كمّل اللوك</Eyebrow>
-            <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "52ch" }}>
-              قطعتين أو تلاتة بيكمّلوا بعض — مختارين من رفّ المتجر نفسه.
-            </p>
-            <ul className="st-grid" style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}>
-              {rows.slice(-3).map((product) => (
-                <li key={product.id} className="st-tile">
-                  <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                    <div className="st-tile-media">
-                      <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" />
-                      {shownPrice(product) === null ? null : (
-                        <div className="st-tile-add">
-                          <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
-                        </div>
-                      )}
-                    </div>
-                    <div style={{ padding: "10px 0 0" }}>
-                      <strong data-bidi="auto" className="st-tile-name st-display">{product.name}</strong>
-                      <span className="st-tile-price st-num">{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), shopCurrency(shopCurrencyCode, product.currency))}</span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {/* Reviews: the same strip the reference shop runs, filled only from real reviews. */}
-        <ReviewsCarousel theme={theme} items={[]} />
       </main>
-      <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
+      {/* The reference's last two content blocks are a questions section with a WhatsApp card beside
+          it, then a videos block. The questions come from the shop's own numbers; the WhatsApp card
+          only exists when the merchant published a number; the videos block needs videos, and this shop
+          has none — so it draws nothing rather than a heading over empty frames. */}
+      <StoreSections theme={theme} features={[]} faqs={faqs} offer={offer} whatsapp={whatsapp} sections={readSections(store.body.sections)} />
       <StoreBottomBar slug={slug} />
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={(await storeOptions(slug)).currency} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={options.currency} />
     </div>
   );
 }

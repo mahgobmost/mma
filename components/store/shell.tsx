@@ -46,10 +46,12 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
     // The number the merchant set, in the one place a shopper looks for it. No number, no link.
     ...(wa ? [{ href: wa, label: "واتساب" }] : []),
   ];
+  // العناوين الثلاثة زي المرجع في الشكل، وبكلامنا: عمود المتجر، عمود الخدمة، وعمود التواصل. مش
+  // «تابعنا»: المتجر مالوش حسابات سوشيال، وعنوان بيدعو للمتابعة من غير حسابات وعد فاضي.
   const groups = [
-    { title: "المتجر", links: shop },
-    { title: "مساعدة", links: help },
-    { title: "تعرّف علينا", links: about },
+    { title: "تسوق", links: shop },
+    { title: "خدمة العملاء", links: help },
+    { title: "تواصل معانا", links: about },
   ];
   // الفوتر بمقاسات المرجع: خلفية كحلية (أكسنت الثيم)، عناوين ١٧/٧٠٠، لينكات ١٤/٤٠٠ بمسافة سطر ٣٤px،
   // وشريط سفلي بحد فاتح. الأيقونات الاجتماعية وفورم الاشتراك **مش موجودين**: المتجر مالوش لينكات سوشيال

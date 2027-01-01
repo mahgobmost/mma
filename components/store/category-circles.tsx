@@ -15,6 +15,7 @@ export function CategoryCircles({ tiles, slug }: { tiles: CategoryTile[]; slug: 
     <nav className="st-cats" aria-label="أقسام المتجر">
       <style>{`
         .st-cats{max-width:var(--st-max);margin:0 auto;padding:36px var(--st-gutter)}
+        .st-cats-title{margin:0 0 18px;font-size:clamp(20px,1.7vw,26px);font-weight:800;line-height:1.3;letter-spacing:0;color:var(--st-ink)}
         .st-cats-row{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:0;padding:0;list-style:none}
         .st-cat{display:grid;justify-items:center;gap:8px;text-decoration:none;color:inherit;width:96px}
         .st-cat-img{width:64px;height:64px;border-radius:999px;overflow:hidden;background:var(--st-soft,#f2f2f5);display:block}
@@ -28,6 +29,7 @@ export function CategoryCircles({ tiles, slug }: { tiles: CategoryTile[]; slug: 
           .st-cat-img{width:56px;height:56px}
         }
       `}</style>
+      <h2 className="st-cats-title">أقسام المتجر</h2>
       <ul className="st-cats-row">
         {shown.map((tile) => (
           <li key={tile.name}>

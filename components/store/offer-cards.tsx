@@ -52,6 +52,7 @@ export function OfferCards({
     <section className="st-offers" aria-label={title}>
       <style>{`
         .st-offers{max-width:var(--st-max);margin:0 auto;padding:40px var(--st-gutter) 30px}
+        .st-offers-title{margin:0 0 20px;font-size:clamp(20px,1.7vw,26px);font-weight:800;line-height:1.3;letter-spacing:0;color:var(--st-ink)}
         .st-offers-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
         .st-offer{display:grid;grid-template-rows:auto 1fr;background:var(--st-card);border:1px solid var(--st-line);border-radius:18px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .2s ease,box-shadow .2s ease}
         .st-offer:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,24,40,.08)}
@@ -75,6 +76,7 @@ export function OfferCards({
         }
         @media (prefers-reduced-motion: reduce){.st-offer,.st-offer-media img{transition:none}.st-offer:hover{transform:none}}
       `}</style>
+      <h2 className="st-offers-title">{title}</h2>
       <div className="st-offers-grid">
         {cards.map(({ product, offer }) => (
           <Link key={product.id} href={storePath(slug, `p/${product.id}`)} className="st-offer">
