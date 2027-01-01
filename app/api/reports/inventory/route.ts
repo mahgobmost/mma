@@ -360,6 +360,26 @@ export async function GET(request: Request) {
       deletedCapped: deletedWithStock.capped,
       moves: moves.length,
     },
+    // `?debug=1` يقول الأرقام الخام اللي الحساب بني عليها: أي مساحة اتقرت، وكام منتج وكام خيار
+    // وصلوا فعلًا. من غيرها الشاشة بتقول «٠» ومش بتقول ليه، واللي بيصلّح بيفضل يخمّن.
+    ...(url.searchParams.get("debug") === "1"
+      ? {
+          debug: {
+            workspaceId,
+            workspaceSource: resolved.source,
+            products: products.length,
+            variants: variants.length,
+            optionsByProduct: [...optionsOf.entries()].slice(0, 5).map(([id, list]) => ({ productId: id, options: list.length, stock: list.map((option) => option.stock) })),
+            untracked: [...shelf.entries()].filter(([, row]) => row.total === null).slice(0, 5).map(([id, row]) => ({ productId: id, total: row.total, options: (optionsOf.get(id) ?? []).length })),
+            costRows: costs.size,
+            costProbe: await (async () => {
+              const read = await sb.from("product_costs").select("product_id,variant_id,cost").limit(3);
+              return { error: read.error?.message ?? null, rows: (read.data ?? []).length, sample: read.data ?? [] };
+            })(),
+            costKeys: [...costs.keys()].slice(0, 5),
+          },
+        }
+      : {}),
     reasons: [...reasons.values()].sort((a, b) => b.moves - a.moves),
     byProduct: [...byProduct.values()]
       .sort((a, b) => b.outQty + b.inQty - (a.outQty + a.inQty))
