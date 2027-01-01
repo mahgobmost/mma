@@ -98,6 +98,8 @@ function OrderPage() {
   // Archiving asks in the app's own dialog: a browser popup is unstyled, and some phone browsers
   // suppress it — the press then did nothing at all.
   const [confirmArchive, setConfirmArchive] = useState(false);
+  // «ارجعه» بيمسح تحصيل اتسجل — ضغطة غلط بتشيل مبلغ متحصّل من التقارير. التسجيل بيسأل، والإرجاع لازم يسأل أكتر.
+  const [confirmUndo, setConfirmUndo] = useState(false);
   const [archiving, setArchiving] = useState(false);
   // «التوصيل في كام يوم» من صفحة المتجر — الرقم اللي التاجر كتبه، ومفيش مدة مخترعة.
   const [deliveryDays, setDeliveryDays] = useState<string | null>(null);
@@ -990,7 +992,7 @@ function OrderPage() {
                             سجّل التحصيل
                           </button>
                           {order.cod_collected !== null || order.payment_status === "paid" ? (
-                            <button type="button" className="eo-d-btn" disabled={collectOff} title={collectWhy ?? undefined} onClick={() => void undoCollected()}>
+                            <button type="button" className="eo-d-btn" disabled={collectOff} title={collectWhy ?? undefined} onClick={() => setConfirmUndo(true)}>
                               التحصيل اتسجل بالغلط — ارجعه
                             </button>
                           ) : null}
@@ -1284,6 +1286,19 @@ function OrderPage() {
           onConfirm={() => {
             setConfirmArchive(false);
             void archiveOrder();
+          }}
+        />
+        {/* إرجاع التحصيل بيمسح رقم من التقارير — بيتأكد بنفس صرامة التسجيل، وأشد لأنه بيمسح مش بيضيف. */}
+        <Confirm
+          open={confirmUndo}
+          title="إرجاع التحصيل"
+          body="هيتشال تسجيل التحصيل من الأوردر، والأوردر يرجع «مع المندوب». المبلغ ده هيخرج من أرقام التحصيل في كل التقارير."
+          confirmLabel="أيوه، ارجعه"
+          tone="danger"
+          onCancel={() => setConfirmUndo(false)}
+          onConfirm={() => {
+            setConfirmUndo(false);
+            void undoCollected();
           }}
         />
       </Shell>
