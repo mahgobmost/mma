@@ -16,6 +16,7 @@ import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { auditRow } from "@/lib/audit/events";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/orders/status");
+  if (blocked) return blocked;
 
   let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; clearCollected?: boolean; note?: string };
   try {

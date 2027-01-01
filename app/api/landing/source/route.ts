@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/landing/source");
+  if (blocked) return blocked;
 
   let body: Body;
   try {

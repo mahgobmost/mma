@@ -13,6 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { humanError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "../../../../lib/api/workspace-guard";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/store/rebuild-page");
+  if (blocked) return blocked;
 
   let payload: { pageId?: string; slug?: string } = {};
   try {

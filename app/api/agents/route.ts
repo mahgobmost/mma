@@ -6,6 +6,7 @@ import { auditRow, deletionRow, versionRow } from "../../../lib/audit/events";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanError, humanWriteError } from "../../../lib/ui/error-text";
 import { activeWorkspaceFor } from "@/lib/workspaces/server";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/agents");
+  if (blocked) return blocked;
 
   let body: Body;
   try {

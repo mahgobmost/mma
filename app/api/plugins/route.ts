@@ -5,6 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/conf
 import { runPlugin, type PluginRow } from "../../../lib/plugins/run";
 import { humanError, humanWriteError } from "../../../lib/ui/error-text";
 import { callerOf, canEditWorkspace, editorOf, forbiddenEdit } from "../../../lib/api/workspace-guard";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ function bearer(request: Request): string {
 export async function GET(request: Request) {
   const token = bearer(request);
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/plugins");
+  if (blocked) return blocked;
   return NextResponse.json({ ok: true, plugin_http: (process.env.PLUGIN_HTTP ?? "") === "on" });
 }
 
@@ -38,6 +41,8 @@ export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/plugins");
+  if (blocked) return blocked;
 
   let body: { action?: string; id?: string; key?: string; name?: string; kind?: string; description?: string; workspaceId?: string };
   try {
@@ -173,6 +178,8 @@ export async function PATCH(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/plugins");
+  if (blocked) return blocked;
   let body: { id?: string; enabled?: boolean };
   try {
     body = (await request.json()) as typeof body;
@@ -208,6 +215,8 @@ export async function DELETE(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
   const token = bearer(request);
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  const blocked = rateLimit(request, "/api/plugins");
+  if (blocked) return blocked;
   let body: { id?: string };
   try {
     body = (await request.json()) as typeof body;

@@ -23,6 +23,7 @@ import { currencyCode } from "./currency";
 import { priceValue, sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "./workspace";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -156,6 +157,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "محتاج تسجيل دخول.");
+  const blocked = rateLimit(request, "/api/products/save");
+  if (blocked) return blocked;
 
   let body: { action?: string; id?: string; product?: Record<string, unknown>; workspaceId?: string };
   try {

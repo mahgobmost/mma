@@ -12,6 +12,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 import { humanError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+  const blocked = rateLimit(request, "/api/orders/waybill");
+  if (blocked) return blocked;
 
   let body: { orderId?: string; waybillNo?: string; courier?: string; note?: string; status?: string };
   try {

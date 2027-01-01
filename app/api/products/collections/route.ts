@@ -16,6 +16,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "../save/workspace";
 import { humanError } from "@/lib/ui/error-text";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "محتاج تسجيل دخول.");
+  const blocked = rateLimit(request, "/api/products/collections");
+  if (blocked) return blocked;
 
   let body: { action?: string; from?: string; to?: string; workspaceId?: string };
   try {

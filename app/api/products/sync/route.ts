@@ -19,6 +19,7 @@ import { humanError } from "@/lib/ui/error-text";
 import { callerOf } from "@/lib/api/workspace-guard";
 import { resolveReportWorkspace } from "@/lib/api/report-workspace";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", route: SYNC_CODE }, { status: 401 });
+  const blocked = rateLimit(request, "/api/products/sync");
+  if (blocked) return blocked;
 
   // A whole-catalogue run dies at the free Worker's subrequest ceiling and the last pages lose their
   // write without a word. So one call is a window, and the caller walks the windows.
@@ -342,6 +345,8 @@ export async function GET(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", route: SYNC_CODE }, { status: 401 });
+  const blocked = rateLimit(request, "/api/products/sync");
+  if (blocked) return blocked;
   const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },

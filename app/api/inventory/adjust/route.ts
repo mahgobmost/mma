@@ -23,6 +23,7 @@ import { parseMoney } from "@/lib/store/price";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { adjustFailure, functionReason } from "./failure";
 import { adjustmentTarget } from "../../../inventory/levels";
+import { rateLimit } from "@/lib/gateway/route-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return refuse("not_authenticated", "محتاج تسجيل دخول.", 401);
+  const blocked = rateLimit(request, "/api/inventory/adjust");
+  if (blocked) return blocked;
 
   let body: Body;
   try {
