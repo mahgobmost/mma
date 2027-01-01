@@ -32,9 +32,12 @@ describe("سبب الوقفة", () => {
   });
 
   it("وعدّاد «خلصت» بيعدّ اللي عدّى، والفشل بيتقال لوحده", () => {
+    // العدّ بقى في دالة واحدة (`runVerdict`) عشان القايمة والبانر والعدّاد مايختلفوش.
+    const verdict = readFileSync(join(process.cwd(), "lib/runs/run-verdict.ts"), "utf8");
+    expect(verdict).toContain('status === "done"');
+    expect(verdict).toContain('status === "rejected"');
     const ui = readFileSync(join(process.cwd(), "components/outputs/run-outputs.tsx"), "utf8");
-    expect(ui).toContain('stage.status === "done"');
-    expect(ui).toContain("وقفت");
+    expect(ui).toContain("runVerdict(");
   });
 });
 
@@ -51,6 +54,8 @@ describe("موقوفة مش فاشلة", () => {
     const ui = readFileSync(join(process.cwd(), "components/outputs/run-outputs.tsx"), "utf8");
     expect(ui).toContain('flagged: "موقوفة"');
     expect(ui).toContain('rejected: "فشلت"');
-    expect(ui).toContain("موقوفة، و");
+    // السطر اللي بيعدّ بقى من `runVerdict`: «موقوفة ومعاها مخرج» منفصلة عن «خلصت».
+    const verdict = readFileSync(join(process.cwd(), "lib/runs/run-verdict.ts"), "utf8");
+    expect(verdict).toContain("موقوفة ومعاها مخرج");
   });
 });

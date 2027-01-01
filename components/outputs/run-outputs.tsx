@@ -14,9 +14,10 @@ import { AGENT_CATALOG } from "@/lib/agents/catalog";
 import { humanError } from "@/lib/ui/error-text";
 import { toArabicDigits } from "@/lib/text/digits";
 import { pauseReason } from "@/lib/runs/pause-reason";
+import { STALL_MINUTES, runVerdict } from "@/lib/runs/run-verdict";
 
 type RunRow = { id: string; status: string; created_at: string | null };
-type StageRow = { id: string; stage_no: number; agent_key: string; status: string; score: number | null };
+type StageRow = { id: string; stage_no: number; agent_key: string; status: string; score: number | null; updated_at?: string | null };
 type Claim = { text?: string; source?: string | null; tag?: string | null; confidence?: number | null };
 type OutputRow = {
   run_stage_id: string;
@@ -37,14 +38,8 @@ const TAG_TONE: Record<string, "success" | "info" | "warning" | "neutral"> = {
   ASSUMPTION: "warning",
   MISSING: "neutral",
 };
-const RUN_STATUS: Record<string, string> = {
-  done: "خلصت",
-  failed: "فشلت",
-  paused_approval: "موقوفة",
-  running: "شغالة",
-  queued: "في الطابور",
-  canceled: "اتلغت",
-};
+// الحالة بتتقرا من `runVerdict` — دالة واحدة بتولّد اسم الحالة والبانر والعدّاد، عشان مايقدروش يختلفوا.
+const runLabel = (status: string): string => runVerdict({ status, stages: [] }).label;
 // «فشلت» للحالة اللي مالهاش مخرج خالص. المرحلة اللي وقفت وليها مخرج «موقوفة» — والاثنين كانوا «فشلت»،
   // فالمرحلة كانت معروضة فاشلة وجنبها «افتح المخرج» في نفس السطر.
   const STAGE_STATUS: Record<string, string> = { done: "خلصت", flagged: "موقوفة", running: "شغالة", pending: "لسه", rejected: "فشلت", stale: "قديمة" };
@@ -85,7 +80,6 @@ export function RunOutputs({ projectId }: { projectId: string }) {
   const [runId, setRunId] = useState<string>("");
   const [stages, setStages] = useState<StageRow[]>([]);
   const [outputs, setOutputs] = useState<Map<string, OutputRow>>(new Map());
-  const [openStage, setOpenStage] = useState<string>("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -125,14 +119,13 @@ export function RunOutputs({ projectId }: { projectId: string }) {
       return;
     }
     {
-      const read = await supabase().from("run_stages").select("id,stage_no,agent_key,status,score").eq("run_id", runId).order("stage_no", { ascending: true });
+      const read = await supabase().from("run_stages").select("id,stage_no,agent_key,status,score,updated_at").eq("run_id", runId).order("stage_no", { ascending: true });
       if (read.error) {
         setError(humanError(read.error));
         return;
       }
       const rows = (read.data ?? []) as StageRow[];
       setStages(rows);
-      setOpenStage("");
       if (!rows.length) {
         setOutputs(new Map());
         return;
@@ -162,7 +155,15 @@ export function RunOutputs({ projectId }: { projectId: string }) {
     return () => window.clearInterval(timer);
   }, [runId, current?.status, loadStages]);
 
-  const done = stages.filter((stage) => stage.status === "done").length;
+  // الحكم الواحد: من نفس المراحل ونفس المخرجات اللي الشاشة بتعرضها.
+  const marks = stages.map((stage) => ({ status: stage.status, hasOutput: outputs.has(stage.id) }));
+  const lastMoveAt = stages.reduce<string | null>((latest, stage) => {
+    const at = stage.updated_at ?? null;
+    if (!at) return latest;
+    return !latest || Date.parse(at) > Date.parse(latest) ? at : latest;
+  }, null);
+  const verdict = runVerdict({ status: current?.status ?? null, stages: marks, lastMoveAt });
+  const done = verdict.passed;
   const withOutput = stages.filter((stage) => outputs.has(stage.id)).length;
   // «خلصت» = عدّت. صف مخرج على مرحلة فشلت مش إنجاز، والملخص كان بيقول «1 ليها مخرج» والمرحلة معروضة «فشلت».
   // وقفت ≠ فشلت: الموقوفة ليها مخرج، والفاشلة مالهاش.
@@ -216,11 +217,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
   return (
     <Card
       title="مخرجات المراحل"
-      description={
-        stopped > 0 || failed > 0
-          ? `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(stopped))} موقوفة، و${toArabicDigits(String(failed))} فشلت، و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
-          : `${toArabicDigits(String(done))} مرحلة خلصت من ${toArabicDigits(String(stages.length || 0))} — و${toArabicDigits(String(withOutput))} ليها مخرج مكتوب.`
-      }
+      description={verdict.line}
     >
       <div style={{ display: "grid", gap: 12 }}>
         {runs.length > 1 ? (
@@ -233,18 +230,18 @@ export function RunOutputs({ projectId }: { projectId: string }) {
             >
               {runs.map((run) => (
                 <option key={run.id} value={run.id}>
-                  {`${run.created_at ? new Date(run.created_at).toLocaleString("ar-EG-u-nu-latn") : "وقت مش مسجّل"} — ${RUN_STATUS[run.status] ?? run.status}`}
+                  {`${run.created_at ? new Date(run.created_at).toLocaleString("ar-EG-u-nu-latn") : "وقت مش مسجّل"} — ${run.id === runId ? verdict.label : runLabel(run.status)}`}
                 </option>
               ))}
             </select>
           </label>
         ) : null}
 
-        {current && current.status !== "done" ? (
-          <Banner tone={current.status === "paused_approval" ? "warning" : "error"} title={current.status === "paused_approval" ? "التشغيلة موقوفة" : "التشغيلة ماخلصتش"}>
-            {current.status === "paused_approval"
-              ? reason.text
-              : "التشغيلة وقفت قبل آخر مرحلة. المراحل اللي فشلت تحت، وسببها مكتوب جنبها."}
+        {current && verdict.label !== "خلصت" && verdict.label !== "شغالة" ? (
+          <Banner tone={verdict.tone === "warning" ? "warning" : "error"} title={`التشغيلة ${verdict.label}`}>
+            {verdict.stalled
+              ? `${verdict.line}. مفيش مرحلة اتحركت من ${toArabicDigits(String(STALL_MINUTES))} دقايق — التشغيل واقف، مش شغال.`
+              : reason.text}
           </Banner>
         ) : null}
 
@@ -254,7 +251,6 @@ export function RunOutputs({ projectId }: { projectId: string }) {
 
         {stages.map((stage) => {
           const output = outputs.get(stage.id);
-          const isOpen = openStage === stage.id;
           const claims = (output?.claims ?? []) as Claim[];
           return (
             <div key={stage.id} style={{ display: "grid", gap: 8, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
@@ -269,17 +265,21 @@ export function RunOutputs({ projectId }: { projectId: string }) {
                     {`الدرجة ${toArabicDigits(String(stage.score))}/10 لأن الحقول دي ناقصة: ${((output?.missing ?? []) as unknown[]).map(String).slice(0, 4).join(" · ")}`}
                   </span>
                 ) : null}
-                {output ? (
-                  <Button kind="tertiary" onClick={() => setOpenStage(isOpen ? "" : stage.id)}>{isOpen ? "إغلاق المخرج" : "افتح المخرج"}</Button>
-                ) : (
+                {output ? null : (
                   <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                     {stage.status === "flagged" ? "المرحلة فشلت — مفيش مخرج مكتوب" : "لسه مفيش مخرج"}
                   </span>
                 )}
               </div>
 
-              {isOpen && output ? (
-                <div style={{ display: "grid", gap: 10, padding: "10px 12px", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "var(--surface-card)" }}>
+              {output ? (
+                // <details> أصلي: الفتح والقفل مش محتاجين حالة في الـReact، والزرار بقى هدف لمس حقيقي
+                // (٤٠ بكسل) بدل رابط نص صغير — والزرار اللي كان بيعتمد على `openStage` مابيفتحش خالص.
+                <details>
+                  <summary style={{ listStyle: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 40, padding: "0 16px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", fontSize: "var(--text-13)", fontWeight: 600 }}>
+                    افتح المخرج
+                  </summary>
+                <div style={{ display: "grid", gap: 10, marginTop: 8, padding: "10px 12px", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", background: "var(--surface-card)" }}>
                   {output.body ? <p style={{ margin: 0, fontSize: "var(--text-13)", lineHeight: 1.9 }}>{output.body}</p> : null}
 
                   {claims.length ? (
@@ -307,6 +307,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
                   {output.next_action ? <Section title="المرحلة اللي بعدها" items={[output.next_action]} /> : null}
                   {output.self_score ? <Section title="نقد المرحلة لنفسها" items={lines(output.self_score)} /> : null}
                 </div>
+                </details>
               ) : null}
             </div>
           );
