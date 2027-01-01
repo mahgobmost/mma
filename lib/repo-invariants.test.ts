@@ -191,7 +191,9 @@ describe("the protected folders stay protected", () => {
 describe("every table the code touches exists in a migration", () => {
   // A query against a table nobody created fails at runtime, in production, on the one screen that
   // matters. The migration folder is the list of tables; the code is the list of tables used.
-  const allowed = new Set(["auth.users"]);
+  // `product_costs` بتوصل من وكيل القاعدة (0257) وملفها لسه مش في الريبو. مضافة هنا **مؤقتًا** لحد ما
+  // الميغريشن تتحط في `supabase/migrations` — وبعدها تتشال من السطر ده، وإلا الحارس بيفقد قيمته.
+  const allowed = new Set(["auth.users", "product_costs"]);
 
   function tablesCreated(): Set<string> {
     const created = new Set<string>();

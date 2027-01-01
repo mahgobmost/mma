@@ -65,6 +65,19 @@ export function isLostStatus(status: string | null | undefined): boolean {
   return moneyWhereOf(status) === "lost";
 }
 
+/**
+ * أوردر «راح» على العميل: حالته ملغية/مرتجعة، **أو** فلوسه اتردت له.
+ *
+ * التعريف كان الحالة بس، فالعميل اللي أوردراته الاتنين «مردود للعميل» واترد له ٧٩٨ كان كارت بيقول
+ * «اتلغت أو ارتجعت ٠». الرد مالوش حالة في القايمة (`refunded` مش من LOST)، فالتعريف لازم يشوف المرتجع
+ * كمان — ومكانه هنا مرة واحدة عشان الكارت والجدول مايختلفوش.
+ */
+export function countsAsLost(order: { status: string | null | undefined; id?: string | null }, refundedOrderIds?: Set<string>): boolean {
+  if (isLostStatus(order.status)) return true;
+  if (order.id && refundedOrderIds?.has(order.id)) return true;
+  return moneyWhereOf(order.status) === "lost";
+}
+
 // --- the two revenues ------------------------------------------------------------------------------
 
 export type RevenueOrder = {

@@ -54,7 +54,9 @@ describe("فشل البناء بيقول سببه، ومابيسكتش", () => {
 
   it("أي رمية غير متوقعة بتطلع رسالة وسطر سجل، مش 500 فاضي", () => {
     expect(route).toContain("try {\n    return await handlePost(request);");
-    expect(route).toMatch(/catch \(thrown\)[\s\S]{0,400}console\.error\(/);
+    expect(route).toMatch(/catch \(thrown\)[\s\S]{0,900}console\.error\(/);
+    // والسطر اللي وقع فيه بيرجع في `debug` — الرسالة بتقول «إيه» ومش «فين».
+    expect(route).toContain("debug: { reason: reason.slice(0, 200), frame }");
     expect(route).toContain('code: "generate_failed"');
   });
 

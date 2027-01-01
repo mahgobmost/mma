@@ -7,7 +7,7 @@
 // So the arithmetic lives here, takes both halves (what came in, what went back), and is a plain function
 // of its two arguments: a screen cannot forget the refunds because there is nowhere else to get the
 // number from.
-import { collectedAmountOf, isCollectedStatus, isLostStatus, netCollected, type RefundRow, type RevenueOrder } from "@/lib/cod/revenue";
+import { collectedAmountOf, countsAsLost, isCollectedStatus, netCollected, type RefundRow, type RevenueOrder } from "@/lib/cod/revenue";
 
 export type CustomerStats = {
   delivered: number;
@@ -34,16 +34,19 @@ function amountOf(value: unknown): number | null {
 }
 
 export function customerStats(
-  orders: Array<RevenueOrder & { collected?: number | string | null }>,
+  orders: Array<RevenueOrder & { collected?: number | string | null; id?: string | null }>,
   refunds: Array<{ order_id?: string | null; amount: number | string | null }>,
 ): CustomerStats {
   let delivered = 0;
   let lost = 0;
   let open = 0;
+  // الفلوس اللي اتردت بتحوّل الأوردر لـ«راح»: أوردر «مردود للعميل» واترد له ٣٩٩ كان بيتحسب «مفتوح»،
+  // فالكارت يقول «اتلغت أو ارتجعت ٠» على عميل رجع له ٧٩٨.
+  const refundedOrderIds = new Set(refunds.map((row) => String(row.order_id ?? "")).filter(Boolean));
   for (const order of orders) {
-    // The one definition of «اتسلّم» and «ملغي», from `lib/cod/revenue.ts`.
+    // The one definition of «اتسلّم» و«راح», from `lib/cod/revenue.ts`.
     if (isCollectedStatus(order.status)) delivered += 1;
-    else if (isLostStatus(order.status)) lost += 1;
+    else if (countsAsLost({ status: order.status, id: order.id ?? null }, refundedOrderIds)) lost += 1;
     else open += 1;
   }
   const money = netCollected(

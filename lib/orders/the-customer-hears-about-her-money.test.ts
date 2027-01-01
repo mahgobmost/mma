@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { customerMoneyLine } from "./parity";
+import { customerStats } from "./customer-stats";
 
 const root = process.cwd();
 const route = readFileSync(join(root, "app/api/store/track/route.ts"), "utf8");
@@ -35,5 +36,30 @@ describe("العميل بيسمع عن فلوسه", () => {
     expect(route).toContain("customerMoneyLine(");
     expect(route).toContain("و${money}");
     expect(route).toContain("money,");
+  });
+});
+
+describe("العميل اللي اتردت فلوسه مش «مفتوح»", () => {
+  it("أوردر حالته refunded وليه مرتجع = «اتلغت أو ارتجعت» زاد", () => {
+    // اللي اتقاس على الحي: عميل أوردراته الاتنين «مردود للعميل» واترد له ٧٩٨، والكارت قال
+    // «اتلغت أو ارتجعت ٠» و«الصافي ٧٩٨».
+    const orders = [
+      { id: "o1", status: "refunded", total: 399, collected: 399 },
+      { id: "o2", status: "refunded", total: 399, collected: 399 },
+    ];
+    const refunds = [
+      { order_id: "o1", amount: 399 },
+      { order_id: "o2", amount: 399 },
+    ];
+    const stats = customerStats(orders, refunds);
+    expect(stats.lost).toBe(2);
+    expect(stats.open).toBe(0);
+    expect(stats.collected).toBe(0);
+    expect(stats.refunded).toBe(798);
+  });
+
+  it("والحالة الملغية لوحدها لسه بتحسب «راح»", () => {
+    const stats = customerStats([{ id: "o3", status: "cancelled", total: 100, collected: null }], []);
+    expect(stats.lost).toBe(1);
   });
 });

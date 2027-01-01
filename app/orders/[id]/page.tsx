@@ -32,6 +32,7 @@ import {
 } from "@/lib/orders/parity";
 import { ACTION_LABEL, actionsFor, badgesOf, blockedNotice, normalizePhone, type BlockAction, type CustomerFlags } from "@/lib/orders/blocklist";
 import { OrderConfirmEmail } from "@/components/order-confirm-email";
+import { orderEmail } from "@/lib/orders/email";
 import { OrderWhatsapp } from "@/components/order-whatsapp";
 import { OrderShipping } from "@/components/order-shipping";
 import { waybillText } from "@/lib/orders/waybill";
@@ -159,8 +160,9 @@ function OrderPage() {
     // order. One optional field must never take the whole screen down with it: a merchant who cannot
     // open an order cannot call the customer, ship it or mark it delivered.
     if (row) {
-      const mail = await client.from("landing_orders").select("email").eq("id", id).maybeSingle();
-      const stored = (mail.data as { email?: string | null } | null)?.email ?? null;
+      // الإيميل بقى للمحرر+ بس، والقراية بقت من `order_email` (والعمود القديم احتياطي لحد ما يتشال).
+      // `null` حالة عادية: أوردر من غير إيميل، أو دور مالوش حق — مش خطأ.
+      const stored = (await orderEmail(client as never, id)) ?? ((row as { email?: string | null }).email ?? null);
       setOrder({ ...row, email: stored } as Order);
     }
     // The shop's own delivery promise, read from the store page this order came from. A shop that never

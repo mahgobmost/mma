@@ -33,9 +33,13 @@ export async function POST(request: Request) {
     return await handlePost(request);
   } catch (thrown) {
     const reason = thrown instanceof Error ? thrown.message : String(thrown);
-    console.error("[landing/generate] البناء وقع:", reason);
+    // السطر اللي وقع فيه، من الـstack: الرسالة لوحدها بتقول «إيه» ومش «فين»، وده اللي خلّى العيب ده
+    // يتكرر تلات مرات وإحنا بنصلّح المكان الغلط. السطر بيتكتب في السجل، وبيرجع في `debug` للقياس —
+    // مش في الجملة اللي المستخدم بيقراها.
+    const frame = thrown instanceof Error && thrown.stack ? (thrown.stack.split("\n")[1] ?? "").trim().slice(0, 160) : "";
+    console.error("[landing/generate] البناء وقع:", reason, frame);
     return NextResponse.json(
-      { ok: false, code: "generate_failed", message: `البناء وقع عندنا — جرّب تاني، ولو اتكرر ابعتلنا الوقت ده: ${reason.slice(0, 120)}` },
+      { ok: false, code: "generate_failed", message: `البناء وقع عندنا — جرّب تاني، ولو اتكرر ابعتلنا الوقت ده: ${reason.slice(0, 120)}`, debug: { reason: reason.slice(0, 200), frame } },
       { status: 500 },
     );
   }

@@ -28,6 +28,8 @@ const MOVE_PAGE = 1000;
 const MOVE_MAX_PAGES = 20;
 
 
+import { costMap, costOf } from "../../../../lib/products/cost";
+
 type Variant = { id: string; product_id: string; label: string; stock: number | null; cost: number | null };
 type Product = { id: string; name: string; stock: number | null; cost: number | null; low_stock_at: number | null; active: boolean };
 type Move = { variant_id: string | null; product_id?: string | null; delta: number; reason: string };
@@ -207,6 +209,9 @@ export async function GET(request: Request) {
   // The stock the desk would count if it walked the shelf now. Where that number lives — the options
   // when the product has options, the product's own counter otherwise — is decided in one place,
   // `lib/inventory/levels.ts`, because the inventory screen prints the same rule.
+  // التكلفة الحقيقية بقت في `product_costs`، والعمود القديم هو الاحتياطي لحد ما النقل يخلص. القراية
+  // المزدوجة هنا مرة واحدة لكل المساحة، مش لكل صنف.
+  const costs = await costMap(sb as never, workspaceId);
   const shelf = new Map<string, { total: number | null; value: number | null; missingCost: boolean; threshold: number }>();
   for (const product of products) {
     const options = optionsOf.get(product.id) ?? [];
@@ -217,7 +222,7 @@ export async function GET(request: Request) {
       if (options.length) {
         value = 0;
         for (const option of options) {
-          const cost = option.cost ?? product.cost;
+          const cost = costOf(costs, product, option);
           if (cost === null) {
             missingCost = true;
             value = null;
@@ -225,10 +230,10 @@ export async function GET(request: Request) {
           }
           value += (option.stock ?? 0) * Number(cost);
         }
-      } else if (product.cost === null) {
-        missingCost = true;
       } else {
-        value = total * Number(product.cost);
+        const only = costOf(costs, product, null);
+        if (only === null) missingCost = true;
+        else value = total * only;
       }
     }
     shelf.set(product.id, { total, value, missingCost, threshold: product.low_stock_at ?? 0 });

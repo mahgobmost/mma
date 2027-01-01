@@ -18,6 +18,9 @@ import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
 
 type Product = { id: string; name: string; active: boolean | null; price: number | null; stock: number | null };
+import { costMap, costOf } from "@/lib/products/cost";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
+
 type Variant = { id: string; product_id: string; label: string; price: number | null; stock: number | null; cost: number | null };
 
 const PRODUCT_PAGE = 1000;
@@ -73,8 +76,19 @@ function OptionsView() {
       if (batch.length < VARIANT_PAGE) break;
       if (page === MAX_PAGES - 1) hitCap = true;
     }
+    // التكلفة بقت في `product_costs`، والعمود القديم هو الاحتياطي. الشاشة كانت بتقرا العمود بس، فأول
+    // ما يتوقف عن التحديث كل خيار هيقول «مفيش» — على شاشة فلوس.
+    // المساحة من نفس دالة الشاشات — مش من صف منتج (الصف هنا مالوش `workspace_id` في القايمة).
+    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    const costs = await costMap(sb as never, workspaceId ?? "");
+    const merged = readVariants.map((option) => {
+      const product = readProducts.find((row) => row.id === option.product_id);
+      if (!product) return option;
+      const cost = costOf(costs, { id: product.id, cost: null }, { id: option.id, cost: option.cost });
+      return { ...option, cost };
+    });
     setProducts(readProducts);
-    setVariants(readVariants);
+    setVariants(merged);
     setCapped(hitCap);
     setState("ready");
   }, []);
