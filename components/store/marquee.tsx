@@ -40,10 +40,12 @@ export function StoreMarquee({ items }: { theme?: StoreTheme; items: string[] })
   return (
     <section className="st-marquee" aria-label="وعود المتجر">
       <style>{`
-.st-marquee{background:var(--st-accent);color:var(--st-accent-ink);overflow:hidden;border-block:1px solid color-mix(in srgb,var(--st-accent) 70%,#000)}
-.st-marquee-track{display:flex;width:max-content;animation:st-marquee 34s linear infinite}
-.st-marquee-track span{display:inline-flex;align-items:center;gap:14px;padding:12px 22px;font-size:11px;font-weight:700;letter-spacing:0;text-transform:uppercase;white-space:nowrap}
-.st-marquee-track span::after{content:"";width:5px;height:5px;border-radius:999px;background:currentColor;opacity:.55}
+/* مقاسات المرجع (fluffbluff): شريط ٤٧px، نص ١٥.٥/٧٠٠، فاصل نقطة ذهبية، دورة ٣٠ ثانية.
+   الألوان من الثيم (أكسنت + نصه)، فالمتجر اللي عايز كحلي/جولد بيحطهم في اللوحة مش في الكود. */
+.st-marquee{background:var(--st-accent);color:var(--st-accent-ink);overflow:hidden;border-block:1px solid color-mix(in srgb,var(--st-accent-ink) 22%,transparent)}
+.st-marquee-track{display:flex;width:max-content;animation:st-marquee 30s linear infinite}
+.st-marquee-track span{display:inline-flex;align-items:center;gap:16px;padding:13px 34px 13px 0;font-size:15.5px;font-weight:700;letter-spacing:0;line-height:1.3;white-space:nowrap}
+.st-marquee-track span::after{content:"";width:6px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--st-accent-ink) 70%,transparent);margin-inline-start:34px}
 @keyframes st-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .st-marquee:hover .st-marquee-track{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.st-marquee-track{animation:none;width:auto;flex-wrap:wrap;justify-content:center}}

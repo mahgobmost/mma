@@ -113,39 +113,69 @@ export default async function CollectionPage({
       collections={await collectionsFor(store.workspace_id)}
       maxWidth={theme.maxWidth}
     >
-      <StorePageTitle theme={theme} eyebrow="مجموعة" title={collection} />
-      <p style={{ margin: 0, paddingTop: 10, color: theme.muted, fontSize: theme.body.size }}>
-        {`${rows.length} منتج في المجموعة`}
-      </p>
-      {rows.length > 1 ? (
-        <nav aria-label="ترتيب المنتجات" style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 12 }}>
-          {SORTS.map((entry) => {
-            const active = entry.key === sort;
+      {/* بانر المجموعة: صورة بعرض الشاشة (٢٤٠px ديسكتوب / ١٦٠px موبايل) بطبقة كحلية ٣٥٪ والعنوان أبيض
+          في النص — زي المرجع. الصورة **من صور المجموعة نفسها**؛ مجموعة بلا صورة بتاخد العنوان على
+          خلفية الثيم بدل صورة مخترعة. */}
+      {(() => {
+        const cover = rows.find((row) => Boolean(row.image_url))?.image_url ?? null;
+        return (
+          <section className="st-coll-banner" style={{ position: "relative", overflow: "hidden", background: theme.accent, minHeight: "clamp(160px, 18vw, 240px)", display: "grid", placeItems: "center", textAlign: "center", marginInline: `calc(-1 * ${theme.gutter}px)` }}>
+            {cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={cover} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            ) : null}
+            <span aria-hidden style={{ position: "absolute", inset: 0, background: "rgba(30,42,90,.35)" }} />
+            <div style={{ position: "relative", padding: "24px 16px", color: "#fff", display: "grid", gap: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".4px", textTransform: "uppercase", opacity: 0.9 }}>مجموعة</span>
+              <h1 className="st-page-title" data-bidi="auto" style={{ margin: 0, fontSize: "clamp(26px, 3.6vw, 43px)", fontWeight: 700, lineHeight: 1.3 }}>{collection}</h1>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, opacity: 0.92 }}>{`${rows.length} منتج في المجموعة`}</p>
+            </div>
+          </section>
+        );
+      })()}
+      {/* chips الأقسام: صف أفقي من كل مجموعات المتجر، النشطة معبّأة — زي صفحة الأقسام في المرجع.
+          ده اللي «كل الأقسام» في الهيدر بيوصل له على الديسكتوب. */}
+      {names.length > 1 ? (
+        <nav aria-label="كل الأقسام" className="st-coll-chips" style={{ display: "flex", gap: 8, overflowX: "auto", padding: "14px 0 0", scrollbarWidth: "thin" }}>
+          {names.map((other) => {
+            const active = other === collection;
             return (
               <Link
-                key={entry.key}
-                href={`${storePath(slug, `collection/${encodeURIComponent(collection)}`)}${entry.key === "name" ? "" : `?sort=${entry.key}`}`}
-                aria-current={active ? "true" : undefined}
-                style={{
-                  minHeight: 36,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  padding: "0 12px",
-                  borderRadius: 999,
-                  border: `1px solid ${active ? theme.accent : theme.line}`,
-                  background: active ? theme.accent : "transparent",
-                  color: active ? theme.accentInk : theme.muted,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  textDecoration: "none",
-                }}
+                key={other}
+                href={storePath(slug, `collection/${encodeURIComponent(other)}`)}
+                aria-current={active ? "page" : undefined}
+                style={{ flex: "0 0 auto", display: "inline-flex", alignItems: "center", minHeight: 38, padding: "0 14px", borderRadius: 999, border: `1px solid ${active ? theme.accent : theme.line}`, background: active ? theme.accent : "transparent", color: active ? theme.accentInk : theme.ink, fontSize: 13, fontWeight: 700, textDecoration: "none" }}
               >
-                {entry.label}
+                {other}
               </Link>
             );
           })}
         </nav>
       ) : null}
+      {/* شريط أدوات الشبكة زي المرجع: العدد على اليمين، والترتيب على الشمال كقايمة.
+          القايمة في فورم عادي (select + زرار تطبيق) بدل onChange بجافاسكريبت: بتشتغل بدون JS،
+          والزائر على شبكة بطيئة مش بيستنى هايدرشن. */}
+      <div className="st-coll-tools" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "14px 0 0" }}>
+        <span style={{ fontSize: 13, color: theme.muted }}>{`عرض ${rows.length} منتج`}</span>
+        {rows.length > 1 ? (
+          <form method="get" action={storePath(slug, `collection/${encodeURIComponent(collection)}`)} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <label htmlFor="st-sort" style={{ fontSize: 13, color: theme.muted }}>ترتيب</label>
+            <select
+              id="st-sort"
+              name="sort"
+              defaultValue={sort}
+              style={{ minHeight: 40, padding: "0 12px", borderRadius: 10, border: `1px solid ${theme.line}`, background: theme.card, color: theme.ink, fontFamily: "inherit", fontSize: 13, fontWeight: 700 }}
+            >
+              {SORTS.map((entry) => (
+                <option key={entry.key} value={entry.key}>{entry.label}</option>
+              ))}
+            </select>
+            <button type="submit" style={{ minHeight: 40, padding: "0 14px", borderRadius: 10, border: 0, background: theme.accent, color: theme.accentInk, fontFamily: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              تطبيق
+            </button>
+          </form>
+        ) : null}
+      </div>
       <section style={{ padding: sectionPad(true), display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
         {rows.map((product) => (
           <Link key={product.id} href={storePath(slug, `p/${product.id}`)} style={{ position: "relative", textDecoration: "none", color: theme.ink, border: 0, overflow: "hidden", background: "transparent", display: "grid" }}>

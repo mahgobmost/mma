@@ -8,6 +8,9 @@
 // - **الشحن**: بيتحدد بالمحافظة عند الدفع، فالدرج بيقول كده بدل ما يخترع رقم.
 // - **a11y**: `aria-modal` + `role="dialog"`، فوكس محبوس جواها، Esc وقفل بالكليك برّه، وأزرار ≥٤٤px.
 // - **٣٩٠ أول**: الدرج بعرض كامل على الموبايل، ولوحة ٣٨٠px على الشاشة الكبيرة.
+// - **الجهة**: الدرج بيتعلّق على **شمال** الشاشة، زي المرجع (`#CartDrawer` عندهم: `left:0; right:auto`
+//   وعرض ٣٤٠px). هنا `left` صريح مش `inset-inline-start`: الخاصية المنطقية بتنقلب مع اتجاه الصفحة،
+//   والدرج مكانه مايتقلبش. قائمة الموبايل والفلترة يمين — دول اللي بيقلبوا، مش السلة.
 // - `prefers-reduced-motion`: بيفتح ويقفل بدون انزلاق.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -143,9 +146,9 @@ export function CartDrawer({ slug, theme, currency }: { slug: string; theme: Sto
         aria-modal="true"
         aria-label="سلة المشتريات"
         onClick={(event) => event.stopPropagation()}
-        style={{ position: "fixed", insetBlock: 0, insetInlineEnd: 0, width: "min(100vw, 380px)", background: theme.paper, color: theme.ink, zIndex: 96, display: "flex", flexDirection: "column", boxShadow: "-8px 0 32px rgba(0,0,0,.18)", animation: "st-drawer-in 180ms ease both" }}
+        style={{ position: "fixed", top: 0, bottom: 0, left: 0, width: "min(100vw, 340px)", background: theme.paper, color: theme.ink, zIndex: 96, display: "flex", flexDirection: "column", boxShadow: "8px 0 32px rgba(0,0,0,.18)", animation: "st-drawer-in 180ms ease both" }}
       >
-        <style>{`@keyframes st-drawer-in{from{transform:translateX(12px);opacity:.6}to{transform:none;opacity:1}}@media (prefers-reduced-motion: reduce){.st-cart-drawer>div{animation:none!important}}`}</style>
+        <style>{`@keyframes st-drawer-in{from{transform:translateX(-12px);opacity:.6}to{transform:none;opacity:1}}@media (prefers-reduced-motion: reduce){.st-cart-drawer>div{animation:none!important}}`}</style>
         <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "12px 14px", borderBottom: `1px solid ${theme.line}` }}>
           <strong style={{ fontFamily: theme.fontDisplay, fontSize: 16, fontWeight: 800 }}>شنطتك</strong>
           <button type="button" onClick={() => setOpen(false)} aria-label="اقفل السلة" style={{ width: 44, height: 44, border: 0, background: "transparent", color: theme.ink, fontSize: 20, cursor: "pointer" }}>

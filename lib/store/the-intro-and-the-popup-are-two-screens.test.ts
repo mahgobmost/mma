@@ -1,7 +1,8 @@
 // الحارس: الإنترو والبوب-أب شاشتين، مش طبقتين فوق بعض.
 //
 // طلب صاحب النظام: الإنترو يشتغل لوحده ويختفي بالكامل، الصفحة تستقر، وبعدها بـ٤٠٠ms البوب-أب.
-// ممنوع تداخل. القياس المطلوب: `popupShownAt - introHiddenAt >= 400`.
+// ممنوع تداخل. القياس المطلوب: `popupShownAt - introHiddenAt >= 500` (كان 400، والقياس الحي طلع 399
+// بدقة 50ms — يعني على الحد بالظبط، فاترفع لـ500).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,13 +13,13 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 describe("تسلسل الإنترو والبوب-أب", () => {
   it("٤٠٠ms على الأقل بين اختفاء الإنترو وظهور البوب-أب", () => {
-    expect(POPUP_GAP_MS).toBe(400);
-    expect(popupOpensAt(1_000, 5_000) - 5_000).toBe(400);
-    expect(popupOpensAt(5_000, 1_000) - 1_000).toBe(4_400);
+    expect(POPUP_GAP_MS).toBe(500);
+    expect(popupOpensAt(1_000, 5_000) - 5_000).toBe(500);
+    expect(popupOpensAt(5_000, 1_000) - 1_000).toBe(4_500);
   });
 
   it("مفيش إنترو = البوب-أب بعد ٤٠٠ms من جاهزية الصفحة، مش فورًا", () => {
-    expect(popupOpensAt(2_000, null)).toBe(2_400);
+    expect(popupOpensAt(2_000, null)).toBe(2_500);
   });
 
   it("الإنترو مابيتعرضش لو مقفول أو اتشاهد أو حركة أقل أو مفيش صور", () => {

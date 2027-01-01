@@ -15,9 +15,11 @@ describe("a product page speaks one language, once", () => {
     expect(page).toContain("التقييمات بتظهر هنا بعد ما أول عميل يستلم ويقيّم");
   });
 
-  it("writes the related-products line in the shop's own language", () => {
-    expect(page).not.toContain("More products from the same collection");
-    expect(page).toContain("قطع تانية من نفس المجموعة");
+  it("related products: gone on purpose, and no English line came back with them", () => {
+    // بلوك «منتجات ذات صلة» اتشال بقرار (47aeb09) لأن الشريط السفلي بيملأ الشاشة على الموبايل.
+    // الحارس بيمنع رجوعه بالإنجليزي أو بالعربي — الصفحة مابتعرضش سطر منتجات تانية.
+    expect(page).not.toContain("قطع تانية من نفس المجموعة");
+    expect(page).not.toMatch(/related|Related products/i);
   });
 
   it("an HTML entity does not hide a sentence from the English guard", () => {

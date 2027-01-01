@@ -130,9 +130,10 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         // بيبقى فيه زرارين بشكلين لنفس الفعل (شراء) على نفس الصفحة.
         // بيقرا متغيّرات المحرّر نفسها (`--st-product-buy-bg/fg`, `--st-btn-radius`) ويرجع للأكسنت لو مش
         // موجودة: كان `background: transparent` و`borderRadius: 8` مثبّتة، والمتغيّرات في البايلود ومش مربوطة.
-        style={{ background: `var(--st-product-buy-bg, ${theme.accent})`, color: `var(--st-product-buy-fg, ${theme.accentInk})`, border: `1.5px solid var(--st-product-buy-bg, ${theme.accent})`, borderRadius: "var(--st-btn-radius, 8px)", padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
+        // زر الشراء بمقاس المرجع: ٥٦px ارتفاعًا، ١٨/٨٠٠، وبياخد عرض الصندوق اللي حواليه.
+        style={{ width: "100%", minHeight: 56, background: `var(--st-product-buy-bg, ${theme.accent})`, color: `var(--st-product-buy-fg, ${theme.accentInk})`, border: `1.5px solid var(--st-product-buy-bg, ${theme.accent})`, borderRadius: "var(--st-btn-radius, 12px)", padding: "12px 18px", fontSize: 18, fontWeight: 800, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
       >
-        {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit, currency)}` : "ضيفه للسلة"}
+        {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `اطلب دلوقتي — ${egp(unit, currency)}` : "اطلب دلوقتي"}
       </button>
       {noStock ? (
         <span role="status" style={{ fontSize: 13, fontWeight: 700, color: theme.muted }}>

@@ -4326,6 +4326,44 @@
     "group": "الأقسام — الهيرو"
    },
    {
+    "name": "hero_composition",
+    "_key": "hero.composition",
+    "type": "select",
+    "description": "فتحة المتجر — الشكل",
+    "default": "theme",
+    "options": [
+     {
+      "label": "زي الثيم",
+      "value": "theme"
+     },
+     {
+      "label": "كولاج ٣ صور والنص في النص",
+      "value": "collage"
+     },
+     {
+      "label": "عنوان فوق وصورة تحت",
+      "value": "stacked"
+     },
+     {
+      "label": "صورة جنب الكلام",
+      "value": "split"
+     },
+     {
+      "label": "صورة بعرض الشاشة والكلام عليها",
+      "value": "band"
+     },
+     {
+      "label": "كلام وصورتين",
+      "value": "mosaic"
+     },
+     {
+      "label": "كارت كلام وصورة",
+      "value": "reverse"
+     }
+    ],
+    "group": "الأقسام — الهيرو"
+   },
+   {
     "name": "section_hero_padding_top",
     "_key": "section.hero.paddingTop",
     "type": "number",

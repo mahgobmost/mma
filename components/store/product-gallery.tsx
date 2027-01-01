@@ -105,7 +105,8 @@ export function ProductGallery({ images, name, theme }: { images: string[]; name
       </div>
 
       {shots.length > 1 ? (
-        <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gridTemplateColumns: `repeat(${Math.min(shots.length, 5)}, 1fr)`, gap: 8 }}>
+        // تايلز التصميمات ٤ أعمدة زي المرجع: صف واحد ثابت العرض مهما كان عدد الصور.
+        <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
           {shots.map((url, at) => thumb(url, at))}
         </ul>
       ) : null}

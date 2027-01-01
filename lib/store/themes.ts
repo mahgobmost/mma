@@ -14,6 +14,7 @@
 import { NEW_THEMES, NEW_THEME_IDS } from "./themes-new";
 import { readSectionSpace, type SectionSpace } from "./section-space";
 import { readIntro, type Intro } from "./intro";
+import { readHeroComposition } from "./hero-composition";
 
 export type ThemeId = "prestige" | "dawn" | "sense" | "craft" | "tadafuq" | (string & {});
 
@@ -49,7 +50,7 @@ export type StoreTheme = {
    * beside the words, or a solid band that carries the headline. This is the difference a shopper sees
    * in the first screen, so two looks that differ only in colour read as one theme.
    */
-  hero: "stacked" | "split" | "band" | "mosaic" | "reverse";
+  hero: "stacked" | "split" | "band" | "mosaic" | "reverse" | "collage";
   button: { radius: number; weight: number; transform: "uppercase" | "none" };
   /** The product tile: its picture ratio and the narrowest a column may get. */
   grid: { ratio: string; min: number };
@@ -376,6 +377,9 @@ export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | nul
   // إعدادات الإنترو: ستايل/عدد صور/مصدرها/اللوجو/لون الخلفية. مكتوبة هنا عشان كل صفحة بتاخد الثيم
   // توصله من غير prop جديد لكل واحدة.
   (next as StoreTheme).intro = readIntro(overrides);
+  // شكل الفتحة: «كولاج ٣ صور» اختيار مستقل، والافتراضي شكل الثيم زي ما هو.
+  const composition = readHeroComposition(overrides as unknown as Record<string, unknown>);
+  if (composition !== "theme") (next as StoreTheme).hero = composition;
   return next;
 }
 

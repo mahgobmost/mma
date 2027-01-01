@@ -167,20 +167,8 @@ export default async function ProductPage({
     .limit(50);
   const reviews = ((reviewRead.data ?? []) as ReviewRow[]);
   const reviewStats = reviewSummary(reviews);
-  // What else is in this product's own group. The store's catalogue is the source — no «recommended»
-  // list written by hand, and nothing suggested that the shop does not actually sell.
-  const group = (row.collection ?? "").trim();
-  const relatedRead = group
-    ? await sb
-        .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url").is("deleted_at", null)
-        .eq("workspace_id", store.workspace_id)
-        .eq("collection", group)
-        .eq("active", true)
-        .neq("id", row.id)
-        .limit(4)
-    : { data: [] as Array<Record<string, unknown>>, error: null };
-  const related = ((relatedRead.data ?? []) as Array<{ id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; currency: string | null; image_url: string | null }>);
+  // «منتجات ذات صلة» اتشالت: المرجع ماعندهوش الصف ده، والطلب كان نسخة ١:١. الاستعلام نفسه اتشال معاها
+  // — صف مش بيتعرض مش لازم يتقرا من الداتا في كل فتحة صفحة.
   const facts = store.body?.facts ?? {};
   // The delivery prices the shop charges today. The body only carries a copy taken at publish time.
   const rates = await liveRates(publicReader(), store.workspace_id, store.body?.options?.shipping ?? null);
@@ -300,7 +288,8 @@ export default async function ProductPage({
             <ProductGallery images={images} name={row.name} theme={theme} />
           </div>
 
-          <div>
+          {/* بوكس الشراء: حدود كحلية رقيقة (لون الخط) وradius ٢٠ وظل خفيف — زي المرجع. */}
+          <div style={{ border: `1px solid ${theme.line}`, borderRadius: 20, padding: "clamp(16px, 2vw, 24px)", background: theme.card, boxShadow: "0 10px 30px rgba(30,42,90,.06)" }}>
             <Eyebrow theme={theme}>{brand}</Eyebrow>
             {/* The product name can be English inside an Arabic page: `data-bidi="auto"` lets the line take
                 its direction from its own first strong character instead of flipping the punctuation. */}
@@ -440,28 +429,7 @@ export default async function ProductPage({
           </div>
         </section>
 
-        {related.length ? (
-          <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
-            <h2 style={{ margin: 0, fontSize: `clamp(18px, 3vw, ${theme.h2.size}px)`, fontWeight: 700 }}>المزيد من {group}</h2>
-            <p style={{ margin: "6px 0 0", fontSize: 12, color: theme.muted }}>قطع تانية من نفس المجموعة، من كتالوج المتجر.</p>
-            <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-              {related.map((item) => {
-                const itemPrice = shownPrice(item);
-                return (
-                  <li key={item.id} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, overflow: "hidden" }}>
-                    <Link href={storePath(slug, `p/${item.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                      <ProductImage src={item.image_url} name={item.name} theme={theme} ratio="1 / 1" />
-                      <div style={{ padding: 10, display: "grid", gap: 4 }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink, lineHeight: 1.5 }}>{item.name}</span>
-                        <span style={{ fontSize: 13, color: theme.muted }}>{itemPrice === null ? "السعر مش مسجّل" : egp(itemPrice, item.currency ?? currency)}</span>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ) : null}
+
 
         <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", justifyContent: "space-between" }}>

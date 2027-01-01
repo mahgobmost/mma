@@ -12,7 +12,12 @@ const shell = readFileSync(join(process.cwd(), "components/store/header-client.t
 describe("شريط الإعلان", () => {
   it("مابيوعدش بشحن لكل المحافظات", () => {
     expect(shell).not.toContain("شحن لكل المحافظات");
-    expect(shell).toContain("الشحن حسب المحافظة");
+    // الجملة الحقيقية بقت بتتكوّن في `promises.ts` (والشيب في `shell.tsx`) — الحارس بيقرا مكانها،
+    // مش الملف اللي كانت فيه قبل كده.
+    const promises = readFileSync(join(process.cwd(), "components/store/promises.ts"), "utf8");
+    expect(promises).toContain("الشحن حسب المحافظة");
+    expect(promises).not.toContain("شحن لكل المحافظات");
+    expect(shell).toContain("announcementLine");
   });
 
   // The bar used to carry «استرجاع خلال 14 يوم» written into the component. That window is the merchant's

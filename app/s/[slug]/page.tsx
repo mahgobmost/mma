@@ -17,7 +17,7 @@ import { popupHasOffer, storePopup } from "../../../lib/store/offer-popup";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
-import { TITLE_GAP } from "../../../lib/store/themes";
+import { TITLE_GAP, withAlpha } from "../../../lib/store/themes";
 import { sectionSpaceStyle } from "../../../lib/store/section-space";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
@@ -28,10 +28,12 @@ import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/she
 import { StoreHero } from "../../../components/store/hero";
 import { HeroSlider } from "../../../components/store/hero-slider";
 import { readBanners } from "../../../lib/store/banners";
-import { withAlpha } from "../../../lib/store/themes";
 import { StoreSections } from "../../../components/store/sections";
 import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
+import { OfferCards } from "../../../components/store/offer-cards";
+import { CategoryCircles } from "../../../components/store/category-circles";
+import { StoreBottomBar } from "../../../components/store/bottom-bar";
 import { ProductImage } from "../../../components/store/product-image";
 import { Shelf } from "../../../components/store/shelf";
 import { ReviewsCarousel } from "../../../components/store/reviews-carousel";
@@ -45,9 +47,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // الـ404 بيتقرر هنا قبل ما الجسم يبدأ يتمرر. `notFound()` من جسم الصفحة كان بيرجّع 200 مع صفحة
   // «مش موجودة» على الـruntime ده (مقيس: `/s/<slug>` مجهول = 200 · 28KB)، ومحرك بحث بيقرا 200 على
   // لينك ميت بيفضل يفهرسه. القرار في `generateMetadata` بيوصل مع الحالة الصح.
-  const exists = await storePage(slug).catch(() => null);
+  const [exists, meta] = await Promise.all([storePage(slug).catch(() => null), storeMeta(slug)]);
   if (!exists) notFound();
-  const meta = await storeMeta(slug);
   return { title: meta.brand, description: storeDescription(meta), ...storeShare(meta, slug) };
 }
 
@@ -66,11 +67,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // A shop that was never published is not a shop yet: no catalogue, no prices, no page in Google.
   // The merchant sees it in the studio while she prepares it; a visitor gets the shop's own 404.
   if (!store) return notFound();
-  // عملة المتجر من نفس المكان اللي `/settings` بيكتب فيه. المنتج بيحمل عملته هو كبديل، والجنيه آخر واحد.
-  // الرمز للعرض بس — الأرقام ماتتحولش بسعر صرف.
-  const shopCurrencyCode = await storeCurrency(slug);
   // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
-  // that instead of «مفيش حاجة هنا».
+  // that instead of «مفيش حاجة هنا». The check comes before the reads below: a draft needs none of them.
   if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
   const { brand, theme } = store;
   // The number the merchant published for her shop. No number, no button: the header and the footer
@@ -95,19 +93,34 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     sb.from("store_products").select(columns).eq("workspace_id", store.workspace_id).eq("active", true).limit(24);
   // `deleted_at` is asked for only in the wide read: on a database that does not have the column yet the
   // wide read fails and the plain one carries the shop, exactly like `stock` above.
-  const wide = await readProducts(`${COLUMNS},stock,deleted_at`);
-  const products = wide.error ? await readProducts(COLUMNS) : wide;
+  const readCatalogue = async () => {
+    const wide = await readProducts(`${COLUMNS},stock,deleted_at`);
+    return wide.error ? await readProducts(COLUMNS) : wide;
+  };
+  // Six reads, one wait. The page used to sit through them one after the other — currency, then the
+  // shelf, then the sold counts, then the groups, then the motion settings, then the pixels — and every
+  // one of those round trips happened before the first byte of HTML, which is before the browser can
+  // even ask for the hero picture. Nothing below depends on another's answer, so they all start now.
+  // عملة المتجر من نفس المكان اللي `/settings` بيكتب فيه. المنتج بيحمل عملته هو كبديل، والجنيه آخر
+  // واحد. الرمز للعرض بس — الأرقام ماتتحولش بسعر صرف.
+  // What actually sold, for the one shelf that claims it. Delivered orders only: an order placed and not
+  // delivered is not demand yet, and a cancelled one is the opposite of it.
+  const [shopCurrencyCode, products, sold, groups, motion, pixels] = await Promise.all([
+    storeCurrency(slug),
+    readCatalogue(),
+    sb
+      .from("landing_orders")
+      .select("product_id,quantity")
+      .eq("landing_id", store.id)
+      .eq("status", "delivered")
+      .limit(500),
+    collectionsFor(store.workspace_id),
+    storeMotion(slug),
+    storePixels(slug),
+  ]);
   const rows = ((products.data ?? []) as unknown as Array<ProductRow & { deleted_at?: string | null }>).filter(
     (row) => !row.deleted_at,
   );
-  // What actually sold, for the one shelf that claims it. Delivered orders only: an order placed and not
-  // delivered is not demand yet, and a cancelled one is the opposite of it.
-  const sold = await sb
-    .from("landing_orders")
-    .select("product_id,quantity")
-    .eq("landing_id", store.id)
-    .eq("status", "delivered")
-    .limit(500);
   // A failed read is not a reason to claim a ranking: no orders known, no shelf.
   const bestSellers = sold.error ? [] : bestsellers(rows, deliveredCounts((sold.data ?? []) as Array<{ product_id?: string | null; quantity?: number | null }>));
 
@@ -142,10 +155,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // إعدادات الإنترو من نفس اللوحة: ستايل · عدد صور · مصدرها · اللوجو · لون الخلفية.
   const storeIntro = readIntro(storedOverrides as Parameters<typeof readIntro>[0]);
 
-  // One read for the header and for the shelf's own "view all".
-  const groups = await collectionsFor(store.workspace_id);
-  // الحركة والإنترو من نفس صف المتجر — قراية واحدة، ومش كل صفحة تفتكر تمرّرها.
-  const motion = await storeMotion(slug);
+  // المجموعات والحركة اتقراوا فوق مع باقي القرايات — قراية واحدة للاتنين.
   const offerPopup = storePopup(storedOverrides as Parameters<typeof storePopup>[0]);
   // «شوف الكل» بيروح للكتالوج الكامل. كان بيرجّع للرئيسية لما مفيش مجموعة — يعني زرار بيقول «شوف
   // الكل» ومش بيعرض كل حاجة. الصفحة نفسها بتحمل المجموعات كفلتر.
@@ -185,6 +195,11 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     .filter((tile): tile is { name: string; image: string; count: number } => tile !== null);
 
   // The banners the merchant filled in on the themes screen. Empty means the single-picture hero.
+  // صف لكل مجموعة، بحد أقصى ٦ زي المرجع. المجموعة اللي مفيهاش منتجات مش بتترسم.
+  const collectionRows = groups
+    .map((name) => ({ name, items: rows.filter((row) => (row.collection ?? "").trim() === name) }))
+    .filter((group) => group.items.length > 0)
+    .slice(0, 6);
   const banners = readBanners(store.body?.options);
   const sectionInput = { slug, productCount: rows.length, shipping, offer };
   const features = storeFeatures(sectionInput);
@@ -198,8 +213,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
           visitor on a screen reader started the page with no heading at all. */}
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} announce={copy.announce} />
-      <StorePixels pixels={await storePixels(slug)} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} collectionTiles={groupTiles.map((tile) => ({ name: tile.name, image: tile.image }))} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} announce={copy.announce} />
+      <StorePixels pixels={pixels} />
       {/* الإنترو: صور المتجر اللي الهوم هيعرضها بعد لحظة، بتتحرك أول ما الصفحة تفتح. مرة واحدة في
           الجلسة، وبتتخطى بأي دوس، وبتقف خالص لو المستخدم طالب حركة أقل. */}
       {/* بوب-أب الخصم: بيظهر بعد أول رسم، مرة في الجلسة، وبس لو فيه كود. */}
@@ -242,6 +257,19 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           cta={copy.heroCta}
         />
       )}
+      {/* الماركي تحت الهيرو زي المرجع: أول حاجة بعد الفتحة، قبل كروت العروض. */}
+      <StoreMarquee
+        theme={theme}
+        items={[
+          "الدفع عند الاستلام",
+          free ? "شحن مجاني" : "الشحن حسب المحافظة",
+          ...(returnsDays ? [`استرجاع خلال ${returnsDays} يوم`] : []),
+          "من غير حساب",
+        ]}
+      />
+      {/* أربع كروت عروض، وكروت أقسام دايرية: اللي المرجع بيبدأ بيهم قبل صفوف المنتجات. */}
+      <OfferCards products={rows} slug={slug} theme={theme} currency={shopCurrencyCode} />
+      <CategoryCircles tiles={groupTiles} slug={slug} theme={theme} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The shopper never reads an error. A failed read and an empty shelf look the same from the
             outside — the shop is not showing its products yet — and a shopper who sees
@@ -268,7 +296,14 @@ export default async function StorePage({ params, searchParams }: { params: Prom
                 decoding="async"
                 style={{ width: "100%", height: "clamp(240px, 34vw, 420px)", objectFit: "cover", objectPosition: "center", display: "block" }}
               />
-              <span style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,.58), rgba(0,0,0,.14) 55%, rgba(0,0,0,0))" }} />
+              {/* التعتيم بلون حبر الثيم مش أسود محروق: الصورة تفضل واضحة، والنص يبقى مقروء من ناحية الكلام. */}
+              <span
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  background: `linear-gradient(to top, ${withAlpha(theme.ink, 0.58)}, ${withAlpha(theme.ink, 0.14)} 55%, ${withAlpha(theme.ink, 0)})`,
+                }}
+              />
               <div style={{ position: "absolute", insetInline: 24, bottom: 24, color: "#fff", display: "grid", gap: 6 }}>
                 <span style={{ fontFamily: theme.fontDisplay, fontSize: "clamp(20px, 3vw, 30px)", fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{editorial.title}</span>
                 {editorial.line ? <span style={{ fontSize: 15, lineHeight: 1.6, maxWidth: "48ch" }}>{editorial.line}</span> : null}
@@ -277,34 +312,27 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           </section>
         ) : null}
 
-        <Shelf currency={shopCurrencyCode} id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
+        {collectionRows.length ? (
+          collectionRows.map((group) => (
+            <Shelf
+              key={group.name}
+              currency={shopCurrencyCode}
+              title={group.name}
+              items={group.items}
+              slug={slug}
+              theme={theme}
+              snap
+              viewAllHref={storePath(slug, `collection/${encodeURIComponent(group.name)}`)}
+              viewAllLabel="شوف الكل"
+            />
+          ))
+        ) : (
+          <Shelf currency={shopCurrencyCode} id="products" title="وصل حديثًا" items={rows.slice(0, 4)} slug={slug} theme={theme} viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
+        )}
         {/* Only from delivered orders, and only when there are two of them to rank: the shelf used to be
             `rows.slice(4, 8)` — the fourth to eighth product in whatever order the read came back in —
             under a title that says people buy these most. */}
         {bestSellers.length ? <Shelf currency={shopCurrencyCode} title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} spaceKey="featured" /> : null}
-
-        {groupTiles.length ? (
-          <section style={sectionSpaceStyle("categories", "clamp(32px, 5vw, 64px)")}>
-            <Eyebrow theme={theme}>المجموعات</Eyebrow>
-            <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
-              {groupTiles.map((tile) => (
-                <li key={tile.name}>
-                  <Link href={storePath(slug, `collection/${encodeURIComponent(tile.name)}`)} style={{ display: "block", position: "relative", overflow: "hidden", textDecoration: "none", color: "#fff" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={tile.image} alt={tile.name} loading="lazy" decoding="async" style={{ width: "100%", height: "clamp(220px, 30vw, 340px)", objectFit: "cover", objectPosition: "center", display: "block" }} />
-                    {/* A light wash, not a wall: the picture stays readable and the label keeps its
-                        contrast from the bottom edge alone. */}
-                    <span style={{ position: "absolute", inset: 0, background: `linear-gradient(to top, ${withAlpha(theme.accent, 0.28)}, ${withAlpha(theme.accent, 0.04)} 55%, ${withAlpha(theme.accent, 0)})` }} />
-                    <span style={{ position: "absolute", insetInlineStart: 20, bottom: 18, display: "grid", gap: 4 }}>
-                      <span style={{ fontFamily: theme.fontDisplay, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{tile.name}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, opacity: 0.85 }}>{productCountLabel(tile.count)}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
 
         <Shelf currency={shopCurrencyCode} title="كل الرف" items={rows} slug={slug} theme={theme} />
 
@@ -342,17 +370,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         {/* Reviews: the same strip the reference shop runs, filled only from real reviews. */}
         <ReviewsCarousel theme={theme} items={[]} />
       </main>
-      <StoreMarquee
-        theme={theme}
-        items={[
-          "الدفع عند الاستلام",
-          free ? "شحن مجاني" : "الشحن حسب المحافظة",
-          // Only when the merchant set a window: the marquee used to promise fourteen days for every shop.
-          ...(returnsDays ? [`استرجاع خلال ${returnsDays} يوم`] : []),
-          "من غير حساب",
-        ]}
-      />
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
+      <StoreBottomBar slug={slug} theme={theme} />
       <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={(await storeOptions(slug)).currency} />
     </div>
   );

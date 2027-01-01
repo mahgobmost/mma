@@ -18,15 +18,17 @@ function rule(css: string, selector: string): string {
 const size = (decl: string) => Number(/font-size:(\d+(?:\.\d+)?)px/.exec(decl)?.[1] ?? NaN);
 
 describe("كارت المنتج: المقاسات اللي الشاري بيشوفها", () => {
-  it("السعر 20px مش 12", () => {
-    expect(size(rule(shell, ".st-tile-price"))).toBe(20);
+  it("السعر 19px مش 12 (مقاس المرجع)", () => {
+    // المرجع: السعر ١٩/٨٠٠. كان ٢٠/٧٠٠ من تعديل قديم، والنسختين الاتنين كانوا في نفس الملف —
+    // واحدة منهم كانت بتغلب التانية بالترتيب. اتشالت القديمة، والرقم بقى رقم واحد.
+    expect(size(rule(shell, ".st-tile-price"))).toBe(19);
     // And the digits line up in a column, which is what makes a shelf of prices readable.
     expect(rule(shell, ".st-tile-price")).toContain("tabular-nums");
   });
 
-  it("اسم المنتج 16px بحروفه زي ما التاجر كتبها", () => {
+  it("اسم المنتج 15px بحروفه زي ما التاجر كتبها (مقاس المرجع)", () => {
     const name = rule(shell, ".st-tile-name");
-    expect(size(name)).toBe(16);
+    expect(size(name)).toBe(15);
     // `text-transform:uppercase` turned an Arabic-and-Latin name into shouting Latin.
     expect(name).not.toContain("uppercase");
   });

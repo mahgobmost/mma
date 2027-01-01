@@ -7,6 +7,7 @@
 // is ever borrowed, generated or stand-in.
 import type { StoreTheme } from "../../lib/store/themes";
 import { sectionSpaceStyle } from "../../lib/store/section-space";
+import { withAlpha } from "../../lib/store/themes";
 import { Eyebrow, TrustBadges } from "./shell";
 import { egp, shopCurrency } from "../../lib/store/money";
 
@@ -35,11 +36,20 @@ type HeroProps = {
 
 const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" as const });
 
-function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; theme: StoreTheme; ratio: string; maxHeight?: number }) {
+function Photo({ product, theme, ratio, maxHeight, priority = false }: { product: HeroProduct; theme: StoreTheme; ratio: string; maxHeight?: number; priority?: boolean }) {
   return (
     <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: ratio, maxHeight, boxShadow: "none" }}>
+      {/* The picture the visitor lands on is asked for first and at high priority; every picture under
+          it waits until the browser has room. Same bytes, in the order a person reads the page. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={product.image_url ?? ""} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      <img
+        src={product.image_url ?? ""}
+        alt={product.name}
+        fetchPriority={priority ? "high" : "auto"}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+      />
     </div>
   );
 }
@@ -96,20 +106,33 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
 }
 `}</style>
         {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            className="st-hero-photo"
-            src={photo.image_url ?? ""}
-            alt={photo.name}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-          />
+          <>
+            {/* The first screen's picture is asked for at the top of the document, before the browser
+                has read the header, the intro and the shelf. Without this the request starts sixty
+                kilobytes into the page — measured on the live shop: the picture landed at 1420ms. */}
+            <link rel="preload" as="image" href={photo.image_url ?? ""} fetchPriority="high" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="st-hero-photo"
+              src={photo.image_url ?? ""}
+              alt={photo.name}
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
+              sizes="100vw"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            />
+          </>
         ) : null}
         <div
           style={{
             position: "absolute",
             inset: 0,
             background:
-              "linear-gradient(to top, rgba(58,22,36,.9) 0%, rgba(58,22,36,.55) 42%, rgba(58,22,36,.14) 74%), linear-gradient(to left, rgba(58,22,36,.5) 0%, rgba(58,22,36,.12) 48%, rgba(58,22,36,0) 72%)",
+              // تدرّج واحد من الجهة اللي فيها الكلام بس، بلون حبر الثيم — مش طبقتين غامقتين على الصورة.
+              // كان تدرّجين بدرجات ٠.٩/٠.٥٥ فوق بعض وبلون ماروني مثبّت: الصورة بتطلع مموّهة وغامقة،
+              // والوكيل البصري قاسها على الحي. الصورة لازم تفضل حادة، والتعتيم يبدأ من تحت عند النص.
+              `linear-gradient(to top, ${withAlpha(theme.ink, 0.78)} 0%, ${withAlpha(theme.ink, 0.34)} 38%, ${withAlpha(theme.ink, 0)} 72%)`,
           }}
         />
         <div
@@ -170,8 +193,9 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
       <section className="st-hero">
         {photo ? (
           <div className="st-hero-media">
+            <link rel="preload" as="image" href={photo.image_url ?? ""} fetchPriority="high" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.image_url ?? ""} alt={photo.name} fetchPriority="high" decoding="async" />
+            <img src={photo.image_url ?? ""} alt={photo.name} fetchPriority="high" loading="eager" decoding="async" sizes="(max-width: 640px) 100vw, 50vw" />
           </div>
         ) : null}
         <div className="st-hero-copy">
@@ -181,6 +205,54 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           <p data-bidi="auto" className="st-hero-line">{line}</p>
           <a href="#products" className="st-hero-cta">{ctaLabel ?? "اتفرج على المنتجات"}</a>
         </div>
+      </section>
+    );
+  }
+
+  if (theme.hero === "collage") {
+    // كولاج ٣ صور والنص محقون في الوسطى — فتحة المرجع (fluffbluff): تلات أعمدة متساوية، ارتفاع مقاس
+    // ٤٣٢px على الديسكتوب، والعنوان الأكبر فوق الصورة الوسطى. على الموبايل صورة واحدة والكلام تحتها.
+    const shots = withPhoto.slice(0, 3);
+    const middle = shots[1] ?? shots[0] ?? null;
+    return (
+      <section className="st-collage">
+        <style>{`
+          .st-collage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:clamp(320px,30vw,432px);position:relative}
+          .st-collage-cell{position:relative;overflow:hidden;background:${theme.soft}}
+          .st-collage-cell img{width:100%;height:100%;object-fit:cover;display:block}
+          .st-collage-copy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px;color:#fff}
+          .st-collage-scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,14,30,.62),rgba(10,14,30,.18) 55%,rgba(10,14,30,0))}
+          .st-collage-cta{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 28px;border-radius:12px;background:#fff;color:${theme.accent};font-weight:800;font-size:15px;text-decoration:none}
+          @media (max-width:640px){
+            .st-collage{grid-template-columns:minmax(0,1fr);height:auto}
+            .st-collage-cell:not(.is-middle){display:none}
+            .st-collage-cell.is-middle{height:min(72vw,360px)}
+            .st-collage-copy{position:static;color:${theme.ink};padding:18px 0 0;justify-items:start;text-align:start;background:none}
+            .st-collage-scrim{display:none}
+            .st-collage-cta{background:${theme.accent};color:${theme.accentInk}}
+          }
+        `}</style>
+        {shots.map((product, index) => (
+          <div key={product.id} className={`st-collage-cell${index === 1 ? " is-middle" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={product.image_url ?? ""}
+              alt={product.name}
+              fetchPriority={index === 1 ? "high" : "auto"}
+              loading={index === 1 ? "eager" : "lazy"}
+              decoding="async"
+            />
+            {index === 1 ? <span className="st-collage-scrim" /> : null}
+          </div>
+        ))}
+        {middle ? (
+          <div className="st-collage-copy">
+            <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".4px", color: theme.accentInk === "#fff" ? "#F3DDB0" : theme.accent, textTransform: "uppercase" }}>{eyebrow ?? "موسم جديد"}</span>
+            <h2 data-bidi="auto" className="st-hero-h1" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(24px, 3vw, 42px)", fontWeight: 800, lineHeight: 1.35, maxWidth: "22ch" }}>{title}</h2>
+            <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, maxWidth: "38ch", opacity: 0.95 }}>{line}</p>
+            <a href="#products" className="st-collage-cta">{ctaLabel ?? "اتفرج على المنتجات"}<span aria-hidden>←</span></a>
+          </div>
+        ) : null}
       </section>
     );
   }
@@ -197,7 +269,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
         </div>
       </div>
     );
-    const photo = withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio="4 / 5" maxHeight={520} /> : null;
+    const photo = withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio="4 / 5" maxHeight={520} priority /> : null;
     return (
       <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
@@ -228,8 +300,8 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
             </div>
             {withPhoto.length ? (
               <div style={{ display: "grid", gap: 14, gridTemplateColumns: withPhoto.length > 1 ? "1fr 1fr" : "1fr" }}>
-                {withPhoto.slice(0, 2).map((product) => (
-                  <Photo key={product.id} product={product} theme={theme} ratio="3 / 4" />
+                {withPhoto.slice(0, 2).map((product, index) => (
+                  <Photo key={product.id} product={product} theme={theme} ratio="3 / 4" priority={index === 0} />
                 ))}
               </div>
             ) : null}
@@ -252,7 +324,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
         </div>
         {withPhoto[0] ? (
           <div style={{ marginTop: 26 }}>
-            <Photo product={withPhoto[0]} theme={theme} ratio="21 / 9" maxHeight={460} />
+            <Photo product={withPhoto[0]} theme={theme} ratio="21 / 9" maxHeight={460} priority />
           </div>
         ) : null}
       </div>

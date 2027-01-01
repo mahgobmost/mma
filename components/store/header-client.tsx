@@ -16,6 +16,7 @@ import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 import { sectionSpaceCss } from "../../lib/store/section-space";
 import { CartDrawer, OPEN_CART_EVENT } from "./cart-drawer";
+import { MenuDrawer, type MenuTile } from "./menu-drawer";
 import { cartLabel } from "@/lib/ui/cart-label";
 
 const BAG = (
@@ -32,6 +33,7 @@ export default function StoreHeaderBar({
   whatsapp = null,
   returnsDays = null,
   announce = null,
+  collectionTiles = [],
 }: {
   slug: string;
   brand: string;
@@ -46,9 +48,13 @@ export default function StoreHeaderBar({
   returnsDays?: number | string | null;
   /** نص شريط الإعلان اللي التاجر كتبه في اللوحة. فاضي = جملة المتجر عن الاسترجاع. */
   announce?: string | null;
+  /** صورة أول منتج لكل مجموعة — الصفحة اللي قرتها بتبعتها، والدرج بيعرضها في تاب الفئات. */
+  collectionTiles?: MenuTile[];
 }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
+  // أكورديون التصنيفات: صف واحد بيقفل/يفتح قايمة الأقسام بدل ما تاخد ٦ صفوف في القايمة.
+  const [openSections, setOpenSections] = useState(false);
   const [stuck, setStuck] = useState(false);
 
   useEffect(() => {
@@ -89,7 +95,6 @@ export default function StoreHeaderBar({
     ? menu.map((item) => ({ href: /^(https?:)?\//.test(item.href) ? item.href : storePath(slug, item.href), label: item.label }))
     : [
     { href: storePath(slug), label: "الرئيسية" },
-    ...collections.slice(0, 3).map((name) => ({ href: storePath(slug, `collection/${encodeURIComponent(name)}`), label: name })),
     { href: storePath(slug, "track"), label: "تتبّع الأوردر" },
     { href: storePath(slug, "pages/about"), label: "عن المتجر" },
     { href: storePath(slug, "pages/faq"), label: "أسئلة شائعة" },
@@ -142,13 +147,8 @@ ${sectionSpaceCss(theme.sectionSpace)}
 .st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .st-icon:active{background:color-mix(in srgb,var(--st-ink) 7%,transparent)}
 .st-count{position:absolute;top:6px;inset-inline-end:5px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--st-accent);color:var(--st-accent-ink);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
-.st-drawer{position:fixed;inset:0;z-index:60;display:flex}
-.st-scrim{position:absolute;inset:0;background:#0b0f1466;backdrop-filter:blur(2px)}
-.st-panel{position:relative;margin-inline-start:auto;width:min(84vw,330px);height:100%;background:var(--st-card);display:flex;flex-direction:column;padding:10px 0;box-shadow:-18px 0 40px -30px #0b0f14}
-.st-panel-head{display:flex;align-items:center;justify-content:space-between;padding:6px 14px 10px;border-bottom:1px solid var(--st-line)}
-.st-panel a{display:block;padding:13px 18px;color:var(--st-ink);text-decoration:none;font-size:15px;font-weight:600;border-bottom:1px solid color-mix(in srgb,var(--st-line) 60%,transparent)}
-.st-panel a:active{background:color-mix(in srgb,var(--st-ink) 6%,transparent)}
-.st-panel-foot{margin-top:auto;padding:14px 18px;font-size:12px;color:var(--st-muted);line-height:1.7}
+/* درج القائمة بمقاسات المرجع: ٨٦٪ من العرض، خلفية بيضاء، بند ٥٢px بخط ١٦/٧٠٠، وزر إغلاق ٤٤px
+   على حدود الصف. بلوك الفوتر (حسابي · تتبع · تواصل) في آخر الدرج، فوق سطر الوعود. */
 .st-hero{display:block;padding:0}
 .st-hero-media{position:relative;overflow:hidden;background:var(--st-card);aspect-ratio:1/1}
 .st-hero-media img{width:100%;height:100%;object-fit:cover;display:block}
@@ -175,6 +175,13 @@ ${sectionSpaceCss(theme.sectionSpace)}
 .st-tile-add{position:absolute;inset-inline:12px;bottom:12px;transition:transform .2s ease}
 .st-tile-add .st-quickadd{background:var(--st-card);color:var(--st-ink);border:0;min-height:44px;height:44px;padding:0 10px;border-radius:999px;font-size:12px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
 .st-tile-add .st-quickadd:hover{background:var(--st-card);transform:none;opacity:.9}
+/* زر الإضافة تحت الكارت (مقاسات المرجع): كامل العرض، ٤١px، radius ٨، خلفية الأكسنت، ١٢.٥/٧٠٠. */
+.st-tile-buy{padding:0 12px 12px}
+.st-tile-buy .st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:41px;height:41px;border:0;border-radius:8px;background:var(--st-accent);color:var(--st-accent-ink);font-size:12.5px;font-weight:700;letter-spacing:0;padding:0 10px}
+.st-tile-buy .st-quickadd:hover{background:color-mix(in srgb,var(--st-accent) 84%,#000)}
+.st-tile{background:var(--st-card);border:1px solid var(--st-line);border-radius:10px;overflow:hidden}
+.st-tile-body{padding:12px 12px 8px}
+.st-tile:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,24,40,.08)}
 .st-tile:hover .st-tile-add{transform:translateY(-2px)}
 @media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:10px;bottom:10px;width:36px}
 .st-tile-add .st-quickadd{width:44px;height:44px;min-height:44px;padding:0;border-radius:999px;font-size:0;background:var(--st-card);color:var(--st-ink);box-shadow:0 2px 8px rgba(0,0,0,.14)}
@@ -187,9 +194,9 @@ ${sectionSpaceCss(theme.sectionSpace)}
 .st-tile a,.st-tile button{transition:opacity .22s ease,transform .22s ease}
 .st-tile a:focus-visible,.st-tile button:focus-visible,.st-header a:focus-visible,.st-header button:focus-visible{outline:2px solid var(--st-accent);outline-offset:3px;border-radius:2px}
 @media(prefers-reduced-motion:reduce){.st-img-in{animation:none}.st-tile a,.st-tile button{transition:none}}
-.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;font-weight:600;letter-spacing:0;line-height:1.35;color:var(--st-ink)}
+.st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:700;letter-spacing:0;line-height:1.35;color:var(--st-ink)}
 .st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:var(--st-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-tile-price{display:block;font-size:20px;font-weight:700;letter-spacing:0;line-height:1.2;margin-top:6px;color:var(--st-ink);font-variant-numeric:tabular-nums}
+.st-tile-price{display:block;font-size:19px;font-weight:800;letter-spacing:0;line-height:1.2;margin-top:6px;color:var(--st-ink);font-variant-numeric:tabular-nums}
 .st-tile-rating{display:inline-flex;align-items:baseline;gap:3px;margin-top:8px;font-size:12px;line-height:12px}
 .st-tile-rating-value{font-weight:600;color:var(--st-ink)}
 .st-tile-rating-count{font-weight:400;color:var(--st-muted)}
@@ -451,40 +458,18 @@ main>section{border-top:1px solid var(--st-line)}
           </div>
         </div>
       </header>
-      {open ? (
-        <div className="st-drawer" role="dialog" aria-modal="true" aria-label="قائمة المتجر">
-          <div className="st-scrim" onClick={() => setOpen(false)} />
-          <div className="st-panel">
-            <div className="st-panel-head">
-              <strong style={{ fontSize: 15 }}>{brand}</strong>
-              <button type="button" className="st-icon" aria-label="إغلاق" onClick={() => setOpen(false)}>
-<Icon name="close" size={20} />
-              </button>
-            </div>
-            <nav aria-label="لينكات المتجر">
-              {/* Search is the shop's, not the menu's: a merchant who writes their own menu still
-                  needs a way to look for a product. */}
-              <Link href={storePath(slug, "search")} onClick={() => setOpen(false)}>
-                دوّر في المتجر
-              </Link>
-              <Link href={storePath(slug, "orders")} onClick={() => setOpen(false)}>
-                أوردراتي
-              </Link>
-              {links.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
-                  {item.label}
-                </Link>
-              ))}
-              {POLICY_KEYS.slice(0, 4).map((key) => (
-                <Link key={key} href={storePath(slug, `policies/${key}`)} onClick={() => setOpen(false)}>
-                  {policyTitle(key)}
-                </Link>
-              ))}
-            </nav>
-            <div className="st-panel-foot">الدفع عند الاستلام · الشحن حسب المحافظة · من غير حساب.</div>
-          </div>
-        </div>
-      ) : null}
+      {/* درج القائمة: تابّين (القائمة/الفئات) — نسخة المرجع. */}
+      <MenuDrawer
+        open={open}
+        onClose={() => setOpen(false)}
+        slug={slug}
+        brand={brand}
+        theme={theme}
+        collections={collections}
+        tiles={collectionTiles}
+        hasContact={hasContact}
+        whatsapp={whatsapp}
+      />
       {/* سلة الدرج: نفس الشنطة اللي فوق، بس بتعرض الأصناف والإجمالي من غير ما الزائر يسيب الصفحة. */}
       <CartDrawer slug={slug} theme={theme} />
     </>

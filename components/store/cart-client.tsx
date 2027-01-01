@@ -1046,6 +1046,21 @@ export default function CartClient({
                 ) : null}
                 {quote.fee !== null && quote.fee !== undefined ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>{money(quote.fee, currency)}</span></span> : <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>مش مقاسة</span></span>}
                 {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount, currency)}</span></span> : null}
+                {/* طريقة الدفع: صف واحد، والكليك على الصف كله (مش على الراديو الصغير) بيختاره —
+                    ده اللي المرجع بيعمله، وهو اللي الناس بتتوقعها. طريقة واحدة لأننا مابناخدش كارت:
+                    خيار «بطاقة» بدون بوابة دفع حقيقية يبقى زر بيكدب. */}
+                <label
+                  data-cart-cod
+                  style={{ display: "flex", alignItems: "center", gap: 10, border: `1.5px solid ${theme.accent}`, borderRadius: 12, padding: "12px 14px", cursor: "pointer", background: theme.card, minHeight: 52 }}
+                >
+                  <input type="radio" name="mma-payment" value="cod" checked readOnly style={{ width: 18, height: 18, accentColor: theme.accent }} />
+                  <span style={{ display: "grid", gap: 2 }}>
+                    <strong style={{ fontSize: 14, fontWeight: 800 }}>الدفع عند الاستلام</strong>
+                    <span style={{ fontSize: 12.5, color: theme.muted }}>
+                      {quote.fee !== null && quote.fee !== undefined && quote.fee > 0 ? `رسوم التحصيل ${money(quote.fee, currency)} — بتظهر في الإجمالي فوق.` : "مفيش رسوم إضافية — بتدفع للمندوب لما يوصلك."}
+                    </span>
+                  </span>
+                </label>
                 <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total, currency)}</span></strong>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: theme.muted }}>
                   <span>التوصيل</span>

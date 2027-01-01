@@ -16,12 +16,12 @@ import StoreHeaderBar from "./header-client";
 import { whatsappHref } from "./whatsapp";
 import { returnsPromise } from "./promises";
 
-export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; announce?: string | null }) {
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; collectionTiles?: Array<{ name: string; image: string | null }>; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; announce?: string | null }) {
   // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
   // The menu arrives from the page that read the store, so the header holds no reader and no page can
   // end up with a different header from its neighbours.
   const menu = props.menu ?? [];
-  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} announce={props.announce} />;
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} collectionTiles={props.collectionTiles} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} announce={props.announce} />;
 }
 
 export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null, currency = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; /** عملة المتجر: جملة الفوتر بتتبني منها، مش نص ثابت. */ currency?: string | null }) {
@@ -51,18 +51,22 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
     { title: "مساعدة", links: help },
     { title: "تعرّف علينا", links: about },
   ];
-  const heading = { display: "block", fontSize: 13, lineHeight: 1.2, letterSpacing: "0.12em", textTransform: "uppercase" as const, fontWeight: 600, color: theme.ink, margin: 0 };
+  // الفوتر بمقاسات المرجع: خلفية كحلية (أكسنت الثيم)، عناوين ١٧/٧٠٠، لينكات ١٤/٤٠٠ بمسافة سطر ٣٤px،
+  // وشريط سفلي بحد فاتح. الأيقونات الاجتماعية وفورم الاشتراك **مش موجودين**: المتجر مالوش لينكات سوشيال
+  // ولا جدول مشتركين، وفورم بياخد إيميل ويحدفه أسوأ من مفيش فورم.
+  const heading = { display: "block", fontSize: 17, lineHeight: 1.4, fontWeight: 700, color: theme.accentInk, margin: 0 };
+  const linkStyle = { color: `color-mix(in srgb, ${theme.accentInk} 72%, transparent)`, textDecoration: "none", fontSize: 14, lineHeight: 1.5, display: "inline-flex", alignItems: "center", minHeight: 34 } as const;
   return (
-    <footer id="contact" style={{ borderTop: `1px solid ${theme.line}`, background: theme.paper }}>
+    <footer id="contact" style={{ background: theme.accent, color: theme.accentInk, borderTop: `1px solid ${theme.line}` }}>
       <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", ...sectionSpaceStyle("footer", "clamp(40px, 5vw, 64px)", "0"), paddingInline: theme.gutter + "px" }}>
-        <div style={{ display: "grid", gap: "clamp(28px, 4vw, 56px)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
+        <div style={{ display: "grid", gap: "clamp(28px, 4vw, 57px)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
           {groups.map((group) => (
             <div key={group.title}>
               <h4 style={heading}>{group.title}</h4>
-              <ul style={{ listStyle: "none", padding: 0, margin: "14px 0 0", display: "flex", flexDirection: "column", gap: 11 }}>
+              <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 0 }}>
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} style={{ color: theme.muted, textDecoration: "none", fontSize: 14, lineHeight: 1.5 }}>{link.label}</Link>
+                    <Link href={link.href} style={linkStyle}>{link.label}</Link>
                   </li>
                 ))}
               </ul>
@@ -73,15 +77,12 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
             column of link headings, so it read as one more list item; then it was centred inside its own
             grid column, which is not the middle of anything — measured on the live footer, the wordmark's
             centre sat at 295px on a 1600px page. It is its own row now, so the middle is the middle. */}
-        <strong style={{ display: "block", textAlign: "center", marginTop: "clamp(36px, 5vw, 60px)", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.ink }} data-footer-wordmark>
+        <strong style={{ display: "block", textAlign: "center", marginTop: "clamp(36px, 5vw, 60px)", fontFamily: theme.fontDisplay, fontSize: "clamp(26px, 4.4vw, 40px)", lineHeight: 1.1, letterSpacing: "-0.02em", color: theme.accentInk }} data-footer-wordmark>
           {brand}
         </strong>
-        {/* The footer used to repeat the three promises for the fourth time on the page. The bar at the
-            top says them where the eye lands first, the badges say them where the decision is made, and a
-            footer is neither: it stays the wordmark and the shop's own links. */}
-        <div style={{ marginTop: "clamp(32px, 4vw, 56px)", borderTop: `1px solid ${theme.line}`, padding: "18px 0 28px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 12, color: theme.muted }}>© {brand} · {currencyNote(currency)}</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: theme.muted }}>
+        <div style={{ marginTop: "clamp(28px, 4vw, 44px)", borderTop: `1px solid color-mix(in srgb, ${theme.accentInk} 14%, transparent)`, padding: "18px 0 24px", display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
+          <span style={{ fontSize: 12, color: `color-mix(in srgb, ${theme.accentInk} 72%, transparent)` }}>© {new Date().getFullYear()} {brand} · {currencyNote(currency)}</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: `color-mix(in srgb, ${theme.accentInk} 72%, transparent)` }}>
             <Icon name="cash" size={18} />
             الدفع عند الاستلام
           </span>

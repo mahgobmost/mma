@@ -15,6 +15,7 @@ import { StoreIntro } from "./intro";
 import { storeOptions, storePixels } from "../../app/s/pixels";
 import { storeMotion, storeReturnsDays } from "../../lib/store/page";
 import { INTRO_DEFAULTS, introImagesFor } from "../../lib/store/intro";
+import { StoreBottomBar } from "./bottom-bar";
 
 export async function StoreFrame({
   slug,
@@ -80,6 +81,8 @@ export async function StoreFrame({
       {/* الفوتر بيقول للعميل العملة اللي الأسعار بيها. الحقل ده كان بيتبعت فاضي من هنا، فكل صفحة
           مش الرئيسية كانت تكتب «الأسعار بعملة غير محددة» — جملة كاذبة على متجر عملته محددة، وأسوأ من
           مفيش جملة. القيمة من نفس المصدر اللي الأسعار بتتقرا منه، وبترجع للجنيه لو المتجر مختارش. */}
+      {/* شريط الموبايل السفلي: أربع أدوات في متناول الإبهام، زي المرجع. */}
+      <StoreBottomBar slug={slug} theme={theme} />
       <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} currency={(await storeOptions(slug)).currency} />
     </div>
   );

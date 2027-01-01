@@ -66,9 +66,13 @@ describe("الدرج", () => {
     expect(drawer).toContain("onClick={() => setOpen(false)}");
   });
 
-  it("من اليمين، ٣٩٠ أول، وأزرار ٤٤px", () => {
-    expect(drawer).toContain("insetInlineEnd: 0");
-    expect(drawer).toContain('width: "min(100vw, 380px)"');
+  it("من الشمال زي المرجع، ٣٩٠ أول، وأزرار ٤٤px", () => {
+    // قرار صاحب النظام بعد قياس المرجع: درج السلة من **الشمال** عرض ٣٤٠px (`#CartDrawer` = left:0)،
+    // وقائمة الموبايل من اليمين. الحارس بيثبت الاتجاهين مع بعض عشان مايتبدلوش تاني.
+    expect(drawer).toContain("left: 0");
+    expect(drawer).toContain('width: "min(100vw, 340px)"');
+    const menu = read("components/store/menu-drawer.tsx");
+    expect(menu).toMatch(/\.st-menu-panel\{[^}]*right:0/);
     expect((drawer.match(/width: 44, height: 44/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
 

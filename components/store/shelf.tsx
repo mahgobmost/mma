@@ -40,6 +40,7 @@ export function Shelf({
   viewAllLabel,
   currency = null,
   spaceKey = "products",
+  snap = false,
 }: {
   title: string;
   items: ShelfProduct[];
@@ -52,6 +53,8 @@ export function Shelf({
   viewAllLabel?: string;
   /** أي مجموعة حشو في اللوحة بتحكم الرف ده: «شبكة المنتجات» أو «منتجات مميزة». */
   spaceKey?: SectionSpaceKey;
+  /** سلايدر بـsnap على الموبايل (كارت ٤٠٪) زي صفوف المرجع، وشبكة على الديسكتوب. */
+  snap?: boolean;
 }) {
   if (!items.length) return null;
   return (
@@ -61,8 +64,17 @@ export function Shelf({
       {/* Shelf title at 20/800 with a hairline over it: it was `clamp(15px, 1.1vw, 16px)` at weight 700,
           and a 15px shelf title on a wide page reads as a caption, not a heading. */}
       <h2 className="st-shelf-title" style={{ margin: 0, paddingTop: 18, borderTop: `1px solid ${theme.line}`, fontFamily: theme.fontDisplay, fontSize: "clamp(18px, 1.4vw, 20px)", fontWeight: 800, letterSpacing: "0", lineHeight: 1.3, color: theme.ink }}>{title}</h2>
+      {snap ? (
+        <style>{`
+          @media (max-width:640px){
+            /* من غير هامش سالب: الصف بيفضل جوه عمود الصفحة، فمفيش أي احتمال لسكرول أفقي على ٣٩٠. */
+            .st-shelf-snap{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:0;padding-inline:0;margin-inline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+            .st-shelf-snap>li{flex:0 0 calc(40% - 5px);scroll-snap-align:start}
+          }
+        `}</style>
+      ) : null}
       <ul
-        className="st-grid"
+        className={snap ? "st-grid st-shelf-snap" : "st-grid"}
         style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}
       >
         {items.map((product, index) => {
@@ -78,13 +90,7 @@ export function Shelf({
                       جديد
                     </span>
                   ) : null}
-                  {product.stock === 0 ? (
-                    <span className="st-tile-sold">خلص</span>
-                  ) : shown === null ? null : (
-                    <div className="st-tile-add">
-                      <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
-                    </div>
-                  )}
+                  {product.stock === 0 ? <span className="st-tile-sold">خلص</span> : null}
                 </div>
                 {/* Under the picture, the reference shop's own four rows and nothing else: the name,
                     the group as a quiet sub-line, the price, and the rating only when the shop holds one. */}
@@ -100,6 +106,14 @@ export function Shelf({
                   ) : null}
                 </div>
               </Link>
+              {/* زر الإضافة تحت الكارت، مش فوق الصورة: المرجع بيحط زر كامل العرض بارتفاع ٤١px تحت
+                  السعر، وصورة نضيفة من غير أزرار عايمة. وكمان الزر مش جوه اللينك — زر جوه لينك
+                  عنصرين تفاعليين في عنصر واحد، والنقر بيودّي لصفحة المنتج بدل ما يضيف. */}
+              {product.stock === 0 || shown === null ? null : (
+                <div className="st-tile-buy">
+                  <QuickAdd slug={slug} productId={product.id} theme={theme} hasVariants={false} />
+                </div>
+              )}
             </li>
           );
         })}

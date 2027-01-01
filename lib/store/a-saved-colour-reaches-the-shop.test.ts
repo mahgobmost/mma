@@ -45,10 +45,15 @@ describe("a scrim is the shop's colour, not a literal", () => {
     expect(withAlpha("", 2)).toBe("rgba(0,0,0,1)");
   });
 
-  it("is what the storefront paints its tile scrim with", () => {
+  it("is what the storefront paints its scrim with", () => {
+    // التعتيم على الصور بقى بلون حبر الثيم من تحت (تدرّج واحد) بعد ما اتقاس إن تدرّجين بلون ماروني
+    // مثبّت كانوا بيموّهوا صورة الهيرو. القاعدة: اللون من الثيم، ومفيش لون محروق.
     const page = readFileSync(join(process.cwd(), "app/s/[slug]/page.tsx"), "utf8");
-    expect(page).toContain("withAlpha(theme.accent, 0.28)");
+    expect(page).toContain("withAlpha(theme.ink, 0.58)");
     expect(page).not.toContain("rgba(194,24,91");
+    expect(page).not.toContain("rgba(58,22,36");
+    // ومفيش تعتيم بلون أسود محروق: الأسود برضه لون مش من الثيم.
+    expect(page).not.toMatch(/linear-gradient\([^)]*rgba\(0,0,0/);
   });
 });
 
