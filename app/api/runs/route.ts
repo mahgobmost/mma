@@ -214,8 +214,10 @@ export async function POST(request: Request) {
       .maybeSingle();
     const earlierRow = earlier.data as { id?: string; status?: string } | null;
     if (earlierRow?.status === "failed") {
-      await db.from("runs").update({ status: "running", finished_at: null }).eq("id", askedRunId).select("id").maybeSingle();
-      resumeRunId = askedRunId;
+      // القاعدة بتسمح بـ`failed → queued` بس (`guard_run_transition`)، والتحويل المباشر لـ`running`
+      // كان بيرمي استثناء والراوت يرجّع «التشغيل اتسجل بس مابدأش». الخطوة اللي بعدها بتنقله لـrunning.
+      const requeued = await db.from("runs").update({ status: "queued", finished_at: null }).eq("id", askedRunId).select("id").maybeSingle();
+      if ((requeued.data as { id?: string } | null)?.id) resumeRunId = askedRunId;
     }
   }
 

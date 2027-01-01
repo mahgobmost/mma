@@ -13,6 +13,11 @@ describe("الرن اللي وقف بيكمّل", () => {
     expect(route).toContain("resumeRunId = askedRunId");
   });
 
+  it("وبيرجّعه «في الطابور» الأول — القاعدة مابتسمحش بـfailed→running", () => {
+    expect(route).toContain('status: "queued", finished_at: null');
+    expect(route).not.toContain('update({ status: "running", finished_at: null }).eq("id", askedRunId)');
+  });
+
   it("وبيتأكد إن الرن بتاع نفس المشروع قبل ما يكمّله", () => {
     const at = route.indexOf("earlierRow?.status");
     const before = route.slice(Math.max(0, at - 800), at);
