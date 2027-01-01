@@ -113,12 +113,13 @@ function CodPage() {
         .limit(ORDERS_MAX),
       id ? sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", id).eq("section_key", "products").limit(50) : Promise.resolve({ data: [], error: null }),
       // The refunds of the same window: money that left the shop and used to be in no number here.
+      // والنافذة نافذة الأوردر نفسه: الفلترة بـ`refunded_at` كانت بتشيل أي صف مش متسجل عليه وقت.
       sb
         .from("store_returns")
-        .select("amount")
+        .select("amount,landing_orders!inner(created_at)")
         .eq("workspace_id", workspace.id)
         .eq("status", "refunded")
-        .gte("refunded_at", since),
+        .gte("landing_orders.created_at", since),
       // What each order actually sold. Without it every parcel is charged the catalogue average, and
       // a shop with two products gets a margin that belongs to neither.
       sb

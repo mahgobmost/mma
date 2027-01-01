@@ -143,12 +143,14 @@ export default function DashboardPage() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(ORDERS_MAX);
+        // المردود بيخص **أوردر**، مش تاريخ: صف `refunded_at` بتاعه فاضي (اللي سجّله ما كتبش الوقت) أو
+        // متسجل بعدين كان بيتشيل، فالشاشة تقول «مردود 0» والفلوس راجعة. النافذة نافذة الأوردر نفسه.
         const refundRows = await client
           .from("store_returns")
-          .select("order_id,amount")
+          .select("order_id,amount,landing_orders!inner(created_at)")
           .eq("workspace_id", workspace.id)
           .eq("status", "refunded")
-          .gte("refunded_at", since);
+          .gte("landing_orders.created_at", since);
         if (alive) setRefunds((refundRows.data ?? []) as Array<{ order_id?: string | null; amount: number | null }>);
         // اللي لسه ماتحصّل: الفيو بيحسب المستحق ويستثني المرتجع المستلَم. قراية، مش حساب.
         const owedRows = await client

@@ -148,15 +148,18 @@ export async function GET(request: Request) {
   }
 
   // ---------- what was paid back ----------
+  // المردود بيخص **أوردر**، مش تاريخ: الفلترة بـ`refunded_at` كانت بتشيل صف `refunded_at` بتاعه فاضي
+  // (اللي سجّله ما كتبش الوقت) أو متسجل بعد نهاية الفترة، فالتقرير يقول «مردود 0» والفلوس راجعة —
+  // والهامش يطلع أعلى من الحقيقة. النافذة هي نافذة الأوردر نفسه، بتُقرا من العلاقة.
   const refunds: RawRefund[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const read = await sb
       .from("store_returns")
-      .select("order_id,amount")
+      .select("order_id,amount,landing_orders!inner(created_at)")
       .eq("workspace_id", workspaceId)
       .eq("status", "refunded")
-      .gte("refunded_at", from.toISOString())
-      .lt("refunded_at", until.toISOString())
+      .gte("landing_orders.created_at", from.toISOString())
+      .lt("landing_orders.created_at", until.toISOString())
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (read.error) return fail(400, "refunds_read_failed", humanError(read.error, "مقدرناش نقرا المرتجعات — جرّب تاني."));
     const batch = (read.data ?? []) as unknown as RawRefund[];

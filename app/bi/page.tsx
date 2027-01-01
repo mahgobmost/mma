@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { buildMetrics, byArea, unmeasured, type Metric } from "@/lib/bi/metrics";
 import { storeReport, type StoreLine } from "@/lib/bi/store";
 import { netCollected } from "@/lib/cod/revenue";
+import { coverageLine } from "@/lib/reports/coverage";
 import { codReport, type CodOrder, type CodUnitNumbers } from "@/lib/cod/engine";
 import { orderUnitCosts } from "@/lib/cod/unit-cost";
 import { humanError } from "@/lib/ui/error-text";
@@ -92,6 +93,8 @@ function BiPage() {
   const [lines, setLines] = useState<StoreLine[]>([]);
   const [refunds, setRefunds] = useState<Array<{ order_id: string; amount: number | null }>>([]);
   const [linesCapped, setLinesCapped] = useState(false);
+  // كل أوردرات الفترة في القاعدة — المقام اللي «على قد إيه من الداتا» بيتحسب عليه. Null = العدّ فشل.
+  const [dbOrders, setDbOrders] = useState<number | null>(null);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
   // product id → the catalogue's own name, so «أفضل منتج» names a product and not a package label.
   const [productNames, setProductNames] = useState<Map<string, string>>(new Map());
@@ -111,7 +114,7 @@ function BiPage() {
       return;
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const [orderRows, brain, lineRows] = await Promise.all([
+    const [orderRows, brain, lineRows, orderCount] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,phone,status,total,governorate,created_at,ship_attempts,bundle,cod_collected,payment_status")
@@ -131,6 +134,13 @@ function BiPage() {
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(LINES_MAX),
+      // عدّ الأوردرات كلها في نفس النافذة: `limit(ORDERS_MAX)` بيقطع القايمة، والشاشة لازم تقول
+      // إن الرقم على أول ١٠٠٠ أوردر ولا على كلهم.
+      sb
+        .from("landing_orders")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspace.id)
+        .gte("created_at", since),
     ]);
     // The catalogue names behind the lines. A line carries the label it was sold under («عبوة واحدة»),
     // and a card that printed it as the product named something the merchant cannot find in her shop.
@@ -142,6 +152,8 @@ function BiPage() {
     } else {
       setProductNames(new Map());
     }
+    const counted = orderCount as { count: number | null; error: unknown };
+    setDbOrders(counted.error ? null : (counted.count ?? null));
     // المردود بيخص **أوردر**، مش تاريخ. الفلترة بـ`refunded_at` كانت بتشيل أي صف مش متسجل عليه وقت
     // الاسترداد، فالشاشة تقول «مردود 0» والفلوس راجعة فعلًا. بنقرا كل مردودات المساحة، واللي أوردره
     // في الفترة بيتحسب.
@@ -274,6 +286,9 @@ function BiPage() {
             </Card>
           ) : (
             <>
+              <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+                {coverageLine(orders.length, dbOrders, "أوردر").text}
+              </div>
               <div className="kit-tiles">
                 <Tile label="مقاييس متقاسة" value={String(metrics.length - gaps.length)} hint={`من ${metrics.length} في الكتالوج`} tone={gaps.length === 0 ? "ok" : undefined} />
                 <Tile

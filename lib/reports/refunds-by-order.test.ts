@@ -13,11 +13,7 @@ import { describe, expect, it } from "vitest";
 const root = process.cwd();
 
 // الملفات اللي لسه بتفلتر بـ`refunded_at` (شاشات بره البند ده). القايمة دي بتنقص، مش بتزيد.
-const KNOWN_REMAINING = new Set<string>([
-  "app/api/reports/profit/route.ts",
-  "app/dashboard/page.tsx",
-  "app/cod/page.tsx",
-]);
+const KNOWN_REMAINING = new Set<string>([]);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
@@ -60,15 +56,26 @@ describe("المرتجع بيتحسب على أوردره مش على تاريخ
 
   it("الشاشات اللي اتصلحت مبقتش في القايمة", () => {
     const still = offenders.map((file) => file.path);
-    for (const fixed of ["app/api/reports/sales/route.ts", "app/bi/page.tsx"]) {
+    for (const fixed of [
+      "app/api/reports/sales/route.ts",
+      "app/api/reports/profit/route.ts",
+      "app/bi/page.tsx",
+      "app/dashboard/page.tsx",
+      "app/cod/page.tsx",
+    ]) {
       expect(still).not.toContain(fixed);
     }
   });
 
-  it("الكاشف نفسه شغال: الملفات المعلنة بتتكشف", () => {
-    // لو الكاشف بقى ما بيلقطش حاجة، الاختبار اللي فوق بيعدّي وهو مش بيفحص. دي علامة إنه شغال.
-    expect(offenders.length).toBeGreaterThan(0);
-    expect(offenders.map((file) => file.path)).toContain("app/api/reports/profit/route.ts");
+  it("الكاشف نفسه شغال: عيّنة فيها الفلتر القديم بتتكشف", () => {
+    // لو الكاشف بقى ما بيلقطش حاجة، الاختبار اللي فوق بيعدّي وهو مش بيفحص. العيّنة دي بتتأكد إنه شغال.
+    const sample = [
+      "const r = await sb.from(\"store_returns\").select(\"amount\")",
+      "  .gte(\"refunded_at\", since);",
+      "// refunded_at في تعليق مش فلتر",
+      '.select("id,order_id,amount,refunded_at")',
+    ].join("\n");
+    expect(refundDateFilters(sample)).toEqual([2]);
   });
 
   it("sales و/bi بيقروا المردود على الأوردر", () => {
