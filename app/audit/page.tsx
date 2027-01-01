@@ -6,6 +6,8 @@ import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { actionLabel, changedKeys, fieldLabel, readableValue } from "@/lib/audit/labels";
+import { egp } from "@/lib/store/money";
 
 type AuditRow = {
   id: number;
@@ -96,11 +98,7 @@ function entityLabel(entity: string): string {
   return ENTITY_LABEL[key] ?? key.replace(/_/g, " ");
 }
 
-function diffKeys(before: Record<string, unknown> | null, after: Record<string, unknown> | null): string[] {
-  if (!before || !after) return [];
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  return [...keys].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-}
+
 
 function Audit() {
   const [rows, setRows] = useState<AuditRow[]>([]);
@@ -206,14 +204,14 @@ function Audit() {
                 key: "action",
                 label: "الإجراء",
                 render: (row) => {
-                  const changed = diffKeys(row.before, row.after);
+                  const changed = changedKeys(row.before, row.after);
                   return (
                     <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                       <strong style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
-                        {ACTION_LABEL[row.action] ?? row.action}
+                        {actionLabel(row.action)}
                       </strong>
                       {changed.length ? (
-                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>اتغير: {changed.join(" · ")}</span>
+                        <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>اتغير: {changed.map(fieldLabel).join(" · ")}</span>
                       ) : null}
                     </div>
                   );
@@ -229,19 +227,30 @@ function Audit() {
         {!loading && rows.length ? (
           opened ? (
             <Card
-              title={`القيم قبل وبعد — ${ACTION_LABEL[opened.action] ?? opened.action}`}
+              title={`القيم قبل وبعد — ${actionLabel(opened.action)}`}
               description={`${entityLabel(opened.entity)} · ${new Date(opened.at).toLocaleString("ar-EG-u-nu-latn")}`}
               actions={<Button kind="tertiary" size="sm" onClick={() => setOpenId(null)}>إغلاق</Button>}
             >
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-                {(["قبل", "بعد"] as const).map((label, index) => (
-                  <div key={label} style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: 12, background: "var(--surface-sunken)", minWidth: 0 }}>
-                    <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginBottom: 6 }}>{label}</div>
-                    <pre dir="ltr" style={{ margin: 0, overflowX: "auto", fontSize: "var(--text-xs)", lineHeight: 1.7, color: "var(--text-primary)" }}>
-                      {JSON.stringify(index === 0 ? opened.before : opened.after, null, 2)}
-                    </pre>
-                  </div>
-                ))}
+                {(["قبل", "بعد"] as const).map((label, index) => {
+                  const values = index === 0 ? opened.before : opened.after;
+                  const keys = changedKeys(opened.before, opened.after);
+                  return (
+                    <div key={label} style={{ border: "1px solid var(--border-hair)", borderRadius: "var(--radius-field)", padding: 12, background: "var(--surface-sunken)", minWidth: 0 }}>
+                      <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginBottom: 6 }}>{label}</div>
+                      {/* الحقول اللي اتغيّرت بالعربي وبالعملة: «المبلغ المحصّل: 100.49 ج.م» — مش
+                          `cod_collected` في JSON خام. */}
+                      <div style={{ display: "grid", gap: 4, fontSize: "var(--text-13)", color: "var(--text-primary)" }}>
+                        {(keys.length ? keys : Object.keys(values ?? {})).map((key) => (
+                          <div key={key} style={{ display: "flex", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
+                            <span style={{ color: "var(--text-muted)" }}>{fieldLabel(key)}</span>
+                            <span style={{ overflowWrap: "anywhere" }}>{readableValue(key, values?.[key] ?? null, (amount) => egp(amount))}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
           ) : (

@@ -71,12 +71,14 @@ export function placeFailure(reply: PlaceReply): PlaceFailure | null {
     };
   }
   if (code === "too_many_orders") {
-    return {
-      code,
-      status: 429,
-      message: "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّب بعد شوية أو كلّمنا على واتساب.",
-      log,
-    };
+    // الحد بيتحسب على حاجة واحدة من تلاتة (`scope`)، والرسالة لازم تقول الحاجة الصح: «الرقم ده» على
+    // حد المتجر أو حد الشبكة بتلبّس العميل السبب الغلط وبتخليه يجرّب رقم تاني ويترفض برضه.
+    const scope = (answer?.scope ?? "").trim();
+    const message =
+      scope === "phone"
+        ? "الرقم ده وصل لحد الأوردرات في الوقت الحالي — جرّب بعد شوية أو كلّمنا على واتساب."
+        : "المتجر مش قادر يستقبل أوردرات جديدة دلوقتي — جرّب بعد شوية، وأوردرك ماتسجلش ومتقلقش.";
+    return { code, status: 429, message, log: `${log} · scope=${scope || "(none)"}` };
   }
   // A column the table does not have. The payload is written by `jsonb_populate_record`, so one key the
   // migrations have not created yet refuses every order — and Postgres answers with a bare 42703 that
