@@ -11,6 +11,7 @@
 //   * `displayed_price` is the number the storefront prints and it outranks `sale_price`, so the two
 //     are written together. A merchant who types a sale price and then sees the old number on her own
 //     page would be right to stop trusting the screen.
+import { clipName } from "@/lib/products/name-length";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -311,11 +312,14 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (inserted.error) return dbFail(400, inserted.error);
     if (!inserted.data) return fail(403, "مش من حقك تضيف منتج في المتجر ده.");
-    return NextResponse.json({ ok: true, product: shape(inserted.data as StoredRow) });
+    // نسخة منتج: الاسم مش جاي من الفورم، فمفيش قص يقوله.
+    return NextResponse.json({ ok: true, nameClipped: false, product: shape(inserted.data as StoredRow) });
   }
 
   const input = (body.product ?? {}) as Record<string, unknown>;
-  const name = text(input.name, NAME_MAX);
+  // الاسم بيتقص عند ١٢٠ — والقص بيتبلّغ في الرد، مش بيسكت.
+  const clippedName = clipName(String(input.name ?? ""));
+  const name = clippedName.value;
   // A new product needs a name. An update names one only if the screen sent it — and an update that sends
   // an empty name is refused rather than allowed to blank the row.
   if (action === "create" && !name)
@@ -396,7 +400,7 @@ export async function POST(request: Request) {
       // A link that did not stick is not worth failing the product over: the row is real either way.
       if (wrote.error) productUrl = "";
     }
-    return NextResponse.json({ ok: true, product: shape({ ...created, product_url: productUrl || created.product_url }) });
+    return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, product: shape({ ...created, product_url: productUrl || created.product_url }) });
   }
 
   // update
@@ -455,5 +459,5 @@ export async function POST(request: Request) {
   // field for a product sold in options — but a screen that did not know would otherwise read «اتعدّل»
   // over a count that was thrown away.
   const stockIgnored = hasOptions && stockCount !== null;
-  return NextResponse.json({ ok: true, product: shape(stored), stock_ignored: stockIgnored });
+  return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, product: shape(stored), stock_ignored: stockIgnored });
 }

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseMoney } from "@/lib/store/price";
 import { moneyState } from "@/lib/validation/money-field";
 import { firstAmbiguousField, readMoneyInput } from "@/lib/products/money-fields";
+import { clipName, nameLengthState } from "@/lib/products/name-length";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
@@ -228,7 +229,7 @@ export default function ProductForm({
           },
         }),
       });
-      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean };
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean; nameClipped?: boolean };
       if (!reply.ok || !body.ok || !body.product) {
         setError(body.message ?? "الحفظ فشل.");
         return;
@@ -236,6 +237,12 @@ export default function ProductForm({
       // The count the route dropped because the product is sold in options. The form hides the field when
       // it knows, so this is the case where it did not know — and the merchant hears it instead of
       // reading a success over a number that was never written.
+      // الاسم اتقص في السيرفر: الخانة بترجع لللي اتحفظ فعلًا، والتاجر بيقرا إنه قص.
+      if (body.nameClipped) {
+        const clipped = clipName(name).value;
+        setName(clipped);
+        setError(`الاسم كان أطول من 120 حرف — اتحفظ ${[...clipped].length} حرف: «${clipped}».`);
+      }
       onSaved(body.stock_ignored ? { ...body.product, stockIgnored: true } : body.product, !product);
     } catch (failure) {
       setError(humanWriteError(failure, "الحفظ فشل — جرّب تاني."));
@@ -246,6 +253,7 @@ export default function ProductForm({
 
   // السعر من نفس الحقل الموحّد: الغموض بيتسأل، والرفض بيتقال، واللي هيتحفظ بيتعرض.
   const priceState = moneyState(price);
+  const nameState = nameLengthState(name);
   // رقم غامض في أي حقل مبلغ بيقفل الحفظ — السبب مكتوب، مش زرار ساكت.
   const ambiguousField = firstAmbiguousField([
     ["السعر", price],
@@ -281,8 +289,18 @@ export default function ProductForm({
       <div style={{ display: "grid", gap: "var(--space-3)" }}>
         {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
 
-        <Field label="اسم المنتج" required help="الاسم اللي العميلة بتقراه في المتجر وفي صفحة المنتج.">
+        <Field
+          label="اسم المنتج"
+          required
+          help="الاسم اللي العميلة بتقراه في المتجر وفي صفحة المنتج."
+          error={nameState.message}
+        >
           <Input label="اسم المنتج" value={name} onChange={setName} placeholder="سيرم فيتامين سي 30 مل" />
+          {/* العدّاد ظاهر من أول حرف: التاجر يعرف إن فيه حد قبل ما يوصله، والقص بيقول إنه قص. */}
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 4, fontSize: "var(--text-xs)", color: nameState.over ? "var(--danger-graphic)" : "var(--text-muted)" }} data-name-counter>
+            <span>{nameState.counter}</span>
+            {nameState.over ? <span>{nameState.message}</span> : null}
+          </div>
         </Field>
 
         <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "1fr 1fr" }}>
