@@ -638,6 +638,24 @@ export async function POST(request: Request) {
         if (kept.error || !((kept.data ?? []) as unknown[]).length) suggestionsSaved = false;
       }
 
+      // بصمة الخطة بتتجدّد بعد كل مرحلة ناجحة: الحقول اللي المرحلة كتبتها هي **شغل التشغيل**، مش تعديل
+      // المستخدم بعد الاعتماد. من غير السطر ده الحارس بيقرا شغل التشغيل كأنه تعديل، فيرفض النداء اللي بعده
+      // بـ`plan_stale` — والنتيجة حلقة: 200 → 409 → 200 → 409 والمراحل واقفة.
+      if (planRow?.id) {
+        const fresh = await sb.from("brand_brain_fields").select("section_key,field_key,value").eq("project_id", projectId).is("deleted_at", null).limit(500);
+        if (!fresh.error) {
+          const rows = ((fresh.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>)
+            .filter((field) => field.value !== null && field.value !== undefined && String(field.value).trim() !== "")
+            .map((field) => ({ field: `${field.section_key}.${field.field_key}`, value: field.value }));
+          const restamp = await sb
+            .from("project_plans")
+            .update({ plan: { ...((planRow.plan ?? {}) as Record<string, unknown>), brain_map: brainMap(rows) } })
+            .eq("id", planRow.id)
+            .select("id");
+          if (restamp.error) console.error(`[runs] brain_map restamp failed: ${restamp.error.message}`);
+        }
+      }
+
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
       done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent, output) });
       // المرحلة اتسجلت خلاص، فمفيش خطر إن الاستدعاء الجاي يعيدها: بيكمّل من اللي بعدها.
