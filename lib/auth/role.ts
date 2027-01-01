@@ -23,6 +23,17 @@ export function checkingState(): RoleState {
   return { role: null, status: "loading", loading: true, message: CHECKING };
 }
 
+/**
+ * The state before anything is known — including before the workspace id arrives.
+ *
+ * This used to be «no workspace ⇒ viewer», and the first paint of a screen whose workspace id lands a
+ * tick later therefore called a brand-new owner «مشاهد — قراءة بس»: a conclusion printed before the
+ * question was asked. «لسه مش عارف» is its own answer, and it is not «لأ».
+ */
+export function initialRoleState(): RoleState {
+  return checkingState();
+}
+
 export function sessionMissingState(): RoleState {
   return { role: "viewer", status: "no_session", loading: false, message: "مفيش جلسة مسجّلة على المتصفح ده — سجّلي الدخول تاني، والصلاحية بتتقرا لوحدها بعدها." };
 }
@@ -93,12 +104,15 @@ export function useTeamRole(workspaceId: string | null | undefined): {
   canManage: boolean;
   canEdit: boolean;
 } {
-  const [state, setState] = useState<RoleState>(() => (workspaceId ? checkingState() : noWorkspaceState()));
+  const [state, setState] = useState<RoleState>(() => initialRoleState());
 
   useEffect(() => {
     if (!workspaceId) {
-      setState(noWorkspaceState());
-      return;
+      // The id is still resolving (cookie, first membership read). Hold «بنتأكد» and give it the same
+      // window a missing session gets; only a wait that ends with nothing becomes «مفيش متجر».
+      setState(checkingState());
+      const wait = setTimeout(() => setState(noWorkspaceState()), SESSION_WAIT_MS);
+      return () => clearTimeout(wait);
     }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;

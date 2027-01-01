@@ -33,7 +33,7 @@ import {
 } from "@/lib/orders/parity";
 import { sentence } from "@/lib/ui/messages";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { useTeamRole } from "@/lib/auth/role";
+import { CHECKING, useTeamRole } from "@/lib/auth/role";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { supabase } from "@/lib/supabase";
 
@@ -124,7 +124,7 @@ function OrdersDesk() {
       setWsReady(true);
     })();
   }, []);
-  const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(roleWorkspace);
+  const { canEdit, loading: roleLoading, message: roleWhy, status: roleStatus } = useTeamRole(roleWorkspace);
   // What came back per order on this page. The desk saw «تم الدفع» on a row whose money had returned:
   // the payment column answers «what was collected», and the refund is a different fact that has to be
   // said on the row, not only inside the order.
@@ -826,9 +826,11 @@ function OrdersDesk() {
             {picked.size > 0 && <span className="eo-bulk-badge">{picked.size}</span>}
           </button>
           <span className="eo-bulk-count">العناصر المحددة: {picked.size}</span>
-          {roleLoading ? null : canEdit ? null : (
+          {roleLoading || canEdit ? null : (
             <span className="eo-bulk-count" role="status">
-              دورك مشاهد — قراءة بس. الأزرار دي بتفتح لما المالك يديك دور محرر.
+              {/* «مشاهد» بتتقال بس لما الدور يبقى معروف. قبل كده الشاشة بتقول إنها بتتأكد — مش بتخمّن
+                  دور لمالك لسه صلاحيته في السكة. */}
+              {roleStatus === "ready" ? "دورك مشاهد — قراءة بس. الأزرار دي بتفتح لما المالك يديك دور محرر." : roleWhy ?? CHECKING}
             </span>
           )}
           {picked.size === 0 ? (
@@ -841,7 +843,7 @@ function OrdersDesk() {
               type="button"
               className="eo-btn eo-btn-outline"
               disabled={busy || roleLoading || !canEdit || picked.size === 0}
-              title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"}
+              title={canEdit ? undefined : roleWhy ?? CHECKING}
               aria-haspopup="dialog"
               aria-expanded={menu === "status"}
               aria-controls="orders-bulk-status"
@@ -855,7 +857,7 @@ function OrdersDesk() {
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy} onClick={() => void downloadSheet()} title="ملف TSV بيفتح في Google Sheets وبيلزق خلاياه">
               <SendIcon /> تصدير الأوردرات إلى Google Sheets
             </button>
-            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || roleLoading || !canEdit || picked.size === 0} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => void archiveSelected()}>
+            <button type="button" className="eo-btn eo-btn-danger" disabled={busy || roleLoading || !canEdit || picked.size === 0} title={canEdit ? undefined : roleWhy ?? CHECKING} onClick={() => void archiveSelected()}>
               أرشفة
             </button>
           </div>
