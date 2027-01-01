@@ -37,3 +37,11 @@ describe("سبب الوقفة", () => {
     expect(ui).toContain("وقفت");
   });
 });
+
+describe("الحقول الناقصة توصل للشاشة", () => {
+  it("راوت الحالة بيقرا id المرحلة، وإلا قايمة الموقوفة بتبقى فاضية", () => {
+    const state = readFileSync(join(process.cwd(), "app/api/runs/state/route.ts"), "utf8");
+    expect(state).toContain('select("id,stage_no,status")');
+    expect(state).toContain("needsInput");
+  });
+});

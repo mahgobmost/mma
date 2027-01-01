@@ -52,7 +52,9 @@ export async function GET(request: Request) {
   if (!runId) return NextResponse.json({ ok: true, paused: null });
 
   // Where it stopped: the highest stage that finished, and the one that was flagged.
-  const stages = await db.from("run_stages").select("stage_no,status").eq("run_id", runId);
+  // `id` لازم: قائمة المراحل الموقوفة بتتبني منه، ومن غيره بتبقى فاضية والحقول الناقصة ماتوصلش للشاشة
+  // — البوابة كانت بتوقف التشغيل وتقول «املأهم» ومكانش فيه حقل يتكتب فيه.
+  const stages = await db.from("run_stages").select("id,stage_no,status").eq("run_id", runId);
   const rows = (stages.data ?? []) as Array<{ id?: string; stage_no: number; status: string }>;
   const done = rows.filter((row) => row.status === "done").length;
 
