@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { ProjectPicker } from "@/components/project-picker";
+import { ratioText, ratioWithLabel } from "@/lib/ui/ratio";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea, ErrorLine } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
@@ -185,7 +186,7 @@ function BrandBrain() {
           actions={
             <>
               <Badge tone="success">{`${toArabicDigits(String(stats.fillablePct))}% قابل للتعبئة`}</Badge>
-              <Badge tone="neutral">{`${toArabicDigits(String(stats.done))} / ${toArabicDigits(String(stats.total))} مكتمل`}</Badge>
+              <Badge tone="neutral">{ratioWithLabel(stats.done, stats.total, "مكتمل")}</Badge>
               {project ? <Badge tone="info">{project.status === "active" ? "شغّال" : "مسودة"}</Badge> : null}
               {/* لينك بشكل زرار، مش زرار جوه لينك: `<a>` حوالين `<button>` HTML غير صالح، وبيكسر
                   الـfocus — الكيبورد وقارئ الشاشة مايوصلوش للزرار. الوجهة هي المخرجات، ومفيش راوت
@@ -240,9 +241,9 @@ function BrandBrain() {
               <Card title="الاكتمال" description="الرقم الكبير هو نسبة الحقول اللي حد يقدر يجاوبها النهارده — الباقي مستني نتايج حملات حقيقية.">
                 <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
                   <Metric label="الاكتمال (اللي يتعبّى دلوقتي)" value={`${toArabicDigits(String(stats.fillablePct))}%`} />
-                  <Metric label="مكتمل من القابل للتعبئة" value={`${toArabicDigits(String(stats.fillableDone))} / ${toArabicDigits(String(stats.fillableTotal))}`} />
+                  <Metric label="مكتمل من القابل للتعبئة" value={ratioText(stats.fillableDone, stats.fillableTotal)} />
                   <Metric label="بيستنى بيانات حملات" value={toArabicDigits(String(stats.waitsForCampaign))} />
-                  <Metric label="الاكتمال الكلي" value={`${toArabicDigits(String(stats.done))} / ${toArabicDigits(String(stats.total))}`} />
+                  <Metric label="الاكتمال الكلي" value={ratioText(stats.done, stats.total)} />
                 </div>
                 <div style={{ marginTop: "var(--space-3)" }}>
                   <Button kind="secondary" onClick={() => setOnlyMissing((v) => !v)}>
@@ -262,7 +263,7 @@ function BrandBrain() {
                     <Card
                       key={section.key}
                       title={section.label}
-                      description={`${toArabicDigits(String(secStat?.done ?? 0))} / ${toArabicDigits(String(secStat?.total ?? section.fields.length))} مكتمل`}
+                      description={ratioWithLabel(secStat?.done ?? 0, secStat?.total ?? section.fields.length, "مكتمل")}
                     >
                       <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
                         {section.fields.map((f) => {

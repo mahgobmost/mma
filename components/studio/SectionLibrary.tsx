@@ -11,6 +11,7 @@ import { useState } from "react";
 import { SECTION_CATALOG, SECTION_GROUPS } from "@/lib/landing/catalog";
 import { BLOCKS } from "@/lib/landing/blocks";
 import SectionSquare from "./SectionSquare";
+import { ratioText } from "@/lib/ui/ratio";
 
 // The page's two fixed blocks. They are always on the page, so the library shows them with their
 // controls but without an add or a remove: the library's job is to say what the page is made of.
@@ -181,7 +182,7 @@ export default function SectionLibrary({ order, onAdd, onRemove, onOpen, templat
             <button type="button" onClick={() => setFolded((was) => ({ ...was, [group.key]: !open }))} style={shelf} aria-expanded={open}>
               <SectionSquare sectionKey={entries[0]!.key} group={group.key} label={group.label} size={26} />
               <strong style={{ fontSize: 13, flex: 1 }}>{group.label}</strong>
-              <span style={{ fontSize: 11, color: "#8892a4" }}>{entries.filter((entry) => on.has(entry.key)).length}/{entries.length}</span>
+              <span style={{ fontSize: 11, color: "#8892a4" }}>{ratioText(entries.filter((entry) => on.has(entry.key)).length, entries.length)}</span>
               <span aria-hidden style={{ color: "#9CA3AF" }}>{open ? "▾" : "▸"}</span>
             </button>
             {open ? (

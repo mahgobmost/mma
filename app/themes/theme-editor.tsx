@@ -22,6 +22,8 @@ import { useMemo, useState } from "react";
 import { resolveTheme, contrast, type Theme, type Overrides } from "../../lib/theme/tokens";
 import { FONT_FAMILIES, IDENTITY_FIELDS, identityOverrides, readableInk } from "../../lib/store/identity";
 import { ErrorLine } from "@/components/ui/kit";
+import { ratioText } from "@/lib/ui/ratio";
+import { toArabicDigits } from "@/lib/text/digits";
 
 type Field = {
   name: string; _key: string; type: "color" | "number" | "select" | "string" | "boolean";
@@ -265,7 +267,7 @@ export default function ThemeEditor(p: Props) {
               <button key={group} type="button" onClick={() => document.getElementById(`grp-${group}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                 <span>{group}</span>
                 <span style={{ color: changed ? "var(--accent-primary, #00674d)" : "var(--text-muted)", fontWeight: changed ? 700 : 400 }}>
-                  {changed ? `${changed}/${fields.length}` : fields.length}
+                  {changed ? ratioText(changed, fields.length) : toArabicDigits(String(fields.length))}
                 </span>
               </button>
             );
