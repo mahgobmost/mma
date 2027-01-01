@@ -22,6 +22,7 @@ import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
 import { retryMessage } from "../../../lib/runs/retry-reason";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
+import { suggestionRow } from "../../../lib/runs/suggestions";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
@@ -284,6 +285,8 @@ export async function POST(request: Request) {
     author: row.author,
   }));
   const brainSuggestions: BrainSuggestion[] = [];
+  // «اتحفظت» ولا لأ — الرد بيقولها، والشاشة بتحذّر بدلها بدل ما الاقتراح يختفي في السكوت.
+  let suggestionsSaved = true;
   let failure: { agentKey: string; message: string } | null = null;
 
   for (const [index, agentKey] of order.entries()) {
@@ -421,6 +424,25 @@ export async function POST(request: Request) {
         brainRows.push({ section_key: write.section, field_key: write.key, value: write.value, tag: write.tag, author: "agent" });
       }
       brainSuggestions.push(...plan.suggestions);
+      // والاقتراحات بتتحفظ: اللي بيرجع في الرد بس بيضيع مع أول تحديث للصفحة، والمستخدم بيدخل البراند برين
+      // يلاقي حاجة واحدة ويكتب الباقي بإيده. `unique (run_stage_id, field_key)` بيخلي إعادة المرحلة تكتب
+      // فوق اقتراحها بدل ما تكرره.
+      if (plan.suggestions.length > 0) {
+        const rows = plan.suggestions.map((suggestion) => ({
+          workspace_id: row.workspace_id,
+          organization_id: row.organization_id,
+          project_id: projectId,
+          run_id: runId,
+          run_stage_id: stageId,
+          agent_key: agentKey,
+          ...suggestionRow(suggestion),
+          status: "pending",
+        }));
+        // القراءة بعد الكتابة: الرفض بيرجع صفر صفوف ومن غير خطأ، فالحكم على الصفوف اللي رجعت مش على غياب
+        // الـerror.
+        const kept = await sb.from("brain_suggestions").upsert(rows, { onConflict: "run_stage_id,field_key" }).select("id");
+        if (kept.error || !((kept.data ?? []) as unknown[]).length) suggestionsSaved = false;
+      }
 
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
       done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent, output) });
@@ -466,5 +488,5 @@ export async function POST(request: Request) {
   if (!(finished.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_closed", message: "التشغيل خلص مراحله بس حالته ماتكتبتش — جرّب تحديث الصفحة وكلّمنا لو فضل «شغال».", runId, stages: done }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, runId, stages: done, count: done.length, stagesPlanned: order.length, brainSuggestions });
+  return NextResponse.json({ ok: true, runId, stages: done, count: done.length, stagesPlanned: order.length, brainSuggestions, suggestionsSaved });
 }

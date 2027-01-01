@@ -14,7 +14,7 @@ export type BrainUpdate = { field?: unknown; value?: unknown; tag?: unknown; sou
 export type BrainRow = { section_key: string; field_key: string; value: unknown; tag?: string | null; author?: string | null };
 
 export type BrainWrite = { section: string; key: string; value: unknown; tag: string; source: string | null };
-export type BrainSuggestion = { field: string; current: string; proposed: string; why: string };
+export type BrainSuggestion = { field: string; current: string; proposed: string; why: string; tag?: string | null; confidence?: number | string | null; source?: string | null };
 
 export type BrainPlan = { writes: BrainWrite[]; suggestions: BrainSuggestion[]; skipped: number };
 
