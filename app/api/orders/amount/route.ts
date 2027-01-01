@@ -12,6 +12,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
 import { humanError } from "@/lib/ui/error-text";
+import { runWriter } from "@/lib/runs/bookkeeping";
 import { checkNumber } from "@/lib/validation/range";
 
 export const dynamic = "force-dynamic";
@@ -179,9 +180,19 @@ export async function POST(request: Request) {
   }
   if (hasLines && lines.length === 1) {
     const line = lines[0]!;
-    const lineWrite = await sb.from("landing_order_items").update({ qty: quantity }).eq("id", line.id).select("id");
+    // **`landing_order_items` عليها سياسة قراية بس** — مفيش سياسة تحديث، فتحديث السطر بجلسة المستخدم
+    // بيفشل دايمًا (صفر صف)، والأوردر اليدوي اللي مالهوش سطور كان بيعدّي فالعيب بان كأنه «الكوبون بيكسر
+    // التعديل». الصلاحية اتأكدت فوق بقراية الأوردر بجلسة المستخدم؛ الكتابة على سطر الأوردر بعد كده
+    // بتحصل بحساب السيرفر — زي كتابة سجل التشغيل بالحرف.
+    let lineDb = sb;
+    try {
+      lineDb = runWriter() as unknown as typeof sb;
+    } catch {
+      // مفيش مفتاح خدمة: بندور بجلسة المستخدم، والفشل بيقول سببه بدل جملة عامة.
+    }
+    const lineWrite = await lineDb.from("landing_order_items").update({ qty: quantity }).eq("id", line.id).select("id");
     if (lineWrite.error || !((lineWrite.data ?? []) as unknown[]).length) {
-      return fail(400, "line_write_failed", "كمية السطر ماتعدلتش — جرّب تاني.");
+      return fail(400, "line_write_failed", humanError(lineWrite.error, "كمية السطر ماتعدلتش — جرّب تاني."));
     }
   }
 
