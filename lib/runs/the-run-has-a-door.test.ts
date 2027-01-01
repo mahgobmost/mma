@@ -15,9 +15,14 @@ describe("التشغيل بقى له باب واحد", () => {
   });
 
   it("بيرفض بسبب مسمّى، مش 500", () => {
-    for (const code of ["no_approved_plan", "run_in_progress", "brain_empty", "agents_missing", "not_authenticated"]) {
+    for (const code of ["no_approved_plan", "run_in_progress", "agents_missing", "not_authenticated"]) {
       expect(route).toContain(code);
     }
+    // رفض البراند برين انتقل لمكان واحد (`lib/runs/brain-readiness.ts`) عشان يتقاس ويتظبط من مكان
+    // واحد — والراوت لازم يفضل بينادي عليه، والكودين الاتنين لسه مسمّيين.
+    expect(route).toContain("brainReadiness(");
+    const readiness = read("lib/runs/brain-readiness.ts");
+    for (const code of ["brain_empty", "brain_too_thin"]) expect(readiness).toContain(code);
   });
 
   it("بيمرّر تصريح الصرف ويسجّل الاستهلاك من نفس نقطة النداء", () => {

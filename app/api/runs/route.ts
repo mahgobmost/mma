@@ -28,6 +28,7 @@ import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
 import { errorCodesOf, retryMessage, stageRefusalForUser } from "../../../lib/runs/retry-reason";
 import { lastAttempt } from "../../../lib/runs/attempts";
+import { brainReadiness } from "../../../lib/runs/brain-readiness";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { suggestionRow } from "../../../lib/runs/suggestions";
 import { honestClaims } from "../../../lib/runs/claims";
@@ -256,11 +257,20 @@ export async function POST(request: Request) {
   const brandBrain = ((brain.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string | null; source: string | null; confidence: string | null }>)
     .filter((field) => field.value !== null && field.value !== undefined && String(field.value).trim() !== "")
     .map((field) => ({ field: `${field.section_key}.${field.field_key}`, value: field.value, tag: field.tag ?? "FACT", confidence: field.confidence, source: field.source }));
-  if (brandBrain.length === 0) {
-    return NextResponse.json(
-      { ok: false, code: "brain_empty", message: "البراند برين فاضي — مفيش حاجة نبني عليها. املأ البراند برين الأول، والتشغيل بيقرا منه." },
-      { status: 409 },
-    );
+  // والبراند برين الناقص كمان: تشغيل ٢٠ مرحلة على ٣ حقول من ٩٦ مش مخرج ضعيف — مدخل غلط، والبوابات بعد
+  // كده بتقيسه كأنه عيب موديل. الرفض هنا بيقول العدد والناقص بالاسم، والرن مايتسجلش أصلًا.
+  const defs = await sb.from("brand_brain_field_defs").select("section_key,field_key,label");
+  const knownDefs = (defs.error ? [] : (defs.data ?? [])) as Array<{ section_key: string; field_key: string; label: string | null }>;
+  const known = new Set(knownDefs.map((def) => `${def.section_key}.${def.field_key}`));
+  const filledKnown = brandBrain.filter((field) => known.has(field.field));
+  const missingLabels = knownDefs.filter((def) => !filledKnown.some((field) => field.field === `${def.section_key}.${def.field_key}`)).map((def) => def.label ?? `${def.section_key}.${def.field_key}`);
+  const readiness = brainReadiness({
+    filled: known.size ? filledKnown.length : brandBrain.length,
+    total: known.size,
+    missingLabels,
+  });
+  if (!readiness.ok) {
+    return NextResponse.json({ ok: false, code: readiness.code, message: readiness.message, filled: readiness.filled, total: readiness.total, missing: readiness.missing }, { status: 409 });
   }
 
   // الخطة المعتمدة اتكتبت على براند برين معيّن. لو الحقول اتغيّرت بعده، التشغيل بيقرا نسخة قديمة —
