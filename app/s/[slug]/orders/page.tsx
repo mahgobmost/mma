@@ -41,6 +41,11 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
   const { phone: phoneRaw } = await searchParams;
   const phone = (phoneRaw ?? "").replace(/[\s-]/g, "");
   const valid = /^0?1[0-9]{9}$/.test(phone);
+  // «اتسأل» مش زي «لسه ماسألش». الفورم GET بيرجع لنفس الصفحة بالرقم في العنوان: قبل كده فاضي = نفس
+  // الصفحة بالحرف، فالزرار كان بيبان شغال ومابيعملش حاجة ومابيقولش ليه. `phone` موجود في العنوان يعني
+  // الشخص دوس فعلًا، وساعتها الرقم الغلط بيتقال تحت الحقل.
+  const asked = phoneRaw !== undefined;
+  const refusal = !asked || valid ? "" : phone ? "الرقم مش مظبوط — اكتب ١١ رقم يبدأوا بـ 01." : "اكتب رقم الموبايل اللي طلبت بيه.";
   const store = await storePage(slug);
   if (!store) return notFound();
   const { theme, brand } = store;
@@ -87,7 +92,18 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
       </p>
 
       <form action={storePath(slug, "orders")} method="get" style={{ display: "flex", gap: 8, paddingTop: 14, flexWrap: "wrap" }}>
-        <input name="phone" defaultValue={phone} placeholder="01xxxxxxxxx" inputMode="tel" aria-label="رقم الموبايل" dir="ltr" style={field} />
+        <input
+          name="phone"
+          defaultValue={phone}
+          placeholder="01xxxxxxxxx"
+          inputMode="tel"
+          aria-label="رقم الموبايل"
+          aria-invalid={refusal ? true : undefined}
+          aria-describedby={refusal ? "phone-refusal" : undefined}
+          autoFocus={refusal ? true : undefined}
+          dir="ltr"
+          style={refusal ? { ...field, border: "1px solid var(--error-line, #b42318)" } : field}
+        />
         <button
           type="submit"
           style={{
@@ -106,6 +122,11 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
         >
           اعرض طلباتي
         </button>
+        {refusal ? (
+          <p id="phone-refusal" role="alert" style={{ margin: 0, flexBasis: "100%", color: "var(--error-text, #b42318)", fontSize: 14, lineHeight: 1.8 }}>
+            {refusal}
+          </p>
+        ) : null}
       </form>
 
       {valid ? (

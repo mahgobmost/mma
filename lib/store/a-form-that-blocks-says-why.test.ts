@@ -52,3 +52,40 @@ describe("الفورم اللي بيمنع الإرسال بيقول ليه", ()
     expect(silent, `فورم بيمنع الإرسال من غير سبب:\n${silent.join("\n")}`).toEqual([]);
   });
 });
+
+/**
+ * كل فورم في المتجر، مش السلة بس.
+ *
+ * الحارس ده كان بيقرا `cart-client.tsx` لوحده، فكان بيقول «تمام» على «اعرض طلباتي» وهو بيقف ساكت:
+ * فورم GET بيرجع لنفس الصفحة بالحرف، فالزرار بيبان شغال ومابيعملش حاجة ومابيقولش ليه. حارس بيقول
+ * «كله تمام» على فورم صامت أسوأ من مفيش حارس.
+ */
+describe("كل فورم في المتجر بيقول ليه", () => {
+  /** فورمات بتقول السبب بنفسها، والسماح مكتوب بسبب مش برقم. */
+  const allowed = new Map<string, string>([
+    // بحث فاضي بيرجّع الكتالوج كله أو حالة فاضية صادقة مع اقتراحات — مش منع، فمفيش سبب يتقال.
+    ["app/s/[slug]/search/page.tsx", "البحث الفاضي بيرجّع حالة فاضية صادقة، مش بيمنع"],
+  ]);
+
+  it("مفيش فورم في المتجر بيمنع في صمت", () => {
+    const files = [...forms(join(process.cwd(), "app/s")), ...forms(join(process.cwd(), "components/store"))];
+    const silent: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      if (!source.includes("<form")) continue;
+      const key = file.slice(process.cwd().length + 1);
+      if (allowed.has(key)) continue;
+      const says = source.includes('role="alert"') || source.includes("aria-invalid");
+      if (!says) silent.push(key);
+    }
+    expect(silent).toEqual([]);
+  });
+
+  it("«اعرض طلباتي» بيفرّق بين «لسه ماسألش» و«سأل برقم غلط»", () => {
+    const page = readFileSync(join(process.cwd(), "app/s/[slug]/orders/page.tsx"), "utf8");
+    expect(page).toContain("const asked = phoneRaw !== undefined");
+    expect(page).toContain('role="alert"');
+    expect(page).toContain("aria-invalid={refusal ? true : undefined}");
+    expect(page).toContain("اكتب رقم الموبايل اللي طلبت بيه.");
+  });
+});

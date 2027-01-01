@@ -110,7 +110,9 @@ export function TrackForm({ slug, theme, currency = null }: { slug: string; them
       </form>
 
       {result.kind === "error" || result.kind === "none" ? (
-        <div style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.ink }}>
+        // الرسالة بتتقال لقارئ الشاشة كمان: «مفيش أوردر» مكتوبة في صندوق رمادي مش إعلان، ومين بيستخدم
+        // قارئ شاشة مابيعرفش إن حاجة اتقالت أصلًا.
+        <div role="alert" style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, padding: 16, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.ink }}>
           {result.message}
         </div>
       ) : null}
