@@ -264,6 +264,14 @@ function NewOrderPage() {
                           : money(shipping)}
                 </span>
               </div>
+              {/* المكونات مكتوبة قبل الإجمالي: الرقم اللي هيتحفظ لازم يبان من إيه، وإلا رقم مش مساوي
+                  لمكوناته بيتحفظ وكل تقرير بيحسبه صح وهو غلط. */}
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                <span>الحساب</span>
+                <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {draft.unit.trim() === "" ? "سعر الوحدة ناقص" : `${money(Number(draft.unit))} × ${Number.isFinite(quantity) ? Math.floor(quantity) : 1} + ${shipping === null ? "شحن غير مسجّل" : money(shipping)}`}
+                </span>
+              </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}>
                 <span style={{ fontWeight: 600 }}>الإجمالي</span>
                 <span dir="ltr" style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "var(--text-base)", fontVariantNumeric: "tabular-nums" }}>
