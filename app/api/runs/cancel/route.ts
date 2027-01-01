@@ -74,7 +74,9 @@ export async function POST(request: Request) {
     .select("id");
   if (stages.error) {
     // الرن اتقفل فعلًا؛ المرحلة محتاجة تنضيف. بنقوله بدل ما نسكت.
-    return NextResponse.json({ ok: true, canceled: row.id, stages: null, warning: `الرن اتقفل بس المراحل ماقفلتش: ${stages.error.message}` });
+    // نص القاعدة الخام مايوصلش للمستخدم: الجملة عربي، والسبب الحقيقي في اللوج.
+    console.error(`runs/cancel: stages_not_closed: ${stages.error.message} (${row.id})`);
+    return NextResponse.json({ ok: true, canceled: row.id, stages: null, warning: "الرن اتقفل، بس المراحل الشغالة ماقفلتش — جرّب تحديث الصفحة، ولو فضلت شغالة بلّغنا." });
   }
   return NextResponse.json({ ok: true, canceled: row.id, stages: (stages.data ?? []).length });
 }
