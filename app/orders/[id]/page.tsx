@@ -13,7 +13,8 @@ import { useParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { nextStatuses } from "@/lib/cod/lifecycle";
-import { collectedInput } from "@/lib/cod/collection";
+import { collectedInput, wholePounds } from "@/lib/cod/collection";
+import { moneyState } from "@/lib/validation/money-field";
 import { collectedAmountOf, isCollectedStatus, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
 import {
   NOT_RECORDED,
@@ -152,6 +153,16 @@ function OrderPage() {
   const viewerBlocked = role === "viewer";
   const collectWhy = canWriteOrders ? null : (roleWhy ?? "دورك «مشاهد»: بيقرا الأوردر ومابيغيّرش فيه. تسجيل التحصيل وتغيير الحالة للمالك والمحرر.");
   const collectOff = busy || roleLoading || !canWriteOrders;
+  // نفس قاعدة الراوت (`collectedInput`) بتتقرا هنا كمان: الحقل بيقول السبب قبل الضغط، والسيرفر بيمنعه
+  // برضه لو الشاشة اتلفّت. والتقريب (جنيه صحيح) بيتقال للمستخدم قبل الحفظ مش بعده.
+  const collectedState = moneyState(
+    collectedDraft,
+    (value) => {
+      const verdict = collectedInput(value, { total: order?.total ?? null, status: order?.status ?? "" });
+      return verdict.ok ? { ok: true } : { ok: false, message: verdict.message };
+    },
+    wholePounds,
+  );
   const [share, setShare] = useState(false);
   const [menu, setMenu] = useState<"status" | "payment" | "more" | null>(null);
   // Cancelling is money and stock moving backwards, so it asks first and records why. Every other move
@@ -914,6 +925,9 @@ function OrderPage() {
                           max={1000000}
                           value={collectedDraft}
                           onChange={setCollectedDraft}
+                          // الخطأ تحت الحقل نفسه: `-5` كانت بترفض في سطر بعيد فوق الصفحة، والمستخدم
+                          // بيشوف الخانة عادية والزرار شغال. دلوقتي الحقل بيتعلّم والزرار بيقفل بسببه.
+                          error={collectedState.issue}
                           // الافتراضي متعبّي — لازم يتحدد كله عشان أول رقم بيكتبه يستبدله بدل ما يتضاف.
                           onFocus={(e) => e.currentTarget.select()}
                           // An example, never the order's own total: a placeholder that repeats the value
@@ -921,9 +935,11 @@ function OrderPage() {
                           // while the box looked full.
                           placeholder="مثال: 250"
                           help={
-                            order.cod_collected === null
+                            // سطر التقريب الأول: الرقم اللي هيتحفظ لو مختلف عن المكتوب.
+                            (collectedState.preview ? `${collectedState.preview} · ` : "") +
+                            (order.cod_collected === null
                               ? `مش متسجل — التقارير بتحسب إجمالي الأوردر (${amountCell(order.total)}) بدلًا منه، والصافي فوق محسوب على الأساس ده. اكتب الرقم الحقيقي لو المندوب سلّم أقل. الحد الأعلى ${amountCell(order.total)}.`
-                              : `متسجل: ${amountCell(order.cod_collected)}. الحد الأعلى ${amountCell(order.total)}.`
+                              : `متسجل: ${amountCell(order.cod_collected)}. الحد الأعلى ${amountCell(order.total)}.`)
                           }
                         />
                         <div className="eo-d-notes-foot">
@@ -934,7 +950,14 @@ function OrderPage() {
                                 ? `اتحصّل ${amountCell(order.cod_collected ?? order.total)}${order.paid_at ? ` في ${new Date(order.paid_at).toLocaleDateString("ar-EG-u-nu-latn")}` : ""} — الرقم ده هو اللي التقارير بتحسبه محصّل.`
                                 : "لسه مش متحصّل. التسجيل هنا بيحوّله من «مع المندوب» لـ«متحصّل» — مش إجمالي الأوردر."}
                           </span>
-                          <button type="button" className="eo-d-btn" disabled={collectOff} title={collectWhy ?? undefined} onClick={() => void saveCollected()}>
+                          <button
+                            type="button"
+                            className="eo-d-btn"
+                            disabled={collectOff || Boolean(collectedState.issue)}
+                            title={collectedState.issue ?? collectWhy ?? undefined}
+                            data-why={collectedState.issue ?? collectWhy ?? undefined}
+                            onClick={() => void saveCollected()}
+                          >
                             سجّل التحصيل
                           </button>
                           {order.cod_collected !== null || order.payment_status === "paid" ? (
@@ -942,7 +965,9 @@ function OrderPage() {
                               التحصيل اتسجل بالغلط — ارجعه
                             </button>
                           ) : null}
-                          {collectWhy ? (
+                          {collectedState.issue ? (
+                            <span role="alert" data-why={collectedState.issue} style={{ fontSize: 12, color: "var(--destructive)" }}>{collectedState.issue}</span>
+                          ) : collectWhy ? (
                             <span data-why={collectWhy} style={{ fontSize: 12, color: "var(--text-muted)" }}>{collectWhy}</span>
                           ) : null}
                         </div>

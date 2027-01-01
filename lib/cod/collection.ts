@@ -22,7 +22,7 @@ export type CollectedCheck = { ok: true; amount: number } | { ok: false; code: s
  * hand back more than the courier ever collected. `0171_landing_orders_money_numeric.sql` widened the
  * money columns for exactly this, and one rounding function is the only rounding this file does.
  */
-function wholePounds(value: number): number {
+export function wholePounds(value: number): number {
   return roundMoney(value);
 }
 

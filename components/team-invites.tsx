@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { inviteButtonState } from "@/lib/team/invite-button";
+import { canGrantRole, grantableRoles } from "@/lib/team/roles";
 import { useTeamRole } from "@/lib/auth/role";
 import { checkInvite } from "@/lib/team/invite-check";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
@@ -33,7 +34,10 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
   const [attempted, setAttempted] = useState(false);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const [teamRole, setTeamRole] = useState("viewer");
-  const { canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
+  const { role: myRole, canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
+  // السيلكت بيعرض الأدوار اللي السيرفر هيقبلها فعلًا: المحرر مايشوفش «مالك»، لأن اختياره كان بيرجع
+  // صفر تغيير بلا كلمة — والزرار اللي بيدوس ومفيش حاجة بتحصل بيخلّي المستخدم يمشي فاكر النظام بايظ.
+  const offeredRoles = TEAM_ROLES.filter((item) => grantableRoles(myRole).includes(item.key as never));
   const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بدعوة حد";
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -75,6 +79,12 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         setError(check.message);
         return;
       }
+      // التحقق من الدور قبل الكتابة، بنفس القاعدة اللي السيرفر بينادي عليها.
+      const grant = canGrantRole(myRole, teamRole as never);
+      if (!grant.ok) {
+        setError(grant.message);
+        return;
+      }
       // `.select("id")` because a write that returns no row did not happen: row-level security refuses by
       // matching nothing and answering no error, so `if (!error)` was a save that reported success.
       const { data: inserted, error: insertError } = await supabase()
@@ -100,7 +110,12 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         return;
       }
       if (!((inserted ?? []) as unknown[]).length) {
-        setError("الدعوة ماتعملتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية دعوة على المساحة دي، أو الإيميل مرفوض.");
+        const grant = canGrantRole(myRole, teamRole as never);
+        setError(
+          grant.ok
+            ? "الدعوة ماتعملتش — مفيش صف رجع من القاعدة. إما مفيش صلاحية دعوة على المساحة دي، أو الإيميل مرفوض."
+            : grant.message,
+        );
         return;
       }
       setNote(`اتعملت دعوة لـ ${check.email} — هتفضل في «دعوات معلّقة» لحد ما تقبل.`);
@@ -184,7 +199,7 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
         </label>
         <label className="text-xs">الدور
           <select className="field-input mt-1" value={teamRole} onChange={(e) => setTeamRole(e.target.value)}>
-            {TEAM_ROLES.map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
+            {(offeredRoles.length ? offeredRoles : TEAM_ROLES.filter((role) => role.key !== "owner")).map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
           </select>
         </label>
         <button
