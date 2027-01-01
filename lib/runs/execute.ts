@@ -728,6 +728,49 @@ function withLoadedSkills(parsed: unknown, input: StageInput): unknown {
   return loaded.length ? { ...current, skills_used: loaded } : parsed;
 }
 
+/**
+ * الحقول اللي جواها ليستة، وحدها الأدنى، وشكل السطر — في مكان واحد لكل وكيل.
+ *
+ * الحارس بيقيس العدد، والتعليمة بتطلب العدد، والموديل بيكتب واحد. الطلب بعدد العناصر الناقصة هو اللي
+ * بيفرق: «كمّل» بترجّع واحد تاني، و«اكتب ٥ نداءات» بترجّع ٥.
+ */
+export const LIST_QUOTAS: Record<string, Array<{ field: string; min: number; unit: string; shape: string }>> = {
+  agent_11: [
+    { field: "messaging.cta_library", min: 6, unit: "نداء", shape: "نص النداء ← القناة ← مرحلة الوعي" },
+    { field: "messaging.faq", min: 5, unit: "سؤال", shape: "السؤال ← الرد" },
+  ],
+};
+
+/** سطور قيمة حقل ليستة داخل `brand_brain_updates`. */
+export function listValueOf(output: unknown, field: string): string[] {
+  const updates = (output as { brand_brain_updates?: Array<{ field?: unknown; value?: unknown }> } | null)?.brand_brain_updates ?? [];
+  const row = updates.find((update) => String(update?.field ?? "") === field);
+  const value = row?.value;
+  if (Array.isArray(value)) return value.map((line) => String(line ?? "").trim()).filter(Boolean);
+  return String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+/** بيكتب السطور في نفس الحقل، وبيضيف الحقل لو الموديل ماكتبهوش خالص. */
+export function withListValue(output: unknown, field: string, lines: string[]): unknown {
+  const object = output as { brand_brain_updates?: Array<{ field?: unknown; value?: unknown }> } | null;
+  if (!object || typeof object !== "object") return output;
+  const updates = Array.isArray(object.brand_brain_updates) ? [...object.brand_brain_updates] : [];
+  const at = updates.findIndex((update) => String(update?.field ?? "") === field);
+  const row = { field, value: lines.join("\n"), tag: "INFERENCE", source: "المرحلة اللي بتبني الحقل ده" };
+  if (at >= 0) updates[at] = { ...updates[at], value: lines.join("\n") };
+  else updates.push(row);
+  return { ...object, brand_brain_updates: updates };
+}
+
+/** السطور من رد نصي: من غير أسوار، ومن غير ترقيم، ومن غير علامات تنصيص حوالين السطر. */
+export function linesFromText(text: string): string[] {
+  return String(text ?? "")
+    .replace(/```[a-z]*/gi, " ")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*[-*\u2022]\s*/, "").replace(/^\s*\d+[.)]\s*/, "").replace(/^["'«]|["'»]$/g, "").trim())
+    .filter((line) => line.length > 1);
+}
+
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
@@ -1219,6 +1262,54 @@ export async function executeStage(
       const v3 = validateOutput(parsed);
       const t3 = selfTest(parsed);
       errors = !v3.ok || !t3.passed ? [...v3.errors, ...t3.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+    }
+  }
+
+  // الحقول اللي جواها ليستة: الموديل بيكتب واحد ويسكت، والبوابة بترفض العدد. نفس اللي حصل في
+  // `recommendations` واتحل بدفعات — بس هنا الحقل جوه `brand_brain_updates` مش صف في قايمة.
+  //
+  // الكوتة **معلنة** في مكان واحد لكل وكيل، والمحرك بيقراها: حد أدنى + شكل السطر. أي حقل ليستة جديد
+  // بيتظبط بسطر هنا، مش بكود جديد لكل حقل — وكل مرة كان بيحصل واحد ورا التاني (`cta_library`، `faq`).
+  if (parsed !== null && input.agentKey) {
+    const quotas = LIST_QUOTAS[input.agentKey] ?? [];
+    for (const quota of quotas) {
+      const current = listValueOf(parsed, quota.field);
+      let lines = current;
+      // دورتين بس: طلب العناصر الناقصة بعددها، وبعدها وقوف بسبب مكتوب بدل ما نحرق توكِنز في محاولة فاشلة.
+      for (let round = 0; round < 2 && lines.length < quota.min; round += 1) {
+        const need = quota.min - lines.length;
+        const ask = [
+          `اكتب ${need} ${quota.unit} ${quota.unit === "سؤال" ? "جديد" : "جديدة"} بس — مفيش أي كلام تاني، ومفيش شرح.`,
+          `كل ${quota.unit} في سطر لوحده بالشكل: ${quota.shape}`,
+          lines.length ? "اللي كتبته بالفعل — ممنوع تكراره:" : "",
+          ...lines.map((line) => `- ${line}`),
+          "رجّع السطور الجديدة بس.",
+        ].filter(Boolean).join("\n");
+        const started = Date.now();
+        try {
+          const more = await deps.provider.generate({ system: ask, prompt: buildUserPrompt(input), maxTokens: 1200 }, permit.permit);
+          tokensIn += more.tokensIn;
+          tokensOut += more.tokensOut;
+          const fresh = linesFromText(more.text).filter((line) => !lines.includes(line));
+          calls.push({ kind: "writer", round: 5 + round, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - started, outcome: fresh.length ? "ok" : "parse_error", errorText: fresh.length ? null : "list_top_up_empty", ...rawOf(more.text) });
+          if (!fresh.length) break;
+          lines = [...lines, ...fresh];
+          parsed = withListValue(parsed, quota.field, lines);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          calls.push({ kind: "writer", round: 5 + round, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - started, outcome: "http_error", errorText: message.slice(0, 300), ...rawOf(null) });
+          break;
+        }
+      }
+      if (lines.length < quota.min && typeof console !== "undefined") {
+        console.error("[quota] list still short", { agentKey: input.agentKey, field: quota.field, have: lines.length, need: quota.min });
+      }
+    }
+    if (quotas.length) {
+      const v = validateOutput(parsed);
+      const t = selfTest(parsed);
+      if (!v.ok || !t.passed) errors = [...v.errors, ...t.failures];
+      else errors = stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
     }
   }
 
