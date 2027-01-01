@@ -115,6 +115,9 @@ export default function CartClient({
   // disabled button with no sentence under it is a dead end on the step where the shopper has already
   // decided to buy.
   const [missing, setMissing] = useState<string | null>(null);
+  // سبب منع الشحن لمحافظة مختارة: بيتقال تحت خانة المحافظة نفسها، لأن «مش بنوصّل هناك» جنب الاسم في
+  // القايمة بيبان كأنه معلومة عادية، والزرار كان بيبان كأنه مابيعملش حاجة.
+  const [govNote, setGovNote] = useState<string | null>(null);
   // الحقل الناقص بيتعمله scroll ويتعلم عليه — الحقل اللي تحت الشاشة على موبايل، الزرار اللي «مابيعملش حاجة»
   // كان بيرجع لنفس الحقل اللي المستخدم مش شايفه.
   const nameRef = useRef<HTMLInputElement | null>(null);
@@ -439,6 +442,14 @@ export default function CartClient({
           setNote(`${message} — شيلنا الكود من الخانة، جرّب «راجع الأوردر» تاني.`);
           goTo(2);
         } else {
+          // محافظة مش متسعّرة: السبب بيتحط تحت خانتها والزرار بيعمل حاجة ظاهرة. قبل كده كان بيقول
+          // «مش بنوصّل هناك» جنب الاسم في القايمة، والزرار يفضل ساكت تمامًا.
+          if (code === "no_rate" || code === "shop_not_priced") {
+            setGovNote(message);
+            setQuote(null);
+            govRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+            govRef.current?.focus({ preventScroll: true });
+          }
           setNote(message);
         }
         return;
@@ -779,7 +790,7 @@ export default function CartClient({
             </div>
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
-              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); setMissing(null); }} ref={govRef} aria-invalid={missing === "المحافظة"} style={missing === "المحافظة" ? { ...input, borderColor: "#b42318" } : input} data-cart-gov>
+              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); setMissing(null); setGovNote(null); }} ref={govRef} aria-invalid={missing === "المحافظة"} style={missing === "المحافظة" ? { ...input, borderColor: "#b42318" } : input} data-cart-gov>
                 <option value="">اختار المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
@@ -788,6 +799,7 @@ export default function CartClient({
                 ))}
               </select>
               {missing === "المحافظة" ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اختار المحافظة`}</span> : null}
+              {govNote ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-gov-note>{govNote}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="ad">العنوان</label>

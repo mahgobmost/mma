@@ -17,6 +17,7 @@ import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
 import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation";
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
+import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -93,7 +94,10 @@ export async function POST(request: Request) {
     // The shopper is not the merchant: «تتضاف من إعدادات الشحن» is an instruction to somebody who has
     // settings, and the person reading this has none. The shop simply does not reach that place yet, and
     // says so in a sentence a customer can act on.
-    return fail(422, "no_rate", `We don\u2019t ship to ${governorate} yet \u2014 message us and we\u2019ll sort it.`);
+    // الرسالة من `lib/store/no-rate-is-two-different-things.ts`، مش مكتوبة هنا: كانت إنجليزي في راوت
+    // عربي، والفرق بين «المتجر لسه محددش سعر» و«مش بنوصّل هناك» هو اللي بيقول للعميل يعمل إيه.
+    const refusal = rateRefusal(governorate, rates);
+    return fail(422, refusal.code, refusal.message);
   }
 
   // A line the shop cannot sell is refused with its own number. `priceCart` clamps — a zero line is
