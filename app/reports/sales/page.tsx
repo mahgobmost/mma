@@ -4,6 +4,7 @@
 // كل رقم على الشاشة جاي من `/api/reports/sales`: نفس المصدر للجدول وللـCSV، فالتقرير اللي بيتنزّل هو
 // التقرير اللي على الشاشة. الفترة بتتقرا من الـURL (من/إلى) عشان «مبيعات آخر 30 يوم» يبقى لينك يتبعت،
 // والأرقام لاتينية بفواصل زي باقي الشاشات. اليوم اللي مفيش فيه أوردرات مش بيتحسب صفر — مش موجود خالص.
+import { moneyLabel, moneyNote } from "@/lib/reports/money-labels";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
@@ -224,7 +225,12 @@ function ReportView() {
         {state === "ready" && report && totals && !empty ? (
           <>
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
-              <Card title="المبيعات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.revenue)}</div></Card>
+              <Card title={moneyLabel("ordersValue")}>
+                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.revenue)}</div>
+                {/* قيمة الطلبات مش فلوس: 11 أوردر غير مدفوعين بيعملوا 7,078 جنيه، والمقبوض صفر. */}
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>{moneyNote("ordersValue")}</div>
+              </Card>
+              <Card title={moneyLabel("collected")}><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.deliveredRevenue)}</div></Card>
               <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
               <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
               <Card title="الشحن المحصّل">
@@ -237,7 +243,7 @@ function ReportView() {
                   </div>
                 ) : null}
               </Card>
-              <Card title="اتسلّم فعلاً (الصافي)">
+              <Card title={moneyLabel("net")}>
                 <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
                   {totals.netCollected === null ? NOT_RECORDED : money(totals.netCollected)}
                 </div>
@@ -262,7 +268,7 @@ function ReportView() {
                 columns={[
                   { key: "day", label: "اليوم", render: (row: Bucket & { id: string }) => readDay(row.key) },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={dayRows}
                 empty={<EmptyState art="orders" title="مفيش أيام" description="مفيش أوردرات في الفترة دي." />}
@@ -274,7 +280,7 @@ function ReportView() {
                 columns={[
                   { key: "gov", label: "المحافظة", render: (row: Bucket & { id: string }) => row.label },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={govRows}
                 empty={<EmptyState art="orders" title="مفيش محافظات" description="مفيش أوردرات في الفترة دي." />}
@@ -309,7 +315,7 @@ function ReportView() {
                 columns={[
                   { key: "product", label: "المنتج", render: (row: Bucket & { id: string }) => row.label },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={productRows}
                 empty={<EmptyState art="orders" title="مفيش منتجات" description="مفيش أوردرات في الفترة دي." />}
@@ -321,7 +327,7 @@ function ReportView() {
                 columns={[
                   { key: "source", label: "المصدر", render: (row: Bucket & { id: string }) => row.label },
                   { key: "orders", label: "أوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => row.orders.toLocaleString("en-US") },
-                  { key: "revenue", label: "مبيعات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end" as const, render: (row: Bucket & { id: string }) => money(row.revenue) },
                 ]}
                 rows={sourceRows}
                 empty={<EmptyState art="orders" title="مفيش مصادر" description="مفيش أوردرات في الفترة دي." />}

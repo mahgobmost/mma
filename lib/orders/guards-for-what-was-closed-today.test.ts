@@ -26,7 +26,11 @@ describe("حراس الأربعة", () => {
   it("كارت التحصيل مايكرّرش الرقم: الرقم فوق، والشرح من غيره", () => {
     const dashboard = read("app/dashboard/page.tsx");
     // المبلغ كان بيتكتب مرتين (القيمة + أول السطر). السطر بقى شرح: عدد الأوردرات ومع المندوب والمردود.
-    const note = dashboard.slice(dashboard.indexOf('label="متحصّل فعلًا"'), dashboard.indexOf('label="متحصّل فعلًا"') + 700);
+    // الاسم بقى من `lib/reports/money-labels.ts` (كارت «الفلوس اللي دخلت»)، والقاعدة زي ما هي:
+    // الرقم فوق، والشرح من غيره.
+    const at = dashboard.indexOf('moneyLabel("collected")');
+    expect(at).toBeGreaterThan(-1);
+    const note = dashboard.slice(at, at + 700);
     expect(note).not.toContain("collectedGross");
     expect(note).toContain("أوردر متحصّل في الفترة");
   });

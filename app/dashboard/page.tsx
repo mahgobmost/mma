@@ -12,6 +12,7 @@ import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSte
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
+import { moneyLabel } from "@/lib/reports/money-labels";
 import { collectedAmountOf, isCollectedStatus, isLostStatus, isPaid, netCollected, paidRevenue, withCourierRevenue } from "@/lib/cod/revenue";
 import { salesTotals } from "@/lib/dashboard/sales";
 import { boardSignature } from "@/lib/dashboard/board-signature";
@@ -207,6 +208,8 @@ export default function DashboardPage() {
       withCourier: withCourier.value,
       withCourierOrders: withCourier.orders,
       refunded: money.refunded,
+      net: money.net,
+      refundsUnknown: money.refunded === null || refunds === null,
       collectedCount,
       today,
       noLanding: sales.noLanding,
@@ -435,16 +438,16 @@ export default function DashboardPage() {
                   second, unexplained total in the same card. */}
               <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note="من أول الشهر لحد دلوقتي" />
               <Stat
-                label="إجمالي المبيعات"
+                label={moneyLabel("ordersValue")}
                 value={stats ? money(stats.sales.revenue) : DASH}
                 note={
                   stats
-                    ? `${stats.sales.priced} أوردر بسعر من ${stats.count} في الفترة — من غير الملغي والمرتجع${stats.sales.lostOrders > 0 ? ` · ${stats.sales.lostOrders} أوردر ملغي/مرتجع بقيمة ${money(stats.sales.lostValue)} مش محسوبين` : ""}`
+                    ? `${stats.sales.priced} أوردر بسعر من ${stats.count} في الفترة — من غير الملغي والمرتجع. دي قيمة الطلبات، مش فلوس مقبوضة — الفلوس اللي دخلت في الكارت اللي جانبها.${stats.sales.lostOrders > 0 ? ` · ${stats.sales.lostOrders} أوردر ملغي/مرتجع بقيمة ${money(stats.sales.lostValue)} مش محسوبين` : ""}`
                     : undefined
                 }
               />
               <Stat
-                label="متحصّل فعلًا"
+                label={moneyLabel("collected")}
                 value={stats ? money(stats.collected) : DASH}
                 // الرقم فوق هو الرقم. السطر ده كان بيبدأ بنفس المبلغ («414 ج.م محصّل من 1 أوردر») فالكارت
                 // بيقول الرقم مرتين، وفي حالة الصفر بيبقى «— — محصّل من 0 أوردر». الشرح بس، بلا رقم مكرر.
@@ -459,6 +462,12 @@ export default function DashboardPage() {
                 }
               />
               <Stat
+                label={moneyLabel("net")}
+                value={stats ? money(stats.net) : DASH}
+                // دخل − مرتجع. الرقم ده هو اللي يتحسب «إيراد»؛ «قيمة الأوردرات» فوق مش فلوس.
+                note={stats ? (stats.refundsUnknown ? "المرتجعات مش مقروءة، فالصافي مش معروف" : `الفلوس اللي دخلت ${money(stats.collected)} − مردود ${money(stats.refunded)}`) : undefined}
+              />
+              <Stat
                 label="متوسط الأوردر"
                 value={stats && stats.sales.average !== null ? money(stats.sales.average) : DASH}
                 note={stats ? (stats.sales.average === null ? "مفيش أوردر بسعر في الفترة" : "المبيعات ÷ الأوردرات اللي بسعر — من غير الملغي والمرتجع") : undefined}
@@ -466,12 +475,12 @@ export default function DashboardPage() {
               <Stat label="لاندنجات" value={stats ? String(stats.byLanding.length) : DASH} note="جابت أوردر في الفترة" />
             </div>
 
-            <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وعدد أوردراته وإيراده في الفترة. العدد كل الأوردرات اللي جت منه، والإيراد من غير الملغي والمرتجع.">
+            <Card title="اللاندنجات اللي جابت أوردرات" description="كل لاندنج وعدد أوردراته وقيمة أوردراته في الفترة. العدد كل الأوردرات اللي جت منه، والقيمة من غير الملغي والمرتجع.">
               <Table
                 columns={[
                   { key: "landing", label: "المصدر", render: (row) => <span style={{ fontSize: "var(--text-13)", color: "var(--text-primary)" }}>{landingNames[row.id] ?? "صفحة من غير اسم"}</span> },
                   { key: "count", label: "أوردرات", align: "end" },
-                  { key: "revenue", label: "إيراد", align: "end", render: (row) => (row.revenue ? money(row.revenue) : DASH) },
+                  { key: "revenue", label: "قيمة الأوردرات", align: "end", render: (row) => (row.revenue ? money(row.revenue) : DASH) },
                 ]}
                 rows={stats ? stats.byLanding.map(([landing, row]) => ({ id: landing, count: row.count, revenue: row.revenue })) : []}
                 empty={<EmptyState title="مفيش أوردرات في الفترة دي" description="الأرقام هتظهر أول ما يوصل أول أوردر حقيقي." />}

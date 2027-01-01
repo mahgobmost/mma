@@ -158,7 +158,7 @@ export async function GET(request: Request) {
   // shop and no number on this report subtracted it, so a fully returned order was still revenue here.
   const refundRead = await sb
     .from("store_returns")
-    .select("amount")
+    .select("order_id,amount")
     .eq("workspace_id", workspace.id)
     .eq("status", "refunded")
     .gte("refunded_at", from.toISOString())
@@ -166,8 +166,16 @@ export async function GET(request: Request) {
   // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
   const refunds = refundRead.error ? null : refundedSum((refundRead.data ?? []) as RefundRow[]);
 
+  // التصدير بيطلع الأربع خانات بأسمائها لكل أوردر، عشان اللي بيفتح الملف في إكسل يجمعها بنفسه:
+  // قيمة الأوردر · المحصّل · المرتجع · الصافي. عمود «الإجمالي» لوحده كان بيتقرا «إيراد» وهو مش فلوس دخلت.
+  const refundedByOrder = new Map<string, number>();
+  for (const r of (refundRead.data ?? []) as Array<{ order_id: string | null; amount: number | null }>) {
+    if (!r.order_id || r.amount === null) continue;
+    refundedByOrder.set(r.order_id, (refundedByOrder.get(r.order_id) ?? 0) + Number(r.amount));
+  }
+
   if (url.searchParams.get("format") === "csv") {
-    const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "الإجمالي", "الشحن", "المصدر"];
+    const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "قيمة الأوردر", "المحصّل", "المرتجع", "الصافي", "الشحن", "المصدر"];
     const lines = [header.join(",")];
     for (const row of rows) {
       lines.push(
@@ -180,6 +188,13 @@ export async function GET(request: Request) {
           orderStateOf(row.status).label,
           paymentStateOf(row.payment_status).label,
           row.total ?? "",
+          // المحصّل: الرقم المسجّل فعلًا، مش الإجمالي. لو مش مسجّل يفضل فاضي — مش صفر.
+          row.collected ?? "",
+          refundedByOrder.get(row.id) ?? "",
+          // الصافي = المحصّل − المرتجع. مش معروف يفضل فاضي.
+          row.collected === null || row.collected === undefined
+            ? ""
+            : Number(row.collected) - (refundedByOrder.get(row.id) ?? 0),
           row.shipping ?? "",
           row.campaign_source ?? row.source ?? "",
         ]

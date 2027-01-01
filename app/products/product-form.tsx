@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseMoney } from "@/lib/store/price";
 import { moneyState } from "@/lib/validation/money-field";
+import { firstAmbiguousField, readMoneyInput } from "@/lib/products/money-fields";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
@@ -182,20 +183,14 @@ export default function ProductForm({
     const problems: Record<string, string> = {};
     const numbers: Record<string, number | null> = {};
     const read = (key: string, label: string, raw: string) => {
-      if (!raw.trim()) {
-        numbers[key] = null;
+      // رقم غامض (`1.200`) مابيتحفظش: السؤال تحت الحقل وزرار الحفظ مقفول، والحفظ نفسه بيقف هنا كمان
+      // عشان مايبقاش فيه طريق تاني يعدّي بـ1.2 على منتج بـ1200.
+      const result = readMoneyInput(raw, label);
+      if (result.problem) {
+        problems[key] = result.problem;
         return;
       }
-      const value = parseMoney(raw);
-      if (value === null) {
-        problems[key] = `${label} مش رقم — اكتبه 349، والفواصل والفاصلة العربية بتتقبل.`;
-        return;
-      }
-      if (value < 0) {
-        problems[key] = `${label} مش ممكن يكون بالسالب.`;
-        return;
-      }
-      numbers[key] = value;
+      numbers[key] = result.value;
     };
     read("price", "السعر", price);
     read("salePrice", "قبل الخصم", salePrice);
@@ -251,6 +246,13 @@ export default function ProductForm({
 
   // السعر من نفس الحقل الموحّد: الغموض بيتسأل، والرفض بيتقال، واللي هيتحفظ بيتعرض.
   const priceState = moneyState(price);
+  // رقم غامض في أي حقل مبلغ بيقفل الحفظ — السبب مكتوب، مش زرار ساكت.
+  const ambiguousField = firstAmbiguousField([
+    ["السعر", price],
+    ["قبل الخصم", salePrice],
+    ["تنبيه المخزون", lowStockAt],
+    ...(hasOptions || !tracked ? [] : ([["الكمية", stock]] as Array<[string, string]>)),
+  ]);
 
   return (
     <Modal
@@ -260,13 +262,17 @@ export default function ProductForm({
       footer={
         <>
           <Button kind="tertiary" size="sm" onClick={onClose}>إلغاء</Button>
-          <Button size="sm" loading={busy} onClick={() => void save()} disabled={!name.trim() || uploading}>
+          <Button size="sm" loading={busy} onClick={() => void save()} disabled={!name.trim() || uploading || Boolean(ambiguousField)}>
             {product ? "احفظي التعديل" : "أضيفي المنتج"}
           </Button>
           {/* زرار مقفول لازم يقول ليه على الشاشة، مش في `title` بس: على الموبايل مفيش hover. */}
-          {!name.trim() || uploading ? (
+          {!name.trim() || uploading || ambiguousField ? (
             <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }} data-why>
-              {uploading ? "بنرفع الصورة الأول…" : "اكتبي اسم المنتج الأول عشان الزرار يفتح."}
+              {uploading
+                ? "بنرفع الصورة الأول…"
+                : ambiguousField
+                  ? `«${ambiguousField}» فيه رقم غامض — اختار الرقم الصح من الزرارين تحته عشان الزرار يفتح.`
+                  : "اكتبي اسم المنتج الأول عشان الزرار يفتح."}
             </span>
           ) : null}
         </>
