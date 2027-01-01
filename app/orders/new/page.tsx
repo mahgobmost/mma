@@ -230,10 +230,19 @@ function NewOrderPage() {
                 الأوردر بيحتاج صلاحية تعديل على المتجر. اطلب من المالك يديك دور محرر، وبعدها الزرار بيفتح.
               </Banner>
             )}
-            <div>
-              <Button loading={busy} disabled={roleLoading || !canEdit} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => void save()}>
-                سجّل الأوردر
-              </Button>
+            <div style={{ display: "grid", gap: 6 }}>
+              <div>
+                <Button loading={busy} disabled={roleLoading || !canEdit} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => void save()}>
+                  سجّل الأوردر
+                </Button>
+              </div>
+              {/* السبب مكتوب جنب الزرار، مش في `title` بس: على الموبايل مفيش hover، وقارئ الشاشة
+                  مابيقراش العنوان. الحقول نفسها بتفضل ظاهرة (المشاهد يشوف الشكل) — اللي مقفول هو الكتابة. */}
+              {!roleLoading && !canEdit ? (
+                <span data-why={roleWhy ?? "دورك مشاهد — قراءة بس"} style={{ fontSize: "var(--text-12)", color: "var(--text-secondary)" }}>
+                  {roleWhy ?? "دورك مشاهد — قراءة بس. تسجيل الأوردر محتاج صلاحية تعديل على المتجر."}
+                </span>
+              ) : null}
             </div>
           </div>
           </div>
