@@ -31,8 +31,6 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "app/api/store/cart/route.ts": "public storefront cart: same rule",
   "app/api/store/review/route.ts": "public storefront review: same rule",
   "app/api/store/track/route.ts": "public order tracking: slug -> landing page row -> workspace",
-  // أسماء المتاجر الشغّالة، عشان البوابة ترد 404 على متجر مش موجود. أسماء بس — مفيش صف تاجر ولا بياناته.
-  "app/api/store/live-slugs/route.ts": "live store slugs for the 404 gate: names only, no tenant row",
   "app/api/storefront/maintenance/preview/route.ts": "maintenance key link: slug -> page row -> cookie, no tenant data returned",
   "app/l/[id]/route.ts": "public landing page by id or slug; serves published HTML only",
   "lib/landing/sitemap-entries.ts": "public sitemap: published pages only",

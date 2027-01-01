@@ -26,14 +26,27 @@ export const config = { matcher: ["/api/:path*", "/s/:path*"] };
 const LIVE_SLUGS_TTL_MS = 5 * 60 * 1000;
 let liveSlugs: { at: number; slugs: Set<string> } | null = null;
 
-async function knownSlugs(origin: string): Promise<Set<string> | null> {
+/**
+ * المتاجر اللي ليها صفحة شغّالة — قراية واحدة على القاعدة، وذاكرة خمس دقايق على الـisolate.
+ *
+ * النسخة الأولى كانت بتجيب القايمة من راوت داخلي بـ`fetch` على نفس الأصل: النداء ده بيرجع فاضي من
+ * جوه الـworker (مقيس: الراوت نفسه بيرجّع 200 و20+ اسم، والـmiddleware بيرجّع 200 لمتجر مش موجود)،
+ * فالقرار كان دايمًا «مش عارف» والطلب بيعدّي. القراية المباشرة بتشيل الوسيط.
+ *
+ * الفشل = «مش عارف» = الطلب بيعدّي زي النهاردة (مابنحوّلش متجر شغّال لـ404 بسبب قراية فشلت).
+ */
+async function knownSlugs(): Promise<Set<string> | null> {
   if (liveSlugs && Date.now() - liveSlugs.at < LIVE_SLUGS_TTL_MS) return liveSlugs.slugs;
   try {
-    const answer = await fetch(new URL("/api/store/live-slugs", origin), { headers: { "x-store-probe": "1" } });
-    if (!answer.ok) return liveSlugs?.slugs ?? null;
-    const body = (await answer.json()) as { ok?: boolean; slugs?: unknown };
-    if (body.ok !== true || !Array.isArray(body.slugs)) return liveSlugs?.slugs ?? null;
-    const slugs = new Set(body.slugs.map((value) => String(value)));
+    const { publicReader } = await import("./lib/landing/public-reader");
+    const read = await publicReader()
+      .from("landing_pages")
+      .select("body->>slug")
+      .is("archived_at", null)
+      .not("body->>slug", "is", null)
+      .limit(2000);
+    if (read.error || !read.data) return liveSlugs?.slugs ?? null;
+    const slugs = new Set(((read.data ?? []) as Array<{ slug?: string | null }>).map((row) => String(row.slug ?? "").trim()).filter(Boolean));
     liveSlugs = { at: Date.now(), slugs };
     return slugs;
   } catch {
@@ -65,7 +78,7 @@ export async function middleware(request: NextRequest) {
     // جذر المتجر: اسم مش في القايمة = لينك ميت = 404 حقيقي. القايمة مش عارفاها؟ الطلب بيعدّي.
     const slug = decodeURIComponent(segments[1] ?? "").trim();
     if (slug && !first) {
-      const slugs = await knownSlugs(request.nextUrl.origin);
+      const slugs = await knownSlugs();
       if (slugs && !slugs.has(slug)) {
         const url = request.nextUrl.clone();
         url.pathname = `/s/${slug}/__not_found`;

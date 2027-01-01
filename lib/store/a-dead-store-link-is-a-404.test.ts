@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const middleware = readFileSync("middleware.ts", "utf8");
-const route = readFileSync("app/api/store/live-slugs/route.ts", "utf8");
 
 describe("لينك المتجر الميت", () => {
   it("البوابة بتقرا أسماء المتاجر", () => {
-    expect(middleware).toContain("/api/store/live-slugs");
+    // قراية مباشرة من القاعدة، مش fetch داخلي (النداء الداخلي بيرجع فاضي من جوه الـworker).
+    expect(middleware).toContain("publicReader");
+    expect(middleware).not.toContain("/api/store/live-slugs");
     expect(middleware).toContain("knownSlugs(");
   });
   it("اسم مش في القايمة = rewrite بحالة 404", () => {
@@ -18,10 +19,8 @@ describe("لينك المتجر الميت", () => {
     expect(middleware).toContain("return liveSlugs?.slugs ?? null;");
     expect(middleware).toMatch(/if \(slugs && !slugs\.has\(slug\)\)/);
   });
-  it("الراوت بيرجّع أسماء بس، والفشل مش «مفيش متاجر»", () => {
-    expect(route).toContain("slugs");
-    expect(route).toContain('code: "read_failed"');
-    expect(route).not.toContain("phone");
-    expect(route).not.toContain("email");
+  it("القراية من الجدول بتحترم المؤرشف", () => {
+    expect(middleware).toContain('is("archived_at", null)');
+    expect(middleware).toContain("limit(2000)");
   });
 });

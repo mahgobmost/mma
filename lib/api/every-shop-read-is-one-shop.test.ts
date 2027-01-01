@@ -26,8 +26,6 @@ const PUBLIC = new Set([
   "app/api/landing/order/route.ts",
   // مفتاح وضع الصيانة: مساحته جاية من الـslug نفسه، والرد مابيكشفش غير «المفتاح صح ولا لأ».
   "app/api/storefront/maintenance/preview/route.ts",
-  // قايمة أسماء المتاجر الشغّالة: أسماء بس، مفيش أي بيانات مساحة، والبوابة هي اللي بتقراها.
-  "app/api/store/live-slugs/route.ts",
 ]);
 
 function files(dir: string): string[] {
