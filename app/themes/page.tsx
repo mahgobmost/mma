@@ -504,8 +504,10 @@ export default function ThemesPage() {
                 a blank tab reads as «the shop was deleted», and the merchant has nothing to click. With no
                 published slug the button is disabled and says why, instead of disappearing or opening
                 nothing. */}
+            {/* نفس التاب: تاب جديد من هنا كان بيطلع فاضي (`about:blank`) في جزء من المحاولات، والزرار
+                اللي بيفتح تاب فاضي أسوأ من زرار بينقلك. */}
             {slug ? (
-              <a href={`/s/${slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }} data-open-store>
+              <a href={`/s/${slug}`} rel="noopener" style={{ textDecoration: "none" }} data-open-store>
                 <Button kind="secondary" size="sm">افتحي المتجر ↗</Button>
               </a>
             ) : (
@@ -561,7 +563,7 @@ export default function ThemesPage() {
         {note ? <Banner tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
         {note && note.startsWith("الثيم بقى") && page?.slug ? (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a href={`/s/${page.slug}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+            <a href={`/s/${page.slug}`} rel="noopener" style={{ textDecoration: "none" }}>
               <Button size="sm">شوف المتجر ↗</Button>
             </a>
             {lastPublished && lastPublished !== chosen ? (
@@ -627,8 +629,7 @@ export default function ThemesPage() {
                     {page?.slug ? (
                       <a
                         href={`/s/${page.slug}?theme=${id}`}
-                        target="_blank"
-                        rel="noreferrer"
+                        rel="noopener"
                         onClick={(event) => event.stopPropagation()}
                         style={{ textAlign: "center", textDecoration: "none", background: "var(--surface-card)", color: "var(--text-primary)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "9px 12px", fontWeight: 700, fontSize: 13 }}
                       >

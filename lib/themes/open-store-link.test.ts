@@ -10,9 +10,12 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(join(process.cwd(), "app/themes/page.tsx"), "utf8");
 
 describe("افتحي المتجر", () => {
-  it("لينك حقيقي، مش window.open", () => {
+  it("لينك حقيقي، مش window.open — وفي نفس التاب", () => {
     expect(source).not.toContain("window.open(");
-    expect(source).toMatch(/<a href=\{`\/s\/\$\{slug\}`\} target="_blank" rel="noreferrer"/);
+    // كان `target="_blank"`: تاب جديد من غير أي ضمان إنه هيلاقي صفحة، واتقاس على الحي إنه طلع فاضي
+    // (`about:blank`) في ٣ محاولات من ٥. اللينك الحقيقي في نفس التاب مابيطلعش فاضي أبدًا.
+    expect(source).toMatch(/<a href=\{`\/s\/\$\{slug\}`\} rel="noopener"/);
+    expect(source).not.toContain('target="_blank"');
   });
 
   it("من غير لينك منشور: الزرار مقفول ومكتوب السبب", () => {
