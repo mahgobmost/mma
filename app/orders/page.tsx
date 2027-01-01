@@ -114,6 +114,8 @@ function OrdersDesk() {
   const [rows, setRows] = useState<OrderRow[]>([]);
   // `null` = مفيش عدّ: الشاشة في حالة خطأ أو في أول تحميل. الصفر عدّ حقيقي، والاتنين مش حاجة واحدة.
   const [total, setTotal] = useState<number | null>(null);
+  /** عدد الأوردرات المؤرشفة في نفس المتجر — بيتقال جنب العدّاد عشان «15 من 15» مايبقاش قص صامت. */
+  const [archivedTotal, setArchivedTotal] = useState<number | null>(null);
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(0);
   // Newest first is what the desk opens on; the date column flips it, the way the reference's does.
@@ -216,6 +218,15 @@ function OrdersDesk() {
       }
       if (mine !== loadSeq.current) return;
       const body = (data ?? {}) as { total?: number; rows?: OrderRow[] };
+      // الأرشيف مش ضايع: تاب «المؤرشف» بيقراه، والعدّاد هنا بيقول كام واحد فيه. من غير الرقم ده، تاجر
+      // شايف «15 من 15» وعنده 64 أوردر بيفتكر إن النظام ضيّع 49.
+      if (tab !== "archived") {
+        const archivedRead = await supabase().rpc("orders_page", { p_tab: "all", p_search: "", p_limit: 1, p_offset: 0, p_sort: sort, p_archived: true, p_workspace_id: roleWorkspace });
+        const archivedTotal = archivedRead.error ? null : ((archivedRead.data ?? {}) as { total?: number }).total;
+        setArchivedTotal(typeof archivedTotal === "number" ? archivedTotal : null);
+      } else {
+        setArchivedTotal(null);
+      }
       setError("");
       const pageRows = body.rows ?? [];
       setRows(pageRows);
@@ -1144,6 +1155,7 @@ function OrdersDesk() {
             {/* وأنا بقرا، «0-0 من 0» مش حالة — دي قراية لسه ماتعملتش. الشاشة بتقول «بيحمّل» لحد ما
                 الرقم يوصل، بدل ما تقول للتاجر إن عنده صفر أوردر. */}
             {loading ? "بيحمّل…" : total === null ? "العدّ مش متاح" : `${firstShown}-${lastShown} من ${total}`}
+            {!loading && tab !== "archived" && archivedTotal ? ` · ${archivedTotal.toLocaleString("en-US")} مؤرشف في تاب «المؤرشف»` : ""}
           </span>
           <div className="eo-pages">
             <button type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>

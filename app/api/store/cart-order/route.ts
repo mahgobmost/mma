@@ -31,8 +31,8 @@ export const dynamic = "force-dynamic";
 // the same thing on purpose — a replacement, a gift — is a new order.
 const RECENT_ORDER_MS = 15 * 60 * 1000;
 
-function fail(status: number, code: string, message: string) {
-  return NextResponse.json({ ok: false, code, message }, { status });
+function fail(status: number, code: string, message: string, extra?: Record<string, unknown>) {
+  return NextResponse.json({ ok: false, code, message, ...(extra ?? {}) }, { status });
 }
 
 export async function POST(request: Request) {
@@ -89,8 +89,27 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle();
   if (page.error) return fail(400, "store_read_failed", humanWriteError(page.error));
-  const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
-  if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
+  let row = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates } } } | null;
+  // اللينك ممكن يكون في العمود `slug` (0133) مش جوّه `body`. المتجر اللي اتنشر بالمسار التاني كان بياخد
+  // 404 من هنا ويفتح عادي من `/s/<slug>` — قارئين لحقيقة واحدة بشكلين.
+  if (!row) {
+    const byColumn = await sb
+      .from("landing_pages")
+      .select("id,workspace_id,body")
+      .eq("slug", slug)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (byColumn.error) return fail(400, "store_read_failed", humanWriteError(byColumn.error));
+    row = byColumn.data as typeof row;
+  }
+  const store = row;
+  if (!store) {
+    return fail(404, "store_not_found", "المتجر مش موجود.", {
+      slug,
+      looked: ["body->>slug", "slug"],
+    });
+  }
 
   // The rates and the name of the place they came from: an order that answers with a total should be able
   // to say whether that total was priced off the live table or off a page nobody has republished since.
