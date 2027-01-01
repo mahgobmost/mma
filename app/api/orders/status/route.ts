@@ -58,9 +58,19 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id,total,payment_status").eq("id", orderId).maybeSingle();
+  // `cod_collected` مقروء هنا كمان: المرتجع اللي بيتفتح من «تم الإرجاع» بيسجّل المبلغ اللي **اتحصّل
+  // فعلًا**، مش إجمالي الأوردر — والإجمالي مش دليل على إن الفلوس دخلت.
+  const read = await sb.from("landing_orders").select("id,status,ship_attempts,workspace_id,total,payment_status,cod_collected").eq("id", orderId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "order_read_failed", message: humanWriteError(read.error) }, { status: 400 });
-  const current = read.data as { id: string; status: string; ship_attempts: number | null; workspace_id: string | null; total: number | null; payment_status: string | null } | null;
+  const current = read.data as {
+    id: string;
+    status: string;
+    ship_attempts: number | null;
+    workspace_id: string | null;
+    total: number | null;
+    payment_status: string | null;
+    cod_collected?: number | null;
+  } | null;
   if (!current) {
     return NextResponse.json({ ok: false, code: "order_not_found", message: `مفيش أوردر بالرقم ${orderId}، أو مش من حقك تشوفه.` }, { status: 404 });
   }
@@ -165,22 +175,14 @@ export async function POST(request: Request) {
 
   // The status is part of the filter, so a row that moved between the read and the write is reported
   // as a conflict instead of being overwritten from a stale state.
-  const writeRow = async (row: Record<string, unknown>) =>
-    sb.from("landing_orders").update(row).eq("id", orderId).eq("status", current.status).select("id,status");
-  let write = await writeRow(patch);
-  if (write.error && /paid_at/i.test(write.error.message ?? "")) {
-    const { paid_at: _missing, ...withoutStamp } = patch as Record<string, unknown> & { paid_at?: string | null };
-    write = await writeRow(withoutStamp);
-  }
-  if (write.error) return NextResponse.json({ ok: false, code: "status_write_failed", message: humanWriteError(write.error) }, { status: 400 });
-
-  // «تم الإرجاع» بتسجّل المرتجع، مش بس الحالة.
+  // «تم الإرجاع» بتسجّل المرتجع **قبل** ما الحالة تتغيّر.
   //
-  // قبل كده الأوردر كان بيبقى `returned` و`refund_pending`، و`/returns` بتقول «٠ مرتجع» و`store_returns`
-  // فاضي — فالتاجر لازم يفتح شاشة تانية ويعمل «سجّل مرتجع» يدوي لنفس الأوردر، ولو نسي الأوردر يقعد «في
-  // انتظار الاسترداد» للأبد. إجراء واحد بيحتاج خطوة تانية في شاشة تانية عشان يخلص = عيب.
+  // قبل كده الحالة كانت بتتكتب الأول، والمرتجع بيتسجل بعدها، وفشل تسجيله كان بيتكتب في اللوج بس
+  // والرد يقول نجاح. النتيجة اتشافت على الحي: أوردرين `returned` واحد منهم `payment_status = paid`
+  // و`store_returns` **فاضي** — يعني فلوس محصّلة على شحنة رجعت، ولا سجل يقول إنها رجعت.
   //
-  // الصف بيتسجل `requested` — طلب، مش فلوس: مفيش مبلغ بيتحوّل هنا، والاسترداد لسه بيتسجّل بخطوته.
+  // دلوقتي: المرتجع بيتسجل أولًا؛ لو ماتسجلش، الحالة **مابتتغيّرش** والرد بيقول السبب بنص القاعدة.
+  // مفيش حالة «رجعت» بلا سجل.
   if (patch.status === "returned") {
     const existing = await sb
       .from("store_returns")
@@ -188,11 +190,20 @@ export async function POST(request: Request) {
       .eq("order_id", orderId)
       .in("status", ["requested", "approved", "received", "refund_pending"])
       .limit(1);
-    if (!existing.error && !(existing.data ?? []).length) {
+    if (existing.error) {
+      return NextResponse.json(
+        { ok: false, code: "return_lookup_failed", message: "مقدرناش نتأكد إن للمرتجع سجل — ماتغيّرش حاجة. جرّب تاني.", detail: existing.error.message },
+        { status: 400 },
+      );
+    }
+    if (!(existing.data ?? []).length) {
       const lines = await sb.from("landing_order_items").select("product_id,variant_id,name,qty").eq("order_id", orderId);
       const orderItems = (lines.error ? [] : (lines.data ?? [])) as Array<{ product_id: string | null; variant_id: string | null; name: string | null; qty: number | null }>;
-      const collectedRaw = patch.cod_collected ?? null;
-      const collectedAmount = typeof collectedRaw === "number" && Number.isFinite(collectedRaw) ? collectedRaw : null;
+      // المبلغ من الـpatch لو الحركة دي كتبته (تحصيل جديد)، وإلا اللي على الصف.
+      const fromPatch = typeof patch.cod_collected === "number" ? patch.cod_collected : null;
+      const onRow = typeof current.cod_collected === "number" && Number.isFinite(current.cod_collected) ? current.cod_collected : null;
+      const collectedAmount = fromPatch ?? onRow;
+      // المبلغ اللي اترد: المحصّل لو مسجّل، وإلا إجمالي الأوردر. الصف `requested` — طلب، مش فلوس.
       const opened = await sb
         .from("store_returns")
         .insert({
@@ -205,10 +216,19 @@ export async function POST(request: Request) {
         .select("id")
         .maybeSingle();
       const returnId = (opened.data as { id?: string } | null)?.id ?? null;
-      // الصف اللي مااترجعش: السجل بيقول إن الحالة اتغيّرت والمرتجع ماتسجلش، بدل ما يبان كأنه اتسجل.
       if (opened.error || !returnId) {
-        console.error("orders/status: return_row_not_opened", { orderId, error: opened.error?.message ?? "no row" });
-      } else if (orderItems.length) {
+        // الحالة لسه زي ما هي: الأوردر مش «رجع» طالما مفيش سجل يقول إيه اللي رجع.
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "return_record_failed",
+            message: "الحالة ماتغيّرتش: لازم مرتجع مسجّل للأوردر ده الأول — سجّله من صفحة المرتجعات (فيه السبب والكمية والمبلغ)، وبعدها الحالة هتتغيّر لوحدها.",
+            ...(opened.error?.message ? { detail: opened.error.message } : {}),
+          },
+          { status: 400 },
+        );
+      }
+      if (orderItems.length) {
         const written = await sb
           .from("store_return_items")
           .insert(orderItems.map((item) => ({
@@ -222,11 +242,33 @@ export async function POST(request: Request) {
           })))
           .select("id");
         if (written.error || !(written.data ?? []).length) {
-          console.error("orders/status: return_lines_not_written", { returnId, error: written.error?.message ?? "no row" });
+          // مرتجع بلا سطور = مرتجع مش عارف إيه اللي رجع. بنشيل الصف اللي لسه عملناه ونرفض الحركة.
+          // السحب نفسه بيقرا الصف اللي رجع: `delete` بلا `select` بيقول «تم» وهو ممكن مايمسحش حاجة.
+          const rolled = await sb.from("store_returns").delete().eq("id", returnId).select("id");
+          if (rolled.error) console.error(`orders/status: return_rollback_failed: ${rolled.error.message} (${returnId})`);
+          return NextResponse.json(
+            {
+              ok: false,
+              code: "return_lines_failed",
+              message: "الحالة ماتغيّرتش: اتفتح مرتجع بس سطوره ماتسجلتش، فاتشال. سجّل المرتجع من صفحة المرتجعات.",
+              ...(written.error?.message ? { detail: written.error.message } : {}),
+            },
+            { status: 400 },
+          );
         }
       }
     }
   }
+
+  const writeRow = async (row: Record<string, unknown>) =>
+    sb.from("landing_orders").update(row).eq("id", orderId).eq("status", current.status).select("id,status");
+  let write = await writeRow(patch);
+  if (write.error && /paid_at/i.test(write.error.message ?? "")) {
+    const { paid_at: _missing, ...withoutStamp } = patch as Record<string, unknown> & { paid_at?: string | null };
+    write = await writeRow(withoutStamp);
+  }
+  if (write.error) return NextResponse.json({ ok: false, code: "status_write_failed", message: humanWriteError(write.error) }, { status: 400 });
+
   if (!write.data || write.data.length === 0) {
     // صفر صف مش خطأ في PostgREST: إما RLS رفضت بصمت (سياسة `landing_orders_update` مالك بس)، وإما
     // الصف اتغيّر بين القراية والكتابة. الاتنين بيرجّعوا نفس الشكل، فالرسالة بتسمّي الاتنين — «اتغيّر
