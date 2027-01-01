@@ -26,7 +26,16 @@ import { flatShippingLine } from "../../lib/store/shipping-rates";
 
 type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null; stock?: number | null };
 type Variant = { id: string; label: string; price: number | null; stock: number | null };
-type Quote = { goods: number; shipping: number; fee?: number; discount: number; total: number; coupon: string | null };
+type Quote = {
+  goods: number;
+  shipping: number;
+  fee?: number;
+  discount: number;
+  total: number;
+  coupon: string | null;
+  /** حد الشحن المجاني: بيتقال للعميل قبل وبعد ما يوصله، مش يتفاجئ بفرق في المراجعة. */
+  freeShipping?: { freeOver: number | null; applied: boolean; remaining: number | null } | null;
+};
 type Placed = { orderId: string | null; number: string | null; total: number };
 
 // To the piastre, in the shop's own currency, written the way the rest of the shop writes it. The bag
@@ -457,7 +466,7 @@ export default function CartClient({
         return;
       }
       if (preview) {
-        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: Number(data.fee ?? 0), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null });
+        setQuote({ goods: Number(data.goods), shipping: Number(data.shipping), fee: Number(data.fee ?? 0), discount: Number(data.discount), total: Number(data.total), coupon: (data.coupon as string | null) ?? null, freeShipping: (data.freeShipping as Quote["freeShipping"]) ?? null });
         goTo(3);
       } else {
         const orderId = (data.orderId as string | null) ?? null;
@@ -879,6 +888,13 @@ export default function CartClient({
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods, currency)}</span></span>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>الشحن</span><span data-q-ship>{quote.shipping === 0 ? "مجاني" : money(quote.shipping, currency)}</span></span>
+                {quote.freeShipping?.freeOver !== null && quote.freeShipping?.freeOver !== undefined ? (
+                  <span style={{ fontSize: 12.5, color: theme.muted }} data-q-free>
+                    {quote.freeShipping.applied
+                      ? `الشحن مجاني — الأوردر فوق ${money(quote.freeShipping.freeOver, currency)}.`
+                      : `الشحن مجاني فوق ${money(quote.freeShipping.freeOver, currency)} — ناقص ${money(quote.freeShipping.remaining ?? 0, currency)}.`}
+                  </span>
+                ) : null}
                 {quote.fee ? <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>رسوم التحصيل</span><span data-q-fee>{money(quote.fee, currency)}</span></span> : null}
                 {quote.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.accent }}><span>خصم {quote.coupon}</span><span data-q-disc>-{money(quote.discount, currency)}</span></span> : null}
                 <strong style={{ display: "flex", justifyContent: "space-between", fontSize: 17, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-q-total>{money(quote.total, currency)}</span></strong>

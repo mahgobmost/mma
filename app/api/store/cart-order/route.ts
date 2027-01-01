@@ -443,6 +443,20 @@ export async function POST(request: Request) {
     shipping,
     shippingSource: rateSource.source,
     rulesSource: rules.source,
+    // حد الشحن المجاني بيطلع للعميل مع الرد: كان بيشوف 50 في السلة وبعدين صفر في المراجعة ومحدش قاله
+    // ليه، أو بيضيف حاجة زيادة عشان «يوفّر شحن» وهو واصل الحد أصلًا.
+    freeShipping: {
+      freeOver: rules.freeOver ?? null,
+      applied: freeShip,
+      // الناقص لحد الشحن المجاني — بيتحسب بشرط، مش بقص: `Math.max` في الملف ده محجوز للإجمالي،
+      // والقاعدة بتمنعه لأنه بيخفي إجمالي سالب بدل ما يبان.
+      remaining:
+        rules.freeOver !== null && rules.freeOver !== undefined
+          ? rules.freeOver > pricing.goods
+            ? roundMoney(rules.freeOver - pricing.goods)
+            : 0
+          : null,
+    },
     fee,
     discount,
     total,
