@@ -70,10 +70,40 @@ describe("الصفوف", () => {
     expect(shelf).toContain("flex:0 0 calc(25% - 12px)");
   });
 
+  it("الصف بيمتد من بداية RTL، ومجموعة أقل من ٤ كروت بتملأ العرض", () => {
+    // مقيس على الحي: صف فيه ٣ منتجات كان بياخد ٦٥٪ من العرض ويسيب الباقي فاضي على اليمين، لأن
+    // الشبكة كانت ٥ أعمدة والصف بيسيب أعمدة فاضية. الصف دلوقتي flex من الأول، والكروت بتكبر لما تقل.
+    expect(shelf).toContain("justify-content:flex-start");
+    expect(shelf).toContain(".st-shelf-snap.is-short>li{flex:1 1 0");
+    expect(shelf).toContain('items.length < 4 ? " is-short"');
+  });
+
   it("السحب جوه الصف، ومفيش هامش سالب يعمل سكرول أفقي للصفحة", () => {
     expect(shelf).toContain("overscroll-behavior-x:contain");
     expect(shelf).toContain("margin-inline:0");
     expect(shelf).not.toMatch(/margin-inline:\s*-\d/);
+  });
+
+  it("على ٣٩٠ كارت ٢١٠–٢٣٠px (كارت ونص في الشاشة) مش أربعة مقصوصين", () => {
+    // المقاس من الـCSS نفسه، مش من صورة: clamp(190px, 58%, 230px) جوه عمود ٣٥٨px (٣٩٠ − هامشين).
+    const rule = /@media \(max-width:640px\)\{[\s\S]*?\.st-shelf-snap>li\{flex:0 0 (clamp\([^)]*\))\}/
+      .exec(shelf)?.[1] ?? "";
+    const [, min, preferred, max] = /clamp\((\d+)px,(\d+)%,(\d+)px\)/.exec(rule) ?? [];
+    expect(rule).toContain("clamp");
+    const column = 390 - 32;
+    const width = Math.min(Math.max((Number(preferred) / 100) * column, Number(min)), Number(max));
+    expect(width).toBeGreaterThanOrEqual(200);
+    expect(width).toBeLessThanOrEqual(240);
+    // كام كارت في الشاشة: بين ١.٥ و١.٩ — يعني كارت ونص، واللي بعده يبان طرفه.
+    const perView = column / width;
+    expect(perView).toBeGreaterThan(1.5);
+    expect(perView).toBeLessThan(1.9);
+  });
+
+  it("ممنوع قص الاسم أو السعر: سطرين للاسم وسطر واحد للسعر", () => {
+    expect(shelf).toContain(".st-shelf-snap .st-tile-price");
+    expect(shelf).toContain("white-space:nowrap");
+    expect(shelf).toContain("-webkit-line-clamp:2");
   });
 });
 

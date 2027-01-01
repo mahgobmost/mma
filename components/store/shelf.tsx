@@ -69,20 +69,28 @@ export function Shelf({
       <h2 className="st-shelf-title" style={{ margin: 0, paddingTop: 18, borderTop: `1px solid ${theme.line}`, fontFamily: theme.fontDisplay, fontSize: "clamp(18px, 1.4vw, 20px)", fontWeight: 800, letterSpacing: "0", lineHeight: 1.3, color: theme.ink }}>{title}</h2>
       {snap ? (
         <style>{`
-          .st-shelf-snap{display:flex!important;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:0;padding-inline:0;margin-inline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}
+          /* الصف بيسحب بالعرض على كل مقاس. الأربعة اللي في الشاشة الكبيرة مقاسهم من عرض العمود نفسه،
+             فمفيش مقاس مثبّت بيتكسر لما العمود يضيق. */
+          .st-shelf-snap{display:flex!important;justify-content:flex-start;align-items:stretch;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:0;padding-inline:0;margin-inline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}
           .st-shelf-snap::-webkit-scrollbar{display:none}
-          .st-shelf-snap>li{flex:0 0 calc(25% - 12px);scroll-snap-align:start}
+          .st-shelf-snap>li{flex:0 0 calc(25% - 12px);min-width:0;scroll-snap-align:start}
+          /* مجموعة فيها أقل من أربع منتجات: الكروت بتكبر تملأ الصف بدل ما تسيب فراغ على الشمال.
+             الصف بيفضل ملزوق في بداية RTL — الفراغ في آخر الصف هو اللي بيتشال، مش أوله. */
+          @media (min-width:641px){.st-shelf-snap.is-short>li{flex:1 1 0;max-width:none}}
+          /* النص مايتقصّش: الاسم سطرين بـclamp، والسعر سطر واحد، وزرار الإضافة مايلفّش. */
+          .st-shelf-snap .st-tile-price,.st-shelf-snap .st-tile-add,.st-shelf-snap .st-tile-add a,.st-shelf-snap .st-tile-add button{white-space:nowrap}
+          .st-shelf-snap .st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
           @media (max-width:1023px){.st-shelf-snap>li{flex:0 0 calc(33.333% - 11px)}}
           @media (max-width:640px){
-            /* من غير هامش سالب: الصف بيفضل جوه عمود الصفحة، فمفيش أي احتمال لسكرول أفقي على ٣٩٠. */
-            .st-shelf-snap{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:0;padding-inline:0;margin-inline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
-            .st-shelf-snap{gap:10px}
-            .st-shelf-snap>li{flex:0 0 calc(40% - 5px);scroll-snap-align:start}
+            /* من غير هامش سالب: الصف بيفضل جوه عمود الصفحة، فمفيش أي احتمال لسكرول أفقي على ٣٩٠.
+               كارت ٢١٠–٢٣٠px على ٣٩٠ = كارت ونص في الشاشة زي المرجع، مش أربعة مقصوصين. */
+            .st-shelf-snap{gap:10px;scroll-snap-type:x mandatory}
+            .st-shelf-snap>li{flex:0 0 clamp(190px,58%,230px)}
           }
         `}</style>
       ) : null}
       <ul
-        className={snap ? "st-grid st-shelf-snap" : "st-grid"}
+        className={snap ? `st-grid st-shelf-snap${items.length < 4 ? " is-short" : ""}` : "st-grid"}
         style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}
       >
         {items.map((product, index) => {
