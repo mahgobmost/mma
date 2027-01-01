@@ -779,6 +779,15 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
+  // المرحلة اللي فضلت `running` على رن خلص بتقعد «شغالة» للأبد، وأي شاشة بتقراها بتقول «التشغيل شغال»
+  // على رن ميت. الرن بينتهي بمرحلة مفتوحة لما آخر محاولة ماسجلتش خلاصتها — بنقفلها هنا بالسبب، زي مسار
+  // الفشل بالظبط.
+  await db
+    .from("run_stages")
+    .update({ status: "flagged", finished_at: new Date().toISOString(), last_error: "الرن خلص والمرحلة ماسجلتش خلاصتها — اتقفلت للمراجعة" })
+    .eq("run_id", runId)
+    .eq("status", "running")
+    .select("id");
   const finished = await db.from("runs").update({ status: "done" }).eq("id", runId).select("id").maybeSingle();
   if (!(finished.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_closed", message: "التشغيل خلص مراحله بس حالته ماتكتبتش — جرّب تحديث الصفحة وكلّمنا لو فضل «شغال».", runId, stages: done }, { status: 500 });
