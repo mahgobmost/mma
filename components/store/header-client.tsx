@@ -311,6 +311,43 @@ export default function StoreHeaderBar({
      قبل:  repeat(auto-fill, minmax(min(100%, 150px), 1fr))
      بعد:  repeat(auto-fill, minmax(min(100%, var(--st-grid-min, 150px)), 1fr))     */
 
+/* ── 6. لمسات VOLT (الجولة التانية) ─────────────────────────────────────────
+   كل قاعدة هنا معاها سببها، ومفيش سعر/سياسة/نص تجاري بيتغيّر. «!important» لأن كتير من الستايلات
+   inline على الـJSX، والكلاس لوحده بيخسر.
+
+   (1) الصور: الإطار 4:5 والمصدر مربع، وكان فيه شريط فاضي ~44.5px فوق وتحت. الحل على الصورة نفسها مش
+       على الإطار: زرار الإضافة absolute ومربوط بالإطار، ولو الإطار اتغيّر الزرار بيقع فوق الصورة. */
+.st-tile-media>div>img{object-fit:cover!important;object-position:center}
+
+/* (2) العربي: letter-spacing بيفصل الحروف الموصولة — صفر في الشريط والزرار السريع والماركي. */
+.st-ann{letter-spacing:0!important;background:var(--st-announce-bg)}
+.st-quickadd{letter-spacing:0!important}
+.st-marquee-track span{letter-spacing:0!important}
+
+/* (3) حلقة داخلية على الميديا (جوه الإطار عشان ما تغطّيش زرار الإضافة) + ظل للهيدر وقت الـstuck. */
+.st-tile-media>div{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--st-line) 80%,transparent)}
+.st-header.is-stuck{box-shadow:0 1px 0 var(--st-line),0 10px 24px rgba(20,19,15,.06)}
+
+/* (4) فواصل الأقسام: كان border-top = 0px في خمس أقسام. */
+main>section{border-top:1px solid var(--st-line)}
+
+/* (5) حالات الزرار: hover/active/disabled/loading — الزرار المعطّل كان opacity 1 وشكله زي الشغّال. */
+.st-slide-cta{transition:background .18s ease,color .18s ease,box-shadow .18s ease,transform .1s ease}
+.st-slide-cta:hover{background:var(--st-paper);color:var(--st-ink);box-shadow:0 8px 22px rgba(20,19,15,.22)}
+.st-slide-cta:active{transform:translateY(1px)}
+.st-page button:not(:disabled):hover{filter:brightness(.94)}
+.st-page button:not(:disabled):active{transform:translateY(1px)}
+.st-page button:disabled,.st-page [aria-disabled="true"]{opacity:.45!important;cursor:not-allowed!important}
+.st-page button[aria-busy="true"]{opacity:.7!important;cursor:progress!important}
+
+/* (6) الموبايل 390: مساحات لمس 44px — الهيدر كان 38×44، والنقط 8×8 بجاب 36، ولينكات الفوتر 21px. */
+@media (max-width:640px){
+  .st-icon{width:44px;height:44px}
+  .st-dots{gap:44px}
+  .st-tile-add .st-quickadd{border-radius:50%!important}
+  footer a{padding-block:11px;margin-block:-11px}
+}
+
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}

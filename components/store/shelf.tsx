@@ -53,7 +53,9 @@ export function Shelf({
     <section id={id} style={{ padding: sectionPad(true) }}>
       {/* The section title is the one line that tells a shopper what she is looking at. It was drawn as an
           eyebrow — 10px tracked capitals — the same weight as a label, on every shelf of the page. */}
-      <h2 className="st-shelf-title" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(15px, 1.1vw, 16px)", fontWeight: 700, letterSpacing: "0", lineHeight: 1.3, color: theme.ink }}>{title}</h2>
+      {/* Shelf title at 20/800 with a hairline over it: it was `clamp(15px, 1.1vw, 16px)` at weight 700,
+          and a 15px shelf title on a wide page reads as a caption, not a heading. */}
+      <h2 className="st-shelf-title" style={{ margin: 0, paddingTop: 18, borderTop: `1px solid ${theme.line}`, fontFamily: theme.fontDisplay, fontSize: "clamp(18px, 1.4vw, 20px)", fontWeight: 800, letterSpacing: "0", lineHeight: 1.3, color: theme.ink }}>{title}</h2>
       <ul
         className="st-grid"
         style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}

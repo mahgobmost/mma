@@ -43,6 +43,7 @@
   "components/push-toggle.tsx": 2,
   "components/store/add-to-cart.tsx": 2,
   "components/store/cart-client.tsx": 3,
+  "components/store/header-client.tsx": 1,
   "components/store/review-form.tsx": 1,
   "components/store/track-form.tsx": 1,
   "components/studio/ImageDrop.tsx": 2,

@@ -2,7 +2,8 @@
 //
 // «وصل حديثًا» and «كل الرف» are the two lines that tell a shopper what she is looking at, and both were
 // drawn with the eyebrow style — the same size as a field label. Measured on the live store: 10px. The
-// section title is now a heading at 15–16px.
+// section title became a heading at 15–16px, and the VOLT round moved it to 20/800 with a hairline over
+// it: a shelf title at 15px on a 1440 page still reads as a caption, and the agreement was 20/800.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,10 +20,13 @@ function clampAt(value: string, viewport: number): number {
 }
 
 describe("عناوين الأقسام", () => {
-  it("عنوان القسم 15–16px، مش 10", () => {
+  it("عنوان القسم ٢٠/٨٠٠، مش 10 ولا 15", () => {
     const title = /fontSize: "(clamp\([^"]+\))"/.exec(shelf)?.[1] ?? "";
-    expect(clampAt(title, 390)).toBe(15);
-    expect(clampAt(title, 1440)).toBe(16);
+    expect(clampAt(title, 390)).toBe(18);
+    expect(clampAt(title, 1440)).toBe(20);
+    // الوزن ٨٠٠ وخـط فاصل فوقه: العنوان هو اللي بيفصل الأقسام، مش border-bottom في مكان تاني.
+    expect(shelf).toMatch(/fontWeight: 800/);
+    expect(shelf).toContain("borderTop: `1px solid ${theme.line}`");
   });
 
   it("بقى عنوان h2 مش eyebrow", () => {
