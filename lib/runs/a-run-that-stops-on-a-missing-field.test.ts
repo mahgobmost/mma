@@ -33,4 +33,10 @@ describe("بوابة الحقول الناقصة", () => {
     expect(route).toContain("blockingMissing(");
     expect(route).toContain('code: "needs_input"');
   });
+
+  it("وبيسأل مرة واحدة: اللي المرحلة طلبته + كل حقل أساسي لسه فاضي", () => {
+    const route = read("app/api/runs/route.ts");
+    expect(route).toContain("REQUIRED_FIELDS.filter((need) => !filled.includes(need.field))");
+    expect(route).toContain("all.findIndex((other) => other.field === need.field) === at");
+  });
 });

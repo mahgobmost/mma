@@ -18,6 +18,7 @@ import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { isStaleRun } from "../../../lib/runs/stale";
+import { REQUIRED_FIELDS } from "../../../lib/brand/required-fields";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
@@ -383,12 +384,15 @@ export async function POST(request: Request) {
       }
       // البوابة: مرحلة قالت إنها محتاجة حقل أساسي والتشغيل لسه ناقصه — الرن بيقف ويطلبه من المستخدم،
       // بدل ما يكمّل ٢٠ مرحلة على مدخلات ناقصة وينتج كلام. الحقل اللي البراند برين فيه قيمة مش ناقص.
-      const blocked = blockingMissing(
-        output.missing_information,
-        brainRows
-          .filter((brainRow) => brainRow.value !== null && brainRow.value !== undefined && String(brainRow.value).trim() !== "")
-          .map((brainRow) => `${brainRow.section_key}.${brainRow.field_key}`),
-      );
+      const filled = brainRows
+        .filter((brainRow) => brainRow.value !== null && brainRow.value !== undefined && String(brainRow.value).trim() !== "")
+        .map((brainRow) => `${brainRow.section_key}.${brainRow.field_key}`);
+      // البوابة بتسأل **مرة واحدة**: اللي المرحلة طلبته + كل حقل أساسي لسه فاضي. السؤال مرحلة مرحلة كان
+      // بيعمل حلقة على المستخدم (يملا → يستأنف → يتطلب تاني)، وده بيجمعها في وقفة واحدة.
+      const blocked = [
+        ...blockingMissing(output.missing_information, filled),
+        ...REQUIRED_FIELDS.filter((need) => !filled.includes(need.field)).map((need) => ({ field: need.field, label: need.label })),
+      ].filter((need, at, all) => all.findIndex((other) => other.field === need.field) === at);
       if (blocked.length > 0) {
         await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
         await db.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
