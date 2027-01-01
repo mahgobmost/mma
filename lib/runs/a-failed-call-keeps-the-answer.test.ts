@@ -16,14 +16,17 @@ const rollback = readFileSync(join(process.cwd(), "supabase/migrations/0296_stag
 describe("الرد الخام بيتحفظ", () => {
   it("الرد القصير بيتحفظ كامل بطوله", () => {
     expect(rawOf('{"summary":"x"}')).toEqual({ rawText: '{"summary":"x"}', rawChars: 15 });
+    // ٢٠ ألف حرف بيتحفظوا كاملين: أغلب ردود المراحل أطول من ٤ آلاف، والحد الضيق كان هيقص رد سليم.
+    const whole = "س".repeat(RAW_KEEP_CHARS * 2);
+    expect(rawOf(whole).rawText).toBe(whole);
   });
 
   it("الطويل بيتحفظ طرفيه، والطول الأصلي بيتسجل", () => {
-    const long = "أ".repeat(1000) + "وسط".repeat(3000) + "ب".repeat(1000);
+    const long = "أ".repeat(2000) + "وسط".repeat(12000) + "ب".repeat(2000);
     const kept = rawOf(long);
     expect(kept.rawChars).toBe(long.length);
-    expect(kept.rawText!.startsWith("أ".repeat(1000))).toBe(true);
-    expect(kept.rawText!.endsWith("ب".repeat(1000))).toBe(true);
+    expect(kept.rawText!.startsWith("أ".repeat(2000))).toBe(true);
+    expect(kept.rawText!.endsWith("ب".repeat(2000))).toBe(true);
     expect(kept.rawText!.slice(0, RAW_KEEP_CHARS).length).toBe(RAW_KEEP_CHARS);
     // القطع بيبان في الآخر (سقف التوكنز) وفي الأول (سور كود أو شرح) — الاتنين محفوظين.
     expect(kept.rawText!.length).toBeLessThan(long.length);
