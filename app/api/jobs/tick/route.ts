@@ -19,6 +19,7 @@ import { loadSalesRefunds, type RefundReader } from "../../../../lib/reports/sal
 import {
   EXPORT_PAGE,
   EXPORT_ROWS_PER_CHUNK,
+  EXPORT_PAGES_PER_CALL,
   EXPORT_REQUEST_BUDGET_MS,
   EXPORT_TICK_BUDGET_MS,
   SALES_EXPORT_KIND,
@@ -275,6 +276,12 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
     const startedAt = Date.now();
     let pending: string[] = [];
     let chars = 0;
+    // نبضة: كل دفعة بتتكتب، صف المهمة بيقول «لسه شغال» — من غيرها مهمة ماتت بتفضل `running` للأبد
+    // والشاشة تقول «بيتجهّز».
+    const heartbeat = async () => {
+      const beat = await sb.from("jobs").update({ updated_at: new Date().toISOString() }).eq("id", job.id).select("id");
+      if (beat.error) console.error(`jobs/tick: export_heartbeat_failed: ${beat.error.message} (${job.id})`);
+    };
     const flush = async (force: boolean) => {
       if (!pending.length) return;
       if (!force && pending.length < EXPORT_ROWS_PER_CHUNK && chars < 200_000) return;
@@ -285,6 +292,7 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
       seq += 1;
       pending = [];
       chars = 0;
+      await heartbeat();
     };
 
     if (rowsDone === 0) {
@@ -293,9 +301,13 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
       chars += header.length + 1;
     }
 
+    let pages = 0;
     while (rowsDone < total) {
       // ميزانية الدورة: الـWorker بيقطع الرد الطويل، والقطع في نص الملف أسوأ من دورة تانية.
       if (Date.now() - startedAt > EXPORT_TICK_BUDGET_MS) break;
+      // **سقف النداءات** مش الوقت: الطلب بيتقتل من غير رد عند ~٥٠ نداء فرعي، والمهمة تفضل `running` للأبد.
+      if (pages >= EXPORT_PAGES_PER_CALL) break;
+      pages += 1;
       const read = await reader
         .from("landing_orders")
         .select("id,order_no,name,phone,governorate,status,payment_status,total,shipping,cod_collected,created_at,campaign_source,source")

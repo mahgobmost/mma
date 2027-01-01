@@ -12,7 +12,7 @@ import { activeWorkspaceId } from "../../../../../lib/workspaces/active";
 import { reportWindow } from "@/lib/reports/window";
 import { humanError } from "@/lib/ui/error-text";
 import { EXPORT_BUCKET, serviceKey, signExport } from "../../../../../lib/exports/store";
-import { SALES_EXPORT_KIND, exportFileName, exportProgressMessage, type SalesExportPayload } from "@/lib/exports/sales-job";
+import { SALES_EXPORT_KIND, exportFileName, exportProgressMessage, exportStalled, type SalesExportPayload } from "@/lib/exports/sales-job";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,7 @@ function bearer(request: Request): string {
   return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
 }
 
-type JobRow = { id: string; status: string; last_error: string | null; workspace_id: string; created_at?: string | null; started_at?: string | null; payload: SalesExportPayload | null };
+type JobRow = { id: string; status: string; last_error: string | null; workspace_id: string; created_at?: string | null; started_at?: string | null; updated_at?: string | null; payload: SalesExportPayload | null };
 
 export async function POST(request: Request) {
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
@@ -105,6 +105,39 @@ export async function POST(request: Request) {
   );
 }
 
+/**
+ * إيقاف تصدير.
+ *
+ * مهمة بتقرا وتكتب ومفيش طريقة توقفها = عيب تشغيل: المهمة بتاكل وقت الـWorker والدفعات بتتراكم، وصاحبها
+ * ماعندوش زرار. الإيقاف بيقفل الصف `canceled` (ومحاولاته بتتوقف) — والدفعات اللي اتكتبت بتتمسح معاه.
+ */
+export async function DELETE(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+  const token = bearer(request);
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const sb = clientFor(token);
+  const jobId = (new URL(request.url).searchParams.get("job") ?? "").trim();
+  if (!jobId) return fail(400, "job_missing", "لازم رقم المهمة عشان نعرف نوقف أنهي تصدير.");
+
+  const read = await sb.from("jobs").select("id,status,workspace_id").eq("id", jobId).maybeSingle();
+  if (read.error) return fail(500, "job_read_failed", humanError(read.error, "مقدرناش نقرا المهمة."));
+  const job = read.data as { id: string; status: string; workspace_id: string } | null;
+  if (!job) return fail(404, "job_not_found", "مفيش مهمة تصدير بالرقم ده في حسابك.");
+  if (!(guard.caller.editorWorkspaceIds ?? []).includes(job.workspace_id)) return forbiddenEdit();
+  if (job.status === "done") return fail(409, "export_already_done", "التصدير ده خلص — مفيش حاجة تتوقف.");
+  if (job.status === "canceled") return NextResponse.json({ ok: true, job: job.id, status: "canceled" });
+
+  const canceled = await sb.from("jobs").update({ status: "canceled", finished_at: new Date().toISOString(), last_error: "اتوقف بطلب من صاحب المتجر." }).eq("id", job.id).in("status", ["queued", "running"]).select("id");
+  if (canceled.error) return fail(400, "export_cancel_failed", humanError(canceled.error, "التصدير ماتوقفتش — جرّب تاني."));
+  if (!(canceled.data ?? []).length) return fail(409, "export_moved", "التصدير اتغيّر قبل ما نقفله — حد تاني وقفه أو خلص. حدّث الشاشة.");
+  // الدفعات بتتمسح مع الإيقاف: ملف نصفه مكتوب مش ملف، ومش بنسيبه يتنزّل كأنه كامل.
+  const cleared = await sb.from("export_file_chunks").delete().eq("job_id", job.id).select("seq");
+  if (cleared.error) console.error(`sales/export: cancel_chunks_not_cleared: ${cleared.error.message} (${job.id})`);
+  return NextResponse.json({ ok: true, job: job.id, status: "canceled", message: "التصدير اتوقف، والدفعات اللي اتكتبت اتمسحت." });
+}
+
 export async function GET(request: Request) {
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
   const token = bearer(request);
@@ -115,7 +148,7 @@ export async function GET(request: Request) {
   if (!jobId) return fail(400, "job_missing", "لازم رقم المهمة عشان نعرف نتكلم عن أنهي تصدير.");
 
   // القراية بجلسة اللي بيسأل: RLS بيدي مهمات مساحاته بس، فمهمة حد تاني مش هتترجع أصلًا.
-  const read = await sb.from("jobs").select("id,status,last_error,workspace_id,payload,created_at,started_at").eq("id", jobId).maybeSingle();
+  const read = await sb.from("jobs").select("id,status,last_error,workspace_id,payload,created_at,started_at,updated_at").eq("id", jobId).maybeSingle();
   if (read.error) return fail(500, "job_read_failed", humanError(read.error, "مقدرناش نقرا المهمة."));
   const job = read.data as JobRow | null;
   if (!job) return fail(404, "job_not_found", "مفيش مهمة تصدير بالرقم ده في حسابك.");
@@ -126,13 +159,29 @@ export async function GET(request: Request) {
   }
   if (job.status !== "done") {
     // «queued» من دقايق بلا `started_at` معناها الطابور واقف — مفيش مشغّل بينادي `/api/jobs/tick`.
-    // الشاشة كانت بتقول «بيتجهّز» على مهمة ميتة، وده أسوأ من رسالة خطأ: التاجر يستنى حاجة مش جاية.
     const queuedForMs = job.created_at ? Date.now() - new Date(job.created_at).getTime() : 0;
     if (!job.started_at && queuedForMs > QUEUE_STALL_MS) {
       return fail(503, "queue_stalled", "الطابور واقف — المهمة اتسجلت من دقايق ومحدش بدأ ينفّذها. ده عيب تشغيل (المشغّل مش شغّال) مش عيب في البيانات.");
     }
-    // لسه بيتجهّز: العدد اللي اتكتب من العدد الكلي، مش «شغال» بلا رقم.
-    return NextResponse.json({ ok: true, status: "building", job: job.id, rows: payload.rows_done ?? 0, total: payload.total ?? null, message: exportProgressMessage(payload) });
+    // حكم على المتجمّد: مهمة `running` من غير نبضة من ٣ دقايق ماتت — بتتقفل `failed` برسالة، مش تفضل
+    // «بتتجهّز» للأبد. الشاشة اللي بتقول «بيتجهّز» على مهمة ميتة بتخلي التاجر يسيب متجره ويستنى.
+    const stalled = exportStalled({ status: job.status, lastProgressAt: job.updated_at ?? job.started_at ?? null });
+    if (stalled.stalled) {
+      const reason = `التصدير وقف — مفيش تقدّم من ${stalled.minutes} دقيقة (آخر صف اتكتب: ${payload.rows_done ?? 0}${typeof payload.total === "number" ? ` من ${payload.total}` : ""}). جرّب تصدير تاني، ولو اتكرر قسّم الفترة على شهور.`;
+      const closed = await sb.from("jobs").update({ status: "failed", finished_at: new Date().toISOString(), last_error: reason }).eq("id", job.id).in("status", ["queued", "running"]).select("id");
+      if (closed.error) console.error(`sales/export: stall_not_recorded: ${closed.error.message} (${job.id})`);
+      return fail(503, "export_stalled", reason);
+    }
+    // لسه بيتجهّز: العدد اللي اتكتب من العدد الكلي، وعمر آخر تقدّم — مش «شغال» بلا رقم ولا وقت.
+    return NextResponse.json({
+      ok: true,
+      status: "building",
+      job: job.id,
+      rows: payload.rows_done ?? 0,
+      total: payload.total ?? null,
+      last_progress_at: job.updated_at ?? null,
+      message: exportProgressMessage(payload, job.updated_at ?? null),
+    });
   }
 
   const name = exportFileName(payload);

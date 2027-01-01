@@ -12,12 +12,28 @@ export const SALES_EXPORT_KIND = "sales_export";
 export const EXPORT_PAGE = 1000;
 /** صفوف الدورة الواحدة. ١٢ ألف صف اتقاسوا ~٩ ثواني، وده أقل من ميزانية الـWorker. */
 export const EXPORT_ROWS_PER_TICK = 12000;
+/**
+ * سقف الصفحات في الدورة الواحدة — **مش وقت، عدد نداءات**.
+ *
+ * اتقاس على الحي: تصدير كبير وقف بعد ١٤ دفعة (٢.٦٤ ميجا) وصف المهمة فضل `running` للأبد. السبب إن كل
+ * صفحة = قراية، وكل دفعة = كتابة، والـWorker على الخطة دي بيقطع الطلب عند ~٥٠ نداء فرعي — والطلب بيتقتل
+ * **من غير رد**، فالمهمة ماتعرفش إنها ماتت. ١٥ صفحة ≈ ٢٠ نداء، وده أمان تحت السقف.
+ */
+export const EXPORT_PAGES_PER_CALL = 15;
+/** مهمة `running` من غير نبضة للمدة دي = ماتت. الشاشة كانت تقول «بيتجهّز» وهي ميتة. */
+export const EXPORT_STALL_MS = 3 * 60 * 1000;
 /** الدفعة اللي بتتكتب في صف واحد: ٢٠٠٠ صف ≈ ٢٠٠ كيلو، مقروءة في رحلة واحدة. */
 export const EXPORT_ROWS_PER_CHUNK = 2000;
 /** بعد كده الدورة بتقف وترجّع نفسها، بدل ما الـWorker يقطعها في نص الملف. */
 export const EXPORT_TICK_BUDGET_MS = 12000;
-/** الدورة الواحدة بتاخد الشغلانة كذا مرة ورا بعض في نفس الطلب، لحد ما الـWorker يقرب يقطع الرد. */
-export const EXPORT_REQUEST_BUDGET_MS = 24000;
+/**
+ * الدورة الواحدة = نداء واحد للـhandler.
+ *
+ * كان ٢٤ ثانية بتخلي الطلب يعيد الـhandler مرتين — وكل مرة بتضيف نداءات فرعية، والطلب بيتقتل عند ~٥٠
+ * نداء **من غير رد** (اتقاس: ١٤ دفعة وبعدها صفر تقدّم). السقف بقى **عدد الصفحات**، والطلب الواحد بيعمل
+ * ١٥ صفحة وخلاص.
+ */
+export const EXPORT_REQUEST_BUDGET_MS = 0;
 /** محاولات إعادة البناء لو الأوردرات اتغيّرت والملف مش مطابق للعدد. */
 export const EXPORT_MAX_RESTARTS = 1;
 
@@ -60,9 +76,29 @@ export function exportFileName(payload: SalesExportPayload): string {
   return salesCsvFileName(payload.from);
 }
 
-/** اللي الشاشة بتقوله وهي بتستنى: العدد اللي اتكتب من العدد الكلي، مش «شغال» بلا رقم. */
-export function exportProgressMessage(payload: SalesExportPayload): string {
+/**
+ * اللي الشاشة بتقوله وهي بتستنى: العدد اللي اتكتب من العدد الكلي، **وعمر آخر تقدّم**.
+ *
+ * «بيتجهّز» من غير رقم ولا وقت كانت بتتقال على مهمة ميتة من ١١ دقيقة — والشاشة كانت بتكدب على التاجر.
+ */
+export function exportProgressMessage(payload: SalesExportPayload, lastProgressAt?: string | null, now: Date = new Date()): string {
   const done = typeof payload.rows_done === "number" ? payload.rows_done : 0;
-  if (typeof payload.total !== "number") return "بيتجهّز — بنعدّ أوردرات الفترة";
-  return `بيتجهّز — ${done} من ${payload.total} صف`;
+  const age = lastProgressAt ? Math.max(0, Math.floor((now.getTime() - new Date(lastProgressAt).getTime()) / 1000)) : null;
+  const when = age === null ? "" : age < 60 ? ` · آخر تقدّم من ${age} ثانية` : ` · آخر تقدّم من ${Math.floor(age / 60)} دقيقة`;
+  if (typeof payload.total !== "number") return `بيتجهّز — بنعدّ أوردرات الفترة${when}`;
+  return `بيتجهّز — ${done} من ${payload.total} صف${when}`;
+}
+
+export type StallVerdict = { stalled: false } | { stalled: true; minutes: number };
+
+/** `running`/`queued` من غير نبضة من `EXPORT_STALL_MS` = ماتت، مش بتتجهّز. */
+export function exportStalled(input: { status: string; lastProgressAt?: string | null; now?: Date; stallMs?: number }): StallVerdict {
+  const status = String(input.status ?? "");
+  if (status !== "running" && status !== "queued") return { stalled: false };
+  const last = input.lastProgressAt ? Date.parse(input.lastProgressAt) : Number.NaN;
+  if (!Number.isFinite(last)) return { stalled: false };
+  const now = (input.now ?? new Date()).getTime();
+  const stallMs = input.stallMs ?? EXPORT_STALL_MS;
+  if (now - last <= stallMs) return { stalled: false };
+  return { stalled: true, minutes: Math.floor((now - last) / 60000) };
 }
