@@ -33,7 +33,10 @@ describe("خطوة الدفع", () => {
     expect(form).toMatch(/disabled=\{busy\}/);
     expect(form).not.toContain("disabled={busy ||");
     // The press names the field.
-    expect(form).toContain('const empty = !name.trim() ? "الاسم"');
+    // القرار بقى في `buyFormCheck` (دالة واحدة للشيك أوت وصفحة المنتج) — الحارس بيتأكد إن الشيك أوت
+    // بيستعملها وبيترجم نتيجتها لاسم الخانة اللي الشاشة بتناديه.
+    expect(form).toContain("buyFormCheck({");
+    expect(form).toContain("CART_FIELD_LABEL[refusal.field]");
     expect(form).toContain("setMissing(empty)");
     expect(form).toContain("data-cart-missing");
   });

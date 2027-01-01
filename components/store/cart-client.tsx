@@ -5,6 +5,7 @@
 // numbers, so the total on this screen and the total the order is written with come from one place.
 // Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
+import { buyFormCheck } from "@/lib/orders/buy-form-check";
 import { minusDoes, removedLineNote } from "@/lib/store/cart-quantity";
 import { PixelEvent } from "./pixel-event";
 import { isCouponCode, isShippingCode, refusalMessage } from "@/lib/store/refusal-message";
@@ -97,6 +98,9 @@ export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[];
     </div>
   );
 }
+
+/** اسم الخانة زي ما الشاشة بتناديه في `missing`. */
+const CART_FIELD_LABEL = { name: "الاسم", phone: "الموبايل", governorate: "المحافظة", address: "العنوان" } as const;
 
 export default function CartClient({
   slug,
@@ -867,7 +871,10 @@ export default function CartClient({
               type="button"
               disabled={busy}
               onClick={() => {
-                const empty = !name.trim() ? "الاسم" : !phone.trim() ? "الموبايل" : !phoneOk ? "الموبايل" : !governorate ? "المحافظة" : !address.trim() ? "العنوان" : null;
+                // نفس قرار فورم صفحة المنتج (`buyFormCheck`)، مش نسخة تانية منه: الشيك أوت وصفحة
+                // المنتج بيرفضوا نفس الخانة بنفس الترتيب، فالقياس على واحد منهم ينفع على التاني.
+                const refusal = buyFormCheck({ name, phone, phoneOk, governorate, address });
+                const empty = refusal ? CART_FIELD_LABEL[refusal.field] : null;
                 if (empty) {
                   setMissing(empty);
                   const field = empty === "الاسم" ? nameRef.current : empty === "الموبايل" ? phoneRef.current : empty === "المحافظة" ? govRef.current : addressRef.current;

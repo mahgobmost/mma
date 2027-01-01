@@ -22,6 +22,14 @@ describe("الفورم مابيسكتش على خانة ناقصة", () => {
     expect(buyFormCheck(filled)).toBeNull();
   });
 
+  it("الشيك أوت بيستعمل نفس القرار — مفيش نسخة تانية", () => {
+    const cart = readFileSync("components/store/cart-client.tsx", "utf8");
+    expect(cart).toContain("buyFormCheck(");
+    expect(cart).toContain("CART_FIELD_LABEL");
+    // القرار القديم المكتوب بالإيد جوه الشيك أوت اتشال
+    expect(cart).not.toContain('!governorate ? "المحافظة"');
+  });
+
   it("الفورم بيستعمل نفس القرار وبيعرضه عند الحقل بـaria-invalid", () => {
     const src = readFileSync("app/s/[slug]/p/[id]/buy-form.tsx", "utf8");
     expect(src).toContain("buyFormCheck(");
