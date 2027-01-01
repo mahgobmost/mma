@@ -195,7 +195,8 @@ export async function POST(request: Request) {
       );
     }
     const usedByPhone = phone ? (used.count ?? 0) : 0;
-    const check = couponCheck(coupon, { goods: money.unit * quantity, shipping: money.shipping, now: new Date(), usedByPhone });
+    const usedAll = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
+    const check = couponCheck(coupon, { goods: money.unit * quantity, shipping: money.shipping, now: new Date(), usedByPhone, usedTotal: usedAll.error ? undefined : usedAll.count ?? 0 });
     if (!check.ok) {
       return NextResponse.json({ ok: false, code: "coupon_refused", message: check.message }, { status: 422 });
     }

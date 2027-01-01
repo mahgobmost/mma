@@ -62,6 +62,8 @@ type OrderRow = {
   channel?: string | null;
   blocked?: boolean | null;
   risk?: string | null;
+  /** عملة الأوردر (`0313`). الأوردر بلا عملة هو EGP — القاعدة بترفض خلط العملات في أوردر واحد. */
+  currency?: string | null;
 };
 
 const PAGE_SIZE = 25;
@@ -507,7 +509,9 @@ function OrdersDesk() {
     // «الدولة» was a column with no value in it: the shop sells to one country and the IP is not a fact
     // about the customer. An empty column reads as missing data, so it is gone and the two money columns
     // that were missing take its place.
-    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "القناة", "التاريخ"];
+    // عمود العملة: الرقم في الملف كان بيطلع خام (`1064.97`) ومفيش حاجة تقول عملة إيه — ملف بيروح
+    // لمحاسب بيبقى ناقص. نفس عمود الأوردر في `0313`، وEGP لما الصف مش حامل عملة.
+    const header = ["رقم الأوردر", "العميل", "الموبايل", "العنوان", "المحافظة", "الإجمالي", "العملة", "المردود", "الصافي", "حالة الدفع", "حالة الطلب", "القناة", "التاريخ"];
     const body = rows.map((row) => {
       const total = row.total === null || row.total === undefined ? null : Number(row.total);
       const refunded = refunds.get(row.id) ?? 0;
@@ -527,6 +531,7 @@ function OrdersDesk() {
         row.address,
         row.governorate,
         total ?? "",
+        row.currency ?? "EGP",
         refunded > 0 ? refunded : "",
         net ?? "",
         label,

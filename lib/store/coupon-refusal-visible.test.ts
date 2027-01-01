@@ -14,8 +14,8 @@ describe("a refused coupon says so where the button is", () => {
   for (const form of FORMS) {
     it(`${form} clears the code and explains`, () => {
       const source = readFileSync(join(root, form), "utf8");
-      // The refusal is recognised by the server's code, not by matching the sentence.
-      expect(source).toMatch(/startsWith\("coupon"\)/);
+      // الرفض بيتعرف من كود السيرفر (أو من `isCouponCode` اللي بتقرا نفس العيلة)، مش من مطابقة الجملة.
+      expect(source).toMatch(/startsWith\("coupon"\)|isCouponCode\(/);
       // The code leaves the field…
       expect(source).toMatch(/setCoupon\(""\)/);
       // …and the reason reaches the note the shopper reads next to the button.

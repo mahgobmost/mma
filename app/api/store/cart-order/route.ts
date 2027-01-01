@@ -190,7 +190,10 @@ export async function POST(request: Request) {
       .eq("phone", phone || "");
     if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
     const usedByPhone = phone ? (used.count ?? 0) : 0;
-    const check = couponCheck(coupon, { goods: pricing.goods, shipping, now: new Date(), usedByPhone });
+    // الحد الكلي بيتقاس بعدد صفوف الاستهلاك، مش بعدّاد مكتوب على صف الكوبون: العدّاد مابيتحدّثش من كل
+    // مسار، والصفوف هي السجل. لو القراية نفسها فشلت، `couponCheck` بيرجع للعدّاد بدل ما يفتح الحد.
+    const usedAll = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
+    const check = couponCheck(coupon, { goods: pricing.goods, shipping, now: new Date(), usedByPhone, usedTotal: usedAll.error ? undefined : usedAll.count ?? 0 });
     if (!check.ok) return fail(422, "coupon_refused", check.message);
     discount = check.discount;
   }

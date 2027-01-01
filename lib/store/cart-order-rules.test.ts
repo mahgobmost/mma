@@ -16,7 +16,7 @@ describe("the cart order decides the delivery once", () => {
   });
 
   it("hands the coupon the delivery the customer will pay, not the rate before the rule", () => {
-    expect(source).toContain("couponCheck(coupon, { goods: pricing.goods, shipping, now: new Date(), usedByPhone })");
+    expect(source).toContain("goods: pricing.goods, shipping, now: new Date(), usedByPhone");
     expect(source).not.toContain("shipping: pricing.shipping, now: new Date()");
   });
 

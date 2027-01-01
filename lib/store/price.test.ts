@@ -64,7 +64,9 @@ describe("the price state after a check", () => {
 // so `"price": "1,200"` matched `1` and a 1200-pound product was stored as 1 pound.
 describe("parseMoney reads an amount the way a person writes it", () => {
   it("reads the same 1200 from every spelling a merchant or a page might use", () => {
-    for (const written of ["1200", "1,200", "1.200", "1 200", "١٢٠٠", "1,٢٠٠", "1200.00", "1,200.00", "EGP 1,200"]) {
+    // `1.200` خرجت من القايمة دي: على الحي `1.500` في خانة السعر اتسجلت 1500 — نقطة واحدة وراها ٣
+    // أرقام هي علامة عشرية عند اللي بيكتب، والتجميع بيفضل للفاصلة (`1,200`) أو لأكتر من مجموعة.
+    for (const written of ["1200", "1,200", "1 200", "١٢٠٠", "1,٢٠٠", "1200.00", "1,200.00", "EGP 1,200"]) {
       expect(parseMoney(written), written).toBe(1200);
     }
   });

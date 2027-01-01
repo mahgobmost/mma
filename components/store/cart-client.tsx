@@ -6,6 +6,7 @@
 // Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
 import { PixelEvent } from "./pixel-event";
+import { isCouponCode, isShippingCode, refusalMessage } from "@/lib/store/refusal-message";
 import { trackPixel } from "../../lib/store/track";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -430,9 +431,10 @@ export default function CartClient({
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
-        const message = String(data.message ?? "مش عارفين نحسب الأوردر دلوقتي — جرّب تاني.");
         const code = String(data.code ?? "");
-        if (code.startsWith("coupon")) {
+        // كل كود رفض له جملة واحدة في `lib/store/refusal-message`، وبتتقال في الخانة اللي تخصها.
+        const message = refusalMessage(code, String(data.message ?? ""), "مش عارفين نحسب الأوردر دلوقتي — جرّب تاني.");
+        if (isCouponCode(code)) {
           // The code is the one thing the shopper can fix, so it leaves the field and the reason stays on
           // screen. It used to stay in the field with the quote dropped, and the confirm button looked
           // dead: pressing it posted the same refused code and nothing changed on the page.
@@ -444,7 +446,7 @@ export default function CartClient({
         } else {
           // محافظة مش متسعّرة: السبب بيتحط تحت خانتها والزرار بيعمل حاجة ظاهرة. قبل كده كان بيقول
           // «مش بنوصّل هناك» جنب الاسم في القايمة، والزرار يفضل ساكت تمامًا.
-          if (code === "no_rate" || code === "shop_not_priced") {
+          if (isShippingCode(code)) {
             setGovNote(message);
             setQuote(null);
             govRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });

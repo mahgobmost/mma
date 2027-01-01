@@ -47,13 +47,18 @@ export function rawDiscount(coupon: Pick<CouponRow, "kind" | "value">, goods: nu
 
 export function couponCheck(
   coupon: CouponRow,
-  order: { goods: number; shipping: number; now: Date; usedByPhone: number },
+  /**
+   * `usedTotal` = عدد صفوف الاستهلاك للكود (مصدر الحقيقة). `uses_count` عدّاد مكتوب على صف الكوبون
+   * وممكن يتأخر أو مايتحدّثش خالص — فبيتقري بس لما العدد الحقيقي مش متاح.
+   */
+  order: { goods: number; shipping: number; now: Date; usedByPhone: number; usedTotal?: number },
 ): CouponCheck {
   if (!coupon.active) return { ok: false, message: "الكود ده موقوف." };
   const now = order.now.getTime();
   if (coupon.starts_at && now < Date.parse(coupon.starts_at)) return { ok: false, message: "الكود ده لسه مفتحش." };
   if (coupon.ends_at && now > Date.parse(coupon.ends_at)) return { ok: false, message: "الكود ده انتهى." };
-  if (coupon.max_uses !== null && coupon.uses_count >= coupon.max_uses) {
+  const usedTotal = typeof order.usedTotal === "number" && Number.isFinite(order.usedTotal) ? order.usedTotal : coupon.uses_count;
+  if (coupon.max_uses !== null && usedTotal >= coupon.max_uses) {
     return { ok: false, message: "الكود ده خلص عدد استخداماته." };
   }
   if (coupon.per_customer !== null && order.usedByPhone >= coupon.per_customer) {

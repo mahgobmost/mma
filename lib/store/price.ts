@@ -36,19 +36,28 @@ export function parseMoney(raw: unknown): number | null {
   const match = /^-?[\d.,]+$/.exec(stripped);
   if (!match) return null;
   let text = stripped;
-  const lastComma = text.lastIndexOf(",");
-  const lastDot = text.lastIndexOf(".");
-  if (lastComma >= 0 && lastDot >= 0) {
-    // Whichever comes last is the decimal mark; the other one groups thousands.
-    if (lastComma > lastDot) text = text.replace(/\./g, "").replace(",", ".");
-    else text = text.replace(/,/g, "");
-  } else if (lastComma >= 0) {
-    // `1,200` groups; `12,50` is a decimal comma. Three digits after the mark, and nothing else after
-    // it, is the only shape a thousands group can take.
-    text = /,\d{3}$/.test(text) && text.indexOf(",") === text.length - 4 ? text.replace(/,/g, "") : text.replace(",", ".");
-  } else if (lastDot >= 0) {
-    // `1.200` groups thousands; `1.2` and `649.00` are decimals.
-    text = /\.\d{3}$/.test(text) && text.indexOf(".") === text.length - 4 ? text.replace(/\./g, "") : text;
+  // **الفاصلة العشرية فاصلة عشرية.** القاعدة القديمة كانت بتقرا أي فاصلة واحدة وراها ٣ أرقام كأنها
+  // فاصل آلاف: `1.500` بقت 1500، و`100.123` بقت 100123 — منتج بـ1.5 جنيه بيتسجل ألف وخمسمية. اللي
+  // بيكتب سعر بيكتب رقم واحد؛ التجميع بيبان لما يكون فيه أكتر من فاصل واحد (1,200,000).
+  const parts = text.split(/[.,]/);
+  if (parts.length === 2) {
+    const head = parts[0] ?? "";
+    const tail = parts[1] ?? "";
+    const sep = /[.,]/.exec(text)?.[0] ?? ".";
+    // الفاصلة اللي وراها **تلات أرقام بالظبط** وقبلها ١–٣ أرقام هي فاصل آلاف (`1,200`).
+    // أي حاجة تانية علامة عشرية — وده اللي بيمنع `1.500` إنها تبقى ١٥٠٠.
+    if (sep === "," && tail.length === 3 && head.length >= 1 && head.length <= 3) text = `${head}${tail}`;
+    else text = `${head}.${tail}`;
+  } else if (parts.length > 2) {
+    const last = parts[parts.length - 1] ?? "";
+    const groups = parts.slice(1);
+    if (last.length === 3 && groups.every((group) => group.length === 3)) {
+      // 1,200,000 — كل المجموعات تلاتات: فاصل آلاف.
+      text = parts.join("");
+    } else {
+      // آخر فاصل عشري، والباقي تجميع: 1,234.56
+      text = `${parts.slice(0, -1).join("")}.${last}`;
+    }
   }
   const value = Number(text);
   return Number.isFinite(value) ? roundMoney(value) : null;
