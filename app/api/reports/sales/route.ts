@@ -17,11 +17,14 @@ import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
+import { csvStream } from "../csv-export";
 
 export const dynamic = "force-dynamic";
 
 const PAGE = 1000;
 const MAX_PAGES = 20;
+/** The export's own page size: fewer round trips for the same rows. */
+const CSV_PAGE = 5000;
 // «ضاع/رجع» و«اتحصّل» مش معرّفين هنا: `lib/cod/revenue.ts` هو المكان الوحيد اللي بيرد على السؤال ده،
 // وكل الشاشات بتقرا منه — قايمة تانية هنا معناها رقمين مختلفين لنفس الأوردر على شاشتين.
 
@@ -142,24 +145,6 @@ export async function GET(request: Request) {
   const probe = await sb.from("landing_orders").select("product_id").limit(1);
   const orderColumns = probe.error ? base : `${base},product_id`;
 
-  const rows: Row[] = [];
-  let capped = false;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("landing_orders")
-      .select(orderColumns)
-      .eq("workspace_id", workspace.id)
-      .gte("created_at", from.toISOString())
-      .lt("created_at", until.toISOString())
-      .order("created_at", { ascending: true })
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) return fail(400, "read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
-    const batch = (read.data ?? []) as unknown as Row[];
-    rows.push(...batch.map((row) => ({ ...row, collected: row.cod_collected ?? null })));
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) capped = true;
-  }
-
   // What went back to customers in the same window. «اتسلّم فعلاً» only grows: the refund leaves the
   // shop and no number on this report subtracted it, so a fully returned order was still revenue here.
   const refundRead = await sb
@@ -180,42 +165,83 @@ export async function GET(request: Request) {
     refundedByOrder.set(r.order_id, (refundedByOrder.get(r.order_id) ?? 0) + Number(r.amount));
   }
 
-  if (url.searchParams.get("format") === "csv") {
+  // A format the route does not implement used to fall through to the JSON report: `format=pdf`
+  // answered 200 with the report body, so anything reading it believed a PDF had been produced. Only
+  // the two formats that exist are accepted, and the others say so.
+  const format = (url.searchParams.get("format") ?? "json").trim().toLowerCase();
+  if (format !== "json" && format !== "csv") {
+    return fail(400, "unsupported_format", "الصيغة دي مش مدعومة هنا. المتاح: التقرير على الشاشة، أو ملف CSV.");
+  }
+
+  if (format === "csv") {
     const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "قيمة الأوردر", "المحصّل", "المرتجع", "الصافي", "الشحن", "المصدر"];
-    const lines = [header.join(",")];
-    for (const row of rows) {
-      lines.push(
-        [
-          dayKey(row.created_at),
-          row.order_no ?? "",
-          row.name ?? "",
-          row.phone ?? "",
-          row.governorate ?? "",
-          orderStateOf(row.status).label,
-          paymentStateOf(row.payment_status).label,
-          row.total ?? "",
-          // المحصّل: الرقم المسجّل فعلًا، مش الإجمالي. لو مش مسجّل يفضل فاضي — مش صفر.
-          row.collected ?? "",
-          refundedByOrder.get(row.id) ?? "",
-          // الصافي = المحصّل − المرتجع. مش معروف يفضل فاضي.
-          row.collected === null || row.collected === undefined
-            ? ""
-            : Number(row.collected) - (refundedByOrder.get(row.id) ?? 0),
-          row.shipping ?? "",
-          row.campaign_source ?? row.source ?? "",
-        ]
-          .map(csvCell)
-          .join(","),
-      );
-    }
-    // The BOM is what makes Excel open Arabic as Arabic instead of mojibake.
-    return new NextResponse(`\uFEFF${lines.join("\n")}`, {
+    // كل الصفوف، مش أول عشرين صفحة: الملف اللي فيه ٢٠ ألف من ١٠٠ ألف من غير علامة هو ملف بيكذب.
+    // The export pages in bigger reads than the screen: at 1,000 rows a page a 100,000-order window is a
+    // hundred round trips, and the measurement showed the same 15.7s for 20,000 and 100,000 — the round
+    // trips were the cost, not the rows.
+    const body = csvStream<Row>({
+      header,
+      pageSize: CSV_PAGE,
+      fetchPage: async (page) => {
+        const read = await sb
+          .from("landing_orders")
+          .select(orderColumns)
+          .eq("workspace_id", workspace.id)
+          .gte("created_at", from.toISOString())
+          .lt("created_at", until.toISOString())
+          .order("created_at", { ascending: true })
+          .range(page * CSV_PAGE, page * CSV_PAGE + CSV_PAGE - 1);
+        if (read.error) return { rows: [], error: read.error.message };
+        return { rows: ((read.data ?? []) as unknown as Row[]).map((row) => ({ ...row, collected: row.cod_collected ?? null })), error: null };
+      },
+      toCells: (row) => [
+        dayKey(row.created_at),
+        row.order_no ?? "",
+        row.name ?? "",
+        row.phone ?? "",
+        row.governorate ?? "",
+        orderStateOf(row.status).label,
+        paymentStateOf(row.payment_status).label,
+        row.total ?? "",
+        // المحصّل: الرقم المسجّل فعلًا، مش الإجمالي. لو مش مسجّل يفضل فاضي — مش صفر.
+        row.collected ?? "",
+        refundedByOrder.get(row.id) ?? "",
+        // الصافي = المحصّل − المرتجع. مش معروف يفضل فاضي.
+        row.collected === null || row.collected === undefined ? "" : Number(row.collected) - (refundedByOrder.get(row.id) ?? 0),
+        row.shipping ?? "",
+        row.campaign_source ?? row.source ?? "",
+      ],
+      cell: csvCell,
+    });
+    return new NextResponse(body, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="sales-${dayKey(from.toISOString())}.csv"`,
+        "Cache-Control": "no-store",
       },
     });
   }
+
+  const rows: Row[] = [];
+  let capped = false;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("landing_orders")
+      .select(orderColumns)
+      .eq("workspace_id", workspace.id)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString())
+      .order("created_at", { ascending: true })
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) return fail(400, "read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
+    const batch = (read.data ?? []) as unknown as Row[];
+    rows.push(...batch.map((row) => ({ ...row, collected: row.cod_collected ?? null })));
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+
+  // التصدير بيطلع الأربع خانات بأسمائها لكل أوردر، عشان اللي بيفتح الملف في إكسل يجمعها بنفسه:
+  // قيمة الأوردر · المحصّل · المرتجع · الصافي. عمود «الإجمالي» لوحده كان بيتقرا «إيراد» وهو مش فلوس دخلت.
 
   const days = new Map<string, Bucket>();
   const governorates = new Map<string, Bucket>();

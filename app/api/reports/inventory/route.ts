@@ -116,6 +116,9 @@ export async function GET(request: Request) {
   const workspaceId = resolved.id;
 
   const products: Product[] = [];
+  // Whether the catalogue stopped at the read ceiling. It matters for the export and nothing else: the
+  // screen says «مش كاملة», but a file built on the same partial read said nothing at all.
+  let productsCapped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     // A deleted product is not part of the catalogue the report values. Its stock is still on the shelf,
     // though, so it is counted on its own below rather than dropped in silence.
@@ -140,6 +143,7 @@ export async function GET(request: Request) {
     const batch = (read.data ?? []) as Product[];
     products.push(...batch);
     if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) productsCapped = true;
   }
 
   // What left the catalogue but is still counted on the shelf. A number the merchant cannot see is a
@@ -332,6 +336,15 @@ export async function GET(request: Request) {
   const missingCostPieces = stock.missingPieces;
 
   if (url.searchParams.get("format") === "csv") {
+    // A file with part of the catalogue and no note on it is a merchant deciding on half the shelf while
+    // believing it is all of it. The export refuses instead: the message names the reason and the fix.
+    if (productsCapped) {
+      return fail(
+        413,
+        "report_too_large",
+        "الكتالوج أكبر من اللي نقدر نصدّره في ملف واحد دلوقتي — صدّر مجموعة أصغر، أو قسّم المنتجات على أكتر من متجر.",
+      );
+    }
     const header = ["المنتج", "الاختيار", "الكمية", "التكلفة", "قيمة المخزون", "حد التنبيه"];
     const lines = [header.join(",")];
     for (const product of products) {
