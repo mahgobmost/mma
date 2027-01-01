@@ -144,7 +144,11 @@ function OrderPage() {
       setWsId(active);
     })();
   }, []);
-  const { role, canEdit: canWriteOrders, loading: roleLoading, message: roleWhy } = useTeamRole(wsId ?? order?.workspace_id ?? null);
+  // مساحة الأوردر الأول، والكوكي بعدها — مش العكس. `activeWorkspaceId` بترجّع المساحة «النشطة» للحساب،
+  // وده بيسقط على مساحة الشخص الخاصة لو عنده واحدة (وهو فيها «مالك»). القياس الحي: حساب عنده مساحته
+  // الخاصة (owner) وعضوية viewer في متجر تاني — الشاشة قالت «مالك» وفتحت أوردر عميل. الصف نفسه معروف
+  // مساحته، فالدور بيتقرا عليها هي.
+  const { role, canEdit: canWriteOrders, loading: roleLoading, message: roleWhy } = useTeamRole(order?.workspace_id ?? wsId ?? null);
   const viewerBlocked = role === "viewer";
   const collectWhy = canWriteOrders ? null : (roleWhy ?? "دورك «مشاهد»: بيقرا الأوردر ومابيغيّرش فيه. تسجيل التحصيل وتغيير الحالة للمالك والمحرر.");
   const collectOff = busy || roleLoading || !canWriteOrders;

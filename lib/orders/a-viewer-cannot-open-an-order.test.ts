@@ -28,8 +28,10 @@ describe("المشاهد مايفتحش أوردر عميل", () => {
     expect(page).toMatch(/loaded && !order && !error && !viewerBlocked \? \(/);
   });
 
-  it("المساحة بتتقري قبل الصف — الدور مالوش مصدر غيرها", () => {
-    expect(page).toContain("activeWorkspaceId(");
-    expect(page).toMatch(/useTeamRole\(wsId \?\? order\?\.workspace_id \?\? null\)/);
+  it("الدور بيتقرا على مساحة الأوردر — مش على المساحة النشطة للحساب", () => {
+    // القياس الحي: حساب عنده مساحته الخاصة (owner) وعضوية viewer في متجر تاني. «المساحة النشطة»
+    // رجّعت مساحته الخاصة، فالشاشة قالت «مالك» وفتحت أوردر عميل. مساحة الصف معروفة، فهي الأول.
+    expect(page).toMatch(/useTeamRole\(order\?\.workspace_id \?\? wsId \?\? null\)/);
+    expect(page).not.toMatch(/useTeamRole\(wsId \?\? order/);
   });
 });
