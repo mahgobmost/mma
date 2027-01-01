@@ -154,17 +154,20 @@ function ProductPage() {
         .eq("id", row.id)
         .is("deleted_at", null)
         .select("id");
+      // كل سبب بيرجع من هنا بيتقال جوه المودال، مش على الصفحة اللي وراه: المودال كان بيقفل، والسبب
+      // بيتكتب وراه، فالتاجر يضغط «أيوه، امسح» ويشوف مفيش حاجة حصلت.
       if (write.error) {
-        setError(humanWriteError(write.error));
+        setRemoveNote(humanWriteError(write.error));
         return;
       }
       if (!((write.data ?? []) as unknown[]).length) {
-        setError("المنتج متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. جرّب تاني.");
+        setRemoveNote("المنتج متمسحش — يا إما مش من حقك تمسحه، أو اتشال قبل كده. جرّب تاني.");
         return;
       }
+      setConfirming(false);
       router.push("/products");
     } catch (caught) {
-      setError(humanError(caught));
+      setRemoveNote(humanError(caught));
     } finally {
       setRemoving(false);
     }
@@ -360,11 +363,15 @@ function ProductPage() {
             <Confirm
               open={confirming}
               title="مسح المنتج"
-              body={`«${row.name}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة.`}
+              body={removeNote ?? `«${row.name}» هيختفي من المتجر، وسجله وأوردراته هتفضل محفوظة.`}
+              confirmLabel={removeNote ? "تمام" : "أيوه، امسح"}
               busy={removing}
               onCancel={() => setConfirming(false)}
               onConfirm={() => {
-                setConfirming(false);
+                if (removeNote) {
+                  setConfirming(false);
+                  return;
+                }
                 void remove();
               }}
             />
