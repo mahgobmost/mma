@@ -12,6 +12,7 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Banner, Button, Card, Field, Input, PageHeader } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 import { countryCode } from "@/lib/clients/country";
+import { brainSeedsFrom, writeBrainSeeds } from "@/lib/brand-brain/seeds";
 
 type Draft = { product: string; country: string; website: string; brand: string };
 
@@ -23,6 +24,8 @@ function NewProjectPage() {
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  // المشروع اللي اتعمل فعلًا. لو كتابة البراند برين فشلت، الضغطة التانية بتكمّل الناقص — مش بتعمل مشروع تاني.
+  const [createdId, setCreatedId] = useState("");
 
   function check(): boolean {
     const next: Partial<Record<keyof Draft, string>> = {};
@@ -85,25 +88,42 @@ function NewProjectPage() {
         clientId = answer.client.id;
       }
 
-      const project = await sb
-        .from("projects")
-        .insert({
-          workspace_id: workspaceId,
-          client_id: clientId,
-          product_name: draft.product.trim(),
-          country,
-          website: draft.website.trim() || null,
-          created_by: (await sb.auth.getUser()).data.user?.id ?? null,
-        })
-        .select("id")
-        .maybeSingle();
-      if (project.error || !project.data) {
-        setNote(project.error ? humanError(project.error) : "المشروع ماتعملش.");
+      let projectId = createdId;
+      if (!projectId) {
+        const project = await sb
+          .from("projects")
+          .insert({
+            workspace_id: workspaceId,
+            client_id: clientId,
+            product_name: draft.product.trim(),
+            country,
+            website: draft.website.trim() || null,
+            created_by: (await sb.auth.getUser()).data.user?.id ?? null,
+          })
+          .select("id")
+          .maybeSingle();
+        if (project.error || !project.data) {
+          setNote(project.error ? humanError(project.error) : "المشروع ماتعملش.");
+          return;
+        }
+        projectId = (project.data as { id: string }).id;
+        setCreatedId(projectId);
+      }
+      // اللي التاجر كتبه هنا هو أول معرفة في المنتج: بيتكتب في البراند برين، مش في جدول المشروع بس.
+      // من غير السطر ده كان بيدخل بياناته ويشوف «٠ من ٩٦ مكتمل» و«اسم البراند: ناقص».
+      const seeded = await writeBrainSeeds(
+        (args) => sb.rpc("bb_write", args) as unknown as PromiseLike<{ error: unknown }>,
+        projectId,
+        brainSeedsFrom(draft),
+        "كتبتها بنفسي في فورم المشروع",
+      );
+      if (seeded.failed.length > 0) {
+        setNote(`المشروع اتعمل، بس دول ماتكتبوش في البراند برين: ${seeded.failed.map((item) => item.label).join(" · ")}. اضغط تاني وبيتكتبوا — المشروع مش هيتكرر.`);
         return;
       }
       // The screen that reads the project back is `/project`, and there has never been an `/brand`:
       // a merchant finished her first project and landed on a 404.
-      router.push(`/project?id=${(project.data as { id: string }).id}`);
+      router.push(`/project?id=${projectId}`);
     } finally {
       setBusy(false);
     }
