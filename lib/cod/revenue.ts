@@ -137,51 +137,27 @@ export function paidAmountOf(order: RevenueOrder): number | null {
 }
 
 /**
- * الفلوس اللي **دخلت** فعلًا — حتى لو اتردت بعد كده.
+ * «الفلوس اللي دخلت» — الرقم اللي الشاشات بتسميه كده، بتعريفه الضيّق: **اللي اتكتب إنه دخل**.
  *
- * العطل المقيس: أوردر اتحصّل ٣٩٠ واترد ٣٩٠، فحالته بقت `refunded`. `paidAmountOf` بيرجّع `null` لأن
- * الدفع مش `paid`، فالتقرير طبع «الفلوس اللي دخلت: —» و«الصافي: مفيش» بدل **٣٩٠ و٠**. الفلوس دخلت
- * ورجعت — ده صفر، مش مجهول.
+ * حاجتين مختلفتين، ومينفعش يبقوا رقم واحد:
+ * ١) الفلوس دخلت فعلًا وبعدين رجعت (أوردر اتحصّل ٣٩٠ واترد ٣٩٠، فحالته بقت `refunded`) — دي **٣٩٠**
+ *    في العمود و٠ في الصافي. مش «مش معروف»: الفلوس دخلت ورجعت، والحساب معروف.
+ * ٢) الحالة بتقول «دخل» ومفيش مبلغ مكتوب — دي **مش معروفة**، وبتتعدّ في `unmeasured`. الإجمالي مش
+ *    دليل إن فلوس دخلت: أوردر 140 ج.م اتسجل `refund_pending` من غير تحصيل كان داخل العمود بـ140.
  *
- * عشان كده السؤال هنا مختلف عن «الفلوس فين دلوقتي» (`splitMoney`): ده سؤال «دخل كام»، والرد
- * `cod_collected` المسجّل مهما كانت حالة الدفع بعده (paid · refunded · refund_pending). والمبلغ
- * المجهول يفضل `null` — صفر مش بديل.
+ * `paidAmountOf` بيسقط على الإجمالي لأنه بيدخل حسابات تانية (الربح، فلوس المندوب) بسألها «قد إيه
+ * المفروض يكون»، مش «إيه اللي اتسجل». الرقم اللي بيتقال عليه «دخلت» بيلتزم بالمسجّل بس.
  */
 export function moneyInAmountOf(order: RevenueOrder): number | null {
   if (typeof order.collected === "number" && Number.isFinite(order.collected)) return order.collected;
-  // مدفوع (أو اترد/مستني رد) من غير مبلغ مكتوب: الإجمالي هو أفضل دليل على اللي دخل.
-  if (paymentShowsMoney(order)) {
-    return typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
-  }
-  // حالة دفع تانية من غير مبلغ مسجّل = مفيش دليل إن فلوس دخلت.
   return null;
 }
 
-/** Payment states that can only be reached after money came in. `unpaid`/`payment_failed` are not. */
-const PAYMENT_SHOWS_MONEY = new Set(["paid", "refund_pending", "refunded"]);
-
-function paymentShowsMoney(order: RevenueOrder): boolean {
-  return PAYMENT_SHOWS_MONEY.has(normalizePaymentState(String(order.payment_status ?? "")).trim().toLowerCase());
-}
-
-/** مجموع اللي دخل فعلًا عبر الأوردرات، واللي من غير مبلغ بيتعدّ لوحده. */
+/** مجموع اللي دخل (المسجّل بس)، واللي حالته دخل ومفيش مبلغ بيتعدّ لوحده. */
 export function moneyInRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number; unmeasured: number } {
-  let value = 0;
-  let counted = 0;
-  let unmeasured = 0;
-  for (const order of orders) {
-    const amount = moneyInAmountOf(order);
-    if (amount === null) {
-      // دخل من غير مبلغ مسجّل: بيتعدّ كـ«مش مقاس»، مايتحسبش صفر.
-      if (typeof order.collected === "number" || paymentShowsMoney(order)) unmeasured += 1;
-      continue;
-    }
-    value += amount;
-    counted += 1;
-  }
-  // القيمة `null` لما مفيش صف واحد فيه مبلغ — مجموع مفيش مش صفر. والصفوف اللي دخلت من غير مبلغ
-  // بتتعدّ في `unmeasured` عشان الشاشة تقول «ناقص بعددهم» بدل ما تطبع رقمًا كاملًا وهو مش كامل.
-  return { value: counted === 0 ? null : roundMoney(value), count: counted, orders: counted, unmeasured };
+  const rows = orders.filter((order) => isCollected(order));
+  const sum = sumTotals(rows, moneyInAmountOf);
+  return { ...sum, orders: rows.length, unmeasured: rows.length - sum.count };
 }
 
 /** إجمالي المحصّل فعلًا عبر الأوردرات — مدفوع بس، مفيش حالة شحنة بتدخل فيه. */
@@ -442,7 +418,7 @@ export function refundsOfOrders<T extends { order_id: string }>(refunds: T[], or
 export function netCollected(orders: RevenueOrder[], refunds: RefundRow[]): NetCollected {
   // «المحصّل» هنا هو اللي **دخل**، حتى لو اترد بعد كده — عشان الصافي يبقى ٠ لما المردود يساوي المحصّل،
   // مش «مش معروف».
-  const collected = moneyInRevenue(orders);
+  const collected = collectedRevenue(orders);
   const refunded = refundedSum(refunds);
   return {
     collected: collected.value,

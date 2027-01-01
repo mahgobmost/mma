@@ -434,6 +434,8 @@ export async function GET(request: Request) {
       shippingOrders: shipTotals.orders,
       shippingMissing: shipTotals.missing,
       deliveredRevenue: collected.value,
+      // أوردرات حالتها «دخل» ومفيش `cod_collected` مكتوب: الرقم ناقص بعددهم — والشاشة بتقول العدد.
+      deliveredUnmeasured: collected.unmeasured,
       // What came in, what went back, and what stayed — the same three parts every other screen prints.
       refunded: refunds === null ? null : refunds.value,
       refundUnmeasured: refunds?.unmeasured ?? 0,

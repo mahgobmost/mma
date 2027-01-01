@@ -16,7 +16,7 @@ import { money } from "@/lib/money/format";
 import { moneyLabel } from "@/lib/reports/money-labels";
 import { splitRefunds } from "@/lib/cod/revenue";
 import { UNCOLLECTED_VIEW, ageLine, owedOf, owedTotal, type UncollectedRow } from "@/lib/cod/uncollected";
-import { collectedAmountOf, isCollectedStatus, isLostStatus, isPaid, netCollected, paidRevenue, withCourierRevenue } from "@/lib/cod/revenue";
+import { isCollectedStatus, isLostStatus, isPaid, moneyInRevenue, netCollected, withCourierRevenue } from "@/lib/cod/revenue";
 import { salesTotals } from "@/lib/dashboard/sales";
 import { boardSignature } from "@/lib/dashboard/board-signature";
 
@@ -211,12 +211,15 @@ export default function DashboardPage() {
     // The recorded collection when there is one, the order's total when there is not: the card and the
     // COD screen read the same number for the same order.
     // «متحصّل» = مدفوع. التسليم بيقول إن الشحنة وصلت، مش إن الكوريير حصّل ولا إن الفلوس اتسوّت.
-    const paid = paidRevenue(orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })));
+    // «الفلوس اللي دخلت» = اللي اتكتب إنه دخل (`cod_collected`). الإجمالي مش دليل دخل: أوردر حالته
+    // `refund_pending` من غير تحصيل كان بياخد إجماليه ويظهر كأنه دخل.
+    const paid = moneyInRevenue(orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })));
     // وفلوس مع المندوب رقم لوحده: اتسلّم واتحصّل، ولسه ماتسوّاش.
     const withCourier = withCourierRevenue(
       orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })),
     );
     const collectedCount = paid.orders;
+    const collectedUnmeasured = paid.unmeasured;
     const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
     // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to
     // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table
@@ -246,6 +249,7 @@ export default function DashboardPage() {
       refundsUnmeasured: split.unmeasured,
       refundsUnknown: money.refunded === null || refunds === null,
       collectedCount,
+      collectedUnmeasured,
       today,
       noLanding: sales.noLanding,
       byLanding: [...sales.byLanding.entries()],

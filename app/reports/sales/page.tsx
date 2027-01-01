@@ -36,6 +36,8 @@ type Totals = {
   shippingOrders: number;
   shippingMissing: number;
   deliveredRevenue: number;
+  /** أوردرات حالتها «دخل» ومفيش مبلغ مسجّل — الرقم ناقص بعددهم. */
+  deliveredUnmeasured: number;
   /** What was paid back in the same window, and the rows that recorded no amount. */
   refunded: number;
   refundUnmeasured: number;
@@ -372,7 +374,16 @@ function ReportView() {
                 {/* قيمة الطلبات مش فلوس: 11 أوردر غير مدفوعين بيعملوا 7,078 جنيه، والمقبوض صفر. */}
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>{moneyNote("ordersValue")}</div>
               </Card>
-              <Card title={moneyLabel("collected")}><div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(totals.deliveredRevenue)}</div></Card>
+              <Card title={moneyLabel("collected")}>
+                <div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(totals.deliveredRevenue)}</div>
+                {/* «دخلت» = اللي اتكتب إنه دخل. أوردر حالته دخل ومفيش مبلغ مكتوب مش صفر ومش إجماليه —
+                    بيعدّ، والشاشة بتقول عدده عشان الرقم مايتقراش كأنه كامل. */}
+                {totals.deliveredUnmeasured > 0 ? (
+                  <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>
+                    {totals.deliveredUnmeasured.toLocaleString("en-US")} أوردر حالته «دخل» ومفيش مبلغ مسجّل — مش داخل في الرقم
+                  </div>
+                ) : null}
+              </Card>
               <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
               <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
               <Card title="الشحن المحصّل">

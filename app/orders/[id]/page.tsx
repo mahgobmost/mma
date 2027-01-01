@@ -17,7 +17,8 @@ import { collectedInput, wholePounds } from "@/lib/cod/collection";
 import { moneyState } from "@/lib/validation/money-field";
 import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { changeReport, changedFrom } from "@/lib/ui/change-report";
-import { collectedAmountOf, isCollectedStatus, moneyInAmountOf, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
+import { isCollectedStatus, moneyInAmountOf, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
+import { pendingRefundRows, type PendingRefundRows } from "@/lib/reports/sales-refunds";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -181,6 +182,8 @@ function OrderPage() {
   const [refundAsk, setRefundAsk] = useState<{ amount: number | null } | null>(null);
   const [refunds, setRefunds] = useState<RefundRow[]>([]);
   const [refundsUnknown, setRefundsUnknown] = useState(false);
+  // المرتجع اللي لسه مااتردّش: بيتعرض على الكارت بالجملة، ومابيتخصمش من المحصّل.
+  const [pendingHere, setPendingHere] = useState<PendingRefundRows | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -236,10 +239,13 @@ function OrderPage() {
     if (row) {
       const { data: refundRows, error: refundError } = await client
         .from("store_returns")
-        .select("id,amount")
-        .eq("order_id", id)
-        .eq("status", "refunded");
-      setRefunds(((refundRows ?? []) as RefundRow[]) ?? []);
+        .select("id,amount,status")
+        .eq("order_id", id);
+      // كل مرتجعات الأوردر: اللي اترد بيتخصم، واللي لسه بيتقال «مستني رد مبلغ» — بنفس تعريف
+      // التقرير (`pendingRefundRows`)، مش بحساب تاني على الشاشة.
+      const allRefunds = ((refundRows ?? []) as Array<RefundRow & { status?: string | null }>) ?? [];
+      setRefunds(allRefunds.filter((row) => String(row.status ?? "") === "refunded"));
+      setPendingHere(pendingRefundRows(allRefunds));
       setRefundsUnknown(Boolean(refundError));
     }
     setDraft(row?.notes ?? "");
@@ -531,6 +537,7 @@ function OrderPage() {
 
   // What came in for this order, what went back, and what stayed — the same three parts the reports
   // print, from `lib/cod/revenue.ts`.
+  // المسجّل بس: أوردر حالته `refund_pending` من غير `cod_collected` مبلغه **مش معروف**، مش إجماليه.
   const collectedHere = order
     ? moneyInAmountOf({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })
     : null;
@@ -1010,7 +1017,7 @@ function OrderPage() {
                         {/* The refund is money that left the shop. Without this block the order kept
                             saying «محصّل» over cash the customer already got back, and every report
                             reading the order's money was wrong by the refund. */}
-                        {refundsHere.count > 0 || refundsHere.unmeasured > 0 || refundsUnknown ? (
+                        {refundsHere.count > 0 || refundsHere.unmeasured > 0 || refundsUnknown || (pendingHere?.count ?? 0) > 0 ? (
                           <div className="eo-d-rows" style={{ marginTop: 12 }}>
                             <div className="eo-d-row">
                               <span className="eo-d-k">مردود للعميل</span>
@@ -1022,6 +1029,18 @@ function OrderPage() {
                               <span className="eo-d-m">المحصّل − المردود</span>
                               <span className="eo-d-v">{netHere === null ? "مش معروف" : amountCell(netHere)}</span>
                             </div>
+                            {pendingHere && pendingHere.count > 0 ? (
+                              <>
+                                <div className="eo-d-row" data-pending-refund>
+                                  <span className="eo-d-k">مستني رد مبلغ</span>
+                                  <span className="eo-d-m">{pendingHere.count} مرتجع لسه مااتردّش</span>
+                                  <span className="eo-d-v">{amountCell(pendingHere.amount)}</span>
+                                </div>
+                                <p style={{ margin: "8px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+                                  لسه ماتخصمش من المحصّل — لسه مااتردّش
+                                </p>
+                              </>
+                            ) : null}
                             {refundsHere.unmeasured > 0 ? (
                               <p style={{ margin: "8px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
                                 {refundsHere.unmeasured} مرتجع متسجل من غير مبلغ — الصافي ناقص بالمبلغ ده.

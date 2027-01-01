@@ -19,7 +19,9 @@ describe("سطر «مستني رد مبلغ»", () => {
     const lib = readFileSync(join(root, "lib/reports/sales-refunds.ts"), "utf8");
     // قراية واحدة لكل الحالات: المعلّق بيتفلتر في الكود، و`refunded` بيسيب بصمة «عنده صف» على الأوردر.
     expect(lib).toMatch(/select\("order_id,amount,status,landing_orders!inner\(created_at\)"\)/);
-    expect(lib).toMatch(/String\(row\.status \?\? ""\) !== "refunded"/);
+    // التصنيف في دالة واحدة (`pendingRefundRows`) التقرير والكارت بيقراوا منها.
+    expect(lib).toMatch(/export function pendingRefundRows\(/);
+    expect(lib).toMatch(/const pending = pendingRefundRows\(returns\);/);
     expect(lib).toMatch(/landing_orders!inner\(created_at\)/);
     expect(route).toMatch(/loadPendingRefunds\(/);
     expect(route).toMatch(/pendingRefunds/);

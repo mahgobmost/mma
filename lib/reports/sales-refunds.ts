@@ -105,6 +105,27 @@ export type PendingRefunds = {
 /** صف أوردر باللي محتاجينه للسؤال: الحالة والفلوس اللي دخلت. */
 type PendingOrderRow = { id: string; cod_collected: number | null; total: number | null };
 
+/**
+ * تصنيف صفوف المرتجعات المعلّقة — **التعريف الوحيد** اللي التقرير وكارت الأوردر بيقراوا منه.
+ *
+ * المرتجع اللي حالته `refunded` خلاص خرج من هنا (فلوسه اتخصمت في `netOfRefunds`)، واللي لسه
+ * (`received` · `approved` · أي حالة تانية) هو «مستني رد مبلغ». والمبلغ الغائب بيتعدّ، مش بيتحسب صفر.
+ */
+export type PendingRefundRows = { count: number; amount: number; unmeasured: number };
+
+export function pendingRefundRows(rows: Array<{ amount: number | null; status?: string | null }>): PendingRefundRows {
+  let amount = 0;
+  let unmeasured = 0;
+  let count = 0;
+  for (const row of rows) {
+    if (String(row.status ?? "") === "refunded") continue;
+    count += 1;
+    if (typeof row.amount === "number" && Number.isFinite(row.amount)) amount += Number(row.amount);
+    else unmeasured += 1;
+  }
+  return { count, amount: Math.round(amount * 100) / 100, unmeasured };
+}
+
 export async function loadPendingRefunds(
   reader: RefundReader,
   workspaceId: string,
@@ -120,7 +141,8 @@ export async function loadPendingRefunds(
     .lt("landing_orders.created_at", until.toISOString());
   if (read.error) return { value: null, error: read.error.message };
   const returns = (read.data ?? []) as Array<RefundRead & { status?: string | null }>;
-  const pending = returns.filter((row) => String(row.status ?? "") !== "refunded");
+  // نفس تعريف الكارت — دالة واحدة، مش نسختين.
+  const pending = pendingRefundRows(returns);
   const hasRow = new Set(returns.map((row) => row.order_id).filter((id): id is string => Boolean(id)));
 
   // الأوردرات اللي حالتها `refund_pending` وملهاش صف مرتجع: الحالة لوحدها بتقول إن فلوس مستنية ترجع.
@@ -134,12 +156,8 @@ export async function loadPendingRefunds(
   if (orders.error) return { value: null, error: orders.error.message };
   const withoutRowRows = ((orders.data ?? []) as PendingOrderRow[]).filter((order) => !hasRow.has(order.id));
 
-  let amount = 0;
-  let unmeasured = 0;
-  for (const row of pending) {
-    if (typeof row.amount === "number" && Number.isFinite(row.amount)) amount += Number(row.amount);
-    else unmeasured += 1;
-  }
+  let amount = pending.amount;
+  let unmeasured = pending.unmeasured;
   for (const order of withoutRowRows) {
     // الفلوس اللي المفروض ترجع = اللي دخل فعلًا، والإجمالي آخر دليل، ومفيش = «من غير مبلغ».
     const value = typeof order.cod_collected === "number" ? order.cod_collected : order.total;
@@ -149,7 +167,7 @@ export async function loadPendingRefunds(
 
   return {
     value: {
-      count: pending.length + withoutRowRows.length,
+      count: pending.count + withoutRowRows.length,
       amount: Math.round(amount * 100) / 100,
       unmeasured,
       withoutRow: withoutRowRows.length,

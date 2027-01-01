@@ -39,7 +39,8 @@ describe("the order page asks the refund question", () => {
 
   it("reads the order's refunds", () => {
     expect(page).toMatch(/from\("store_returns"\)/);
-    expect(page).toMatch(/\.eq\("status", "refunded"\)/);
+    // كل مرتجعات الأوردر بتتقرا، والتفريق في الكود: `refunded` بيتخصم، والباقي «مستني رد مبلغ».
+    expect(page).toMatch(/pendingRefundRows\(/);
     expect(page).toMatch(/refundedSum\(/);
     expect(page).toMatch(/netOfRefunds\(/);
   });
