@@ -23,6 +23,7 @@ import {
 } from "@/lib/products/csv-import";
 import { DEFAULT_CURRENCY } from "@/lib/store/store-options";
 import { humanError } from "@/lib/ui/error-text";
+import { readAllRows } from "../../../../lib/inventory/read-all";
 
 export const dynamic = "force-dynamic";
 
@@ -79,16 +80,25 @@ export async function POST(request: Request) {
     if (!(file instanceof File)) return refuse("no_file", "مفيش ملف في الطلب — اختار ملف CSV الأول.", 400);
     if (file.size > MAX_BYTES) return refuse("too_large", "الملف أكبر من 8 ميجا — قسّمه وارفع جزء جزء.", 413);
 
-    const existing = await sb
-      .from("store_products")
-      .select("name")
-      .eq("workspace_id", workspaceId)
-      .is("deleted_at", null)
-      .limit(EXISTING_SAMPLE);
+    // **الصفحة الأولى مش المتجر.** `limit(5000)` بيرجع ١٠٠٠ صف بالكتير (سقف PostgREST لكل صفحة)،
+    // فمتجر فيه ١١١٦ منتج كان بيتقري منه ١٠٠٠ — والمعاينة تقول «هيدخل ٣١» لـ٤٠ صف مكرر، والحقيقة صفر.
+    const existing = await readAllRows<{ name?: string | null }>(
+      (from, to) =>
+        sb
+          .from("store_products")
+          .select("name")
+          .eq("workspace_id", workspaceId)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: true })
+          .range(from, to),
+      1000,
+      10,
+      2,
+    );
     if (existing.error) {
       return refuse("read_failed", humanError(existing.error, "مقدرناش نقرا منتجات المتجر — جرّب تاني."), 500);
     }
-    const existingNames = ((existing.data ?? []) as Array<{ name?: string | null }>).map((row) => String(row.name ?? ""));
+    const existingNames = existing.rows.map((row) => String(row.name ?? ""));
 
     const plan = planImport({ bytes: new Uint8Array(await file.arrayBuffer()), existing: existingNames, defaultCurrency: DEFAULT_CURRENCY });
     return NextResponse.json({
@@ -103,6 +113,8 @@ export async function POST(request: Request) {
       fileProblem: plan.fileProblem,
       // الشاشة بتحتاج الأسماء دي عشان تحسب المكرر وهي بتقسّم الدفعات.
       existing: existingNames.slice(0, EXISTING_SAMPLE),
+      // لو القراية مكمّلتش، عدد المكرر ناقص — والرد بيقول كده بدل ما الشاشة تدّعي رقم كامل.
+      existingComplete: existing.complete,
       summary: summaryLine({ accepted: plan.accepted.length, rejected: plan.rejected.length, total: plan.total }),
     });
   }

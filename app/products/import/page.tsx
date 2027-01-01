@@ -99,6 +99,12 @@ export default function ImportProductsPage() {
     const collected: Problem[] = [...from.problems];
     setProblems(collected);
     setProgress({ total: from.total, done: rejected, imported, rejected, remaining: from.total - rejected, batches: 0 });
+    // كل الصفوف مرفوضة: مفيش دفعة هتتبعت، والملف خلص — والعدّاد يقول صفر مش «فاضل» من رقم المعاينة.
+    if (!accepted.length) {
+      setProgress({ total: from.total, done: rejected, imported: 0, rejected, remaining: 0, batches: 0 });
+      setFinished(true);
+      return;
+    }
 
     try {
       const { data: session } = await supabase().auth.getSession();
