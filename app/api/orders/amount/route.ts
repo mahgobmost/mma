@@ -12,7 +12,6 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
 import { humanError } from "@/lib/ui/error-text";
-import { runWriter } from "@/lib/runs/bookkeeping";
 import { checkNumber } from "@/lib/validation/range";
 
 export const dynamic = "force-dynamic";
@@ -181,33 +180,6 @@ export async function POST(request: Request) {
   // **الكمية اللي ماتغيرتش مابتتكتبش على السطر.** تعديل العنوان كان بيوصل هنا ويكتب السطر من غير سبب،
   // فأي مشكلة على جدول السطور (صلاحية، قيد) بتوقع حفظ العنوان كمان — والرسالة تقول «كمية السطر ماتعدلتش»
   // على شاشة العنوان.
-  if (hasLines && lines.length === 1 && !sameQuantity) {
-    const line = lines[0]!;
-    // **`landing_order_items` عليها سياسة قراية بس** — مفيش سياسة تحديث، فتحديث السطر بجلسة المستخدم
-    // بيفشل دايمًا (صفر صف)، والأوردر اليدوي اللي مالهوش سطور كان بيعدّي فالعيب بان كأنه «الكوبون بيكسر
-    // التعديل». الصلاحية اتأكدت فوق بقراية الأوردر بجلسة المستخدم؛ الكتابة على سطر الأوردر بعد كده
-    // بتحصل بحساب السيرفر — زي كتابة سجل التشغيل بالحرف.
-    let lineDb = sb;
-    try {
-      lineDb = runWriter() as unknown as typeof sb;
-    } catch {
-      // مفيش مفتاح خدمة: بندور بجلسة المستخدم، والفشل بيقول سببه بدل جملة عامة.
-    }
-    const lineWrite = await lineDb.from("landing_order_items").update({ qty: quantity }).eq("id", line.id).select("id");
-    if (lineWrite.error || !((lineWrite.data ?? []) as unknown[]).length) {
-      // السبب الحقيقي في اللوج بالكود والرسالة: الرسالة اللي على الشاشة بتقول «ماتعدلتش»، واللي بيصلح
-      // بيدور في اللوج على اسم القيد أو `42501` — من غيرهم بيخمّن.
-      console.error("orders/amount: the line was refused", {
-        orderId,
-        lineId: line.id,
-        code: lineWrite.error?.code ?? "(none)",
-        message: lineWrite.error?.message ?? "(no error — no row returned)",
-        rows: ((lineWrite.data ?? []) as unknown[]).length,
-      });
-      return fail(400, "line_write_failed", humanError(lineWrite.error, "كمية السطر ماتعدلتش — فيه حاجة في القاعدة منعت الكتابة، والسبب اتسجل."));
-    }
-  }
-
   const patch: Record<string, unknown> = { quantity, unit_price: unitPrice, total };
   // النص المخزّن بيتولّد من الأرقام: سطر واحد أو أوردر من غير سطور، الاتنين ليهم نص واحد مطابق.
   if (!hasLines || lines.length === 1) {
@@ -227,6 +199,36 @@ export async function POST(request: Request) {
   }
   if (!write.data || write.data.length === 0) {
     return fail(404, "order_not_found", "مفيش أوردر بالرقم ده، أو مش من حقك تعدله.");
+  }
+
+  // **السطر بيتكتب بعد الإجمالي، مش قبله.** `0309` بيحط قيد مؤجّل على إجمالي الأوردر بيتفحص عند الـcommit
+  // بتاع تغيير السطر: لو السطر اتغيّر والإجمالي لسه قديم، الرفض بيحصل بعد ما الكتابة عدّت. والكتابة
+  // بتتم بجلسة المستخدم: `0309` بيدّي الإديتور INSERT/UPDATE/DELETE على السطور، فالصلاحية بقت في القاعدة.
+  if (hasLines && lines.length === 1 && !sameQuantity) {
+    const line = lines[0]!;
+    const lineWrite = await sb.from("landing_order_items").update({ qty: quantity }).eq("id", line.id).select("id");
+    if (lineWrite.error || !((lineWrite.data ?? []) as unknown[]).length) {
+      console.error("orders/amount: the line was refused", {
+        orderId,
+        lineId: line.id,
+        code: lineWrite.error?.code ?? "(none)",
+        message: lineWrite.error?.message ?? "(no error — no row returned)",
+        rows: ((lineWrite.data ?? []) as unknown[]).length,
+      });
+      // الأوردر رجع لأرقامه القديمة: تركه بالإجمالي الجديد والسطر القديم أسوأ من رفض العملية — الفاتورة
+      // بتقول رقم والسطور بتقول رقم تاني، والقيد هيرفض أي محاولة تصليح بعد كده.
+      const revert = await sb
+        .from("landing_orders")
+        .update({ quantity: current.quantity, unit_price: current.unit_price, total: current.total, bundle: current.bundle })
+        .eq("id", orderId)
+        .select("id");
+      if (revert.error) console.error("orders/amount: the revert failed", { orderId, code: revert.error.code, message: revert.error.message });
+      return fail(
+        400,
+        "line_write_failed",
+        humanError(lineWrite.error, "كمية السطر ماتعدلتش — فيه حاجة في القاعدة منعت الكتابة، والسبب اتسجل. مفيش حاجة اتغيرت."),
+      );
+    }
   }
 
   const changes: string[] = [];

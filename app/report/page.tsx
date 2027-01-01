@@ -16,6 +16,7 @@ import { ProjectPicker } from "@/components/project-picker";
 import { Shell } from "@/components/shell";
 import { PageHeader } from "@/components/ui/kit";
 import { StartRun } from "@/components/start-run";
+import { showsRunBox } from "@/lib/runs/report-door";
 import { humanError } from "@/lib/ui/error-text";
 import { PAGE_LABELS } from "@/lib/nav";
 
@@ -126,7 +127,7 @@ function ReportView() {
       </div>
       {error && <p className="m-4 border px-3 py-2 text-sm" style={{ borderColor: "var(--danger-line)", background: "var(--danger-soft)", color: "var(--destructive)" }}>{error}</p>}
       {!error && !html && loading ? <p className="p-6 text-sm text-muted">بيتحمّل…</p> : null}
-      {!error && !html && !loading ? (
+      {showsRunBox({ error, html, loading }) ? (
         <div className="m-4 grid gap-2 border px-4 py-3 text-sm" style={{ borderColor: "var(--border-hair)", borderRadius: "var(--radius-card)", background: "var(--surface-card)", color: "var(--text-secondary)" }}>
           <strong style={{ color: "var(--text-primary)" }}>مفيش تقرير للمشروع ده لسه</strong>
           <span>التقرير بيتكتب بعد ما مرحلة تخلص. التشغيل بيبدأ من الخطة المعتمدة — والزرار تحت بيعمل ده دلوقتي.</span>

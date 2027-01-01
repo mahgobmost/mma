@@ -14,6 +14,7 @@ import { GOVERNORATES } from "@/lib/orders/governorates";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { checkNumber } from "@/lib/validation/range";
+import { fieldIssue, firstIssue } from "@/lib/validation/field-issue";
 
 type Order = {
   id: string;
@@ -182,6 +183,14 @@ function EditOrder() {
     }
   }
 
+  // القيمة الغلط بتتقال قبل الحفظ: نفس تعريف المدى اللي السيرفر بيستخدمه.
+  const qtyIssue = fieldIssue("order.quantity", amount.quantity);
+  const priceIssue = fieldIssue("order.unit_price", amount.unitPrice);
+  const issue = firstIssue([
+    { field: "quantity", rule: "order.quantity", value: amount.quantity },
+    { field: "unitPrice", rule: "order.unit_price", value: amount.unitPrice },
+  ]);
+
   const back = order ? `/orders/${order.id}/` : "/orders/";
 
   return (
@@ -231,8 +240,8 @@ function EditOrder() {
                   {/* الحقل بيعرض اللي الشخص كتبه، مش نسخة منه: الفلتر كان بيمسح أي حرف مش رقم،
                       فـ«-1» بقت «1» في الشبكة قبل الحفظ — والشاشة قالت «اتحفظ» على سعر مكانش اللي
                       اتكتب. الشرطة بتفضل، والرفض بيجي بالاسم تحت الحقل. */}
-                  <Input label="الكمية" value={amount.quantity} onChange={(next) => setAmount({ ...amount, quantity: next.replace(/[^0-9.-]/g, "") })} placeholder="—" inputMode="numeric" error={amountError?.field === "quantity" ? amountError.message : null} />
-                  <Input label="سعر الوحدة (ج.م)" value={amount.unitPrice} onChange={(next) => setAmount({ ...amount, unitPrice: next.replace(/[^0-9.-]/g, "") })} placeholder="—" inputMode="numeric" error={amountError?.field === "unitPrice" ? amountError.message : null} />
+                  <Input label="الكمية" value={amount.quantity} onChange={(next) => setAmount({ ...amount, quantity: next.replace(/[^0-9.-]/g, "") })} placeholder="—" inputMode="numeric" error={amountError?.field === "quantity" ? amountError.message : qtyIssue} />
+                  <Input label="سعر الوحدة (ج.م)" value={amount.unitPrice} onChange={(next) => setAmount({ ...amount, unitPrice: next.replace(/[^0-9.-]/g, "") })} placeholder="—" inputMode="numeric" error={amountError?.field === "unitPrice" ? amountError.message : priceIssue} />
                 </div>
 
                 <Banner tone="info">
@@ -240,7 +249,9 @@ function EditOrder() {
                 </Banner>
 
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <Button disabled={busy} onClick={() => void save()} loading={busy}>احفظ</Button>
+                  {/* الزرار مقفول بسبب مكتوب: القيمة الغلط بتوقف الحفظ قبل ما يتبعت أي نداء، والرسالة
+                      جنب الحقل مش في بانر بعيد. */}
+                  <Button disabled={busy || Boolean(issue)} data-why={issue?.message} onClick={() => void save()} loading={busy}>احفظ</Button>
                   <Button kind="tertiary" href={back}>إلغاء</Button>
                 </div>
               </div>
