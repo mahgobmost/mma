@@ -112,7 +112,8 @@ function initial(name: string): string {
 
 function OrdersDesk() {
   const [rows, setRows] = useState<OrderRow[]>([]);
-  const [total, setTotal] = useState(0);
+  // `null` = مفيش عدّ: الشاشة في حالة خطأ أو في أول تحميل. الصفر عدّ حقيقي، والاتنين مش حاجة واحدة.
+  const [total, setTotal] = useState<number | null>(null);
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(0);
   // Newest first is what the desk opens on; the date column flips it, the way the reference's does.
@@ -177,7 +178,7 @@ function OrdersDesk() {
       if (!roleWorkspace) {
         setError("مفيش مساحة عمل مرتبطة بحسابك — اتأكد من العضوية وارجع.");
         setRows([]);
-        setTotal(0);
+        setTotal(null);
         return;
       }
       const { supabase } = await import("@/lib/supabase");
@@ -204,9 +205,13 @@ function OrdersDesk() {
         p_workspace_id: roleWorkspace,
       });
       if (readError) {
-        setError(humanError(readError));
+        // سبب القراءة بيتقال زي ما هو، ومعاه رمز الخطأ: «النت قطع والطلب مامشى» كانت بتتبعت لأي فشل،
+        // فالتاجر بيدور في الشبكة والسبب في الدالة (`orders_page`) أو في الصلاحية.
+        const code = (readError as { code?: string }).code;
+        const detail = String(readError.message ?? "").trim();
+        setError(`${humanError(readError)}${code ? ` (${code})` : ""}${detail ? ` — ${detail}` : ""}`);
         setRows([]);
-        setTotal(0);
+        setTotal(null);
         return;
       }
       if (mine !== loadSeq.current) return;
@@ -214,7 +219,7 @@ function OrdersDesk() {
       setError("");
       const pageRows = body.rows ?? [];
       setRows(pageRows);
-      setTotal(body.total ?? 0);
+      setTotal(typeof body.total === "number" ? body.total : null);
       if (pageRows.length) {
         const readRefunds = await supabase().from("store_returns").select("order_id,amount,status").eq("status", "refunded").in("order_id", pageRows.map((row) => row.id));
         const map = new Map<string, number>();
@@ -300,9 +305,9 @@ function OrdersDesk() {
     setPicked(new Set());
   }, [tab, page, search, sort, filters]);
 
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1;
-  const lastShown = Math.min(total, (page + 1) * PAGE_SIZE);
+  const pages = total === null ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const firstShown = total === null || total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const lastShown = total === null ? 0 : Math.min(total, (page + 1) * PAGE_SIZE);
   const allPicked = rows.length > 0 && rows.every((row) => picked.has(row.id));
   /* A column every row on this page leaves empty says nothing, so it goes: the desk gets a quieter
      table instead of two columns of the same word. */
@@ -1138,7 +1143,7 @@ function OrdersDesk() {
           <span className="eo-pager-text" data-pager-count>
             {/* وأنا بقرا، «0-0 من 0» مش حالة — دي قراية لسه ماتعملتش. الشاشة بتقول «بيحمّل» لحد ما
                 الرقم يوصل، بدل ما تقول للتاجر إن عنده صفر أوردر. */}
-            {loading ? "بيحمّل…" : `${firstShown}-${lastShown} من ${total}`}
+            {loading ? "بيحمّل…" : total === null ? "العدّ مش متاح" : `${firstShown}-${lastShown} من ${total}`}
           </span>
           <div className="eo-pages">
             <button type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>
