@@ -18,6 +18,8 @@ import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { AuthGuard } from "@/components/auth-guard";
 import { NAV_GROUPS, isStage, tabsFor } from "@/lib/nav";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { forgetWorkspace } from "@/lib/workspaces/active";
+import { forgetActiveProject } from "@/lib/projects/active";
 
 // The tabs of the stage the merchant is standing in. A tab is a link, not a pile: nothing of it —
 // no code, no data — is fetched until she opens it, which is what prefetch={false} buys us here.
@@ -156,6 +158,10 @@ export function Shell({ children, title, actions }: { children: React.ReactNode;
         setSignOutNote(`الخروج مامشيش — ${humanWriteError(out.error, "جرّب تاني.")}`);
         return;
       }
+      // The shop and the project go with the session: the next account on this browser starts from its own
+      // memberships, not from the last person's pick.
+      forgetWorkspace();
+      forgetActiveProject();
       router.replace("/login/");
     } catch (thrown) {
       setSignOutNote(`الخروج مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);

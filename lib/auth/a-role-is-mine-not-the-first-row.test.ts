@@ -50,7 +50,8 @@ describe("الدور بيتقرا لصاحبه مش لأول صف", () => {
     expect(switcher).toContain("listMyWorkspaces");
     expect(switcher).not.toContain("listWorkspaces(");
     const active = readFileSync(join(root, "lib/workspaces/active.ts"), "utf8");
-    expect(active).toContain('.from("memberships").select("workspace_id,role").eq("user_id", userId)');
+    // العضوية هي المصدر، والترتيب منها (`created_at`) مش من جدول المساحات.
+    expect(active).toContain('.from("memberships").select("workspace_id,role,created_at").eq("user_id", userId)');
   });
 });
 

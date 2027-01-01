@@ -37,6 +37,18 @@ export function chooseWorkspace(id: string): void {
 }
 
 /**
+ * Forget the pick.
+ *
+ * A cookie outlives the session that set it, so a browser used by two accounts kept the first account's
+ * shop and the second account's screens opened on it: the picker said one shop and the data was another.
+ * Signing in and signing out both clear it, and so does a pick that is not one of the caller's shops.
+ */
+export function forgetWorkspace(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `${WORKSPACE_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+}
+
+/**
  * The id to use. The chosen one when it is really one of the caller's workspaces — the cookie is the
  * browser's to edit, so it is checked against the rows RLS returned and ignored when it is not one of
  * them. Otherwise the oldest, because that answer is at least the same every time.
@@ -80,13 +92,17 @@ export async function listWorkspaces(sb: Reader): Promise<{ rows: WorkspaceRow[]
  * second read for decoration only: a workspace whose name does not come back is still listed, by its short
  * id, because being unable to name it is not a reason to hide it.
  */
-export type MyWorkspace = { id: string; name: string; role: string };
+export type MyWorkspace = { id: string; name: string; role: string; created_at?: string | null };
+
+type Answer = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+/** `select().eq()` returns a thenable that still has `.is()`, so the deleted rows are filtered server-side. */
+type MembershipQuery = Answer & { is?: (column: string, value: null) => MembershipQuery };
 
 type MembershipReader = {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-      in: (column: string, values: string[]) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+      eq: (column: string, value: string) => MembershipQuery;
+      in: (column: string, values: string[]) => Answer;
     };
   };
 };
@@ -96,10 +112,13 @@ export async function listMyWorkspaces(
   userId: string,
 ): Promise<{ rows: MyWorkspace[]; error: string | null }> {
   if (!userId) return { rows: [], error: null };
-  const mine = await sb.from("memberships").select("workspace_id,role").eq("user_id", userId);
+  const base = sb.from("memberships").select("workspace_id,role,created_at").eq("user_id", userId);
+  // A membership that was removed is not a membership: without this filter a person whose access was
+  // taken away kept the role it gave them, and the screens kept opening that shop.
+  const mine = await (typeof base.is === "function" ? base.is("deleted_at", null) : base);
   if (mine.error) return { rows: [], error: mine.error.message };
-  const memberships = ((mine.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null }>)
-    .map((row) => ({ id: String(row.workspace_id ?? ""), role: String(row.role ?? "viewer") }))
+  const memberships = ((mine.data ?? []) as Array<{ workspace_id?: string | null; role?: string | null; created_at?: string | null }>)
+    .map((row) => ({ id: String(row.workspace_id ?? ""), role: String(row.role ?? "viewer"), created_at: row.created_at ?? null }))
     .filter((row) => row.id !== "");
   if (!memberships.length) return { rows: [], error: null };
   // One row per workspace, the highest role first: a person can hold two membership rows for one shop.
@@ -107,7 +126,9 @@ export async function listMyWorkspaces(
   const byId = new Map<string, MyWorkspace>();
   for (const row of memberships) {
     const known = byId.get(row.id);
-    if (!known || (rank[row.role] ?? 0) > (rank[known.role] ?? 0)) byId.set(row.id, { id: row.id, name: "", role: row.role });
+    if (!known) byId.set(row.id, { id: row.id, name: "", role: row.role, created_at: row.created_at });
+    else if ((rank[row.role] ?? 0) > (rank[known.role] ?? 0)) byId.set(row.id, { ...known, role: row.role });
+    else if (!known.created_at && row.created_at) byId.set(row.id, { ...known, created_at: row.created_at });
   }
   const named = await sb.from("workspaces").select("id,name").in("id", [...byId.keys()]);
   if (!named.error) {
@@ -117,7 +138,15 @@ export async function listMyWorkspaces(
       if (entry && row.name) entry.name = row.name;
     }
   }
-  const rows = [...byId.values()].map((row) => ({ ...row, name: row.name || row.id.slice(0, 8) }));
+  // أقدم عضوية الأول، وبعدها المعرّف: ترتيب ثابت، فالشاشة تفتح على نفس المتجر في كل مرة.
+  const rows = [...byId.values()]
+    .sort((a, b) => {
+      const left = a.created_at ?? "";
+      const right = b.created_at ?? "";
+      if (left !== right) return left.localeCompare(right);
+      return a.id.localeCompare(b.id);
+    })
+    .map((row) => ({ ...row, name: row.name || row.id.slice(0, 8) }));
   return { rows, error: null };
 }
 
@@ -132,23 +161,37 @@ export async function listMyWorkspaces(
  */
 export async function activeWorkspaceId(sb: Reader): Promise<{ id: string | null; error: string | null; count: number }> {
   const chosen = chosenWorkspace();
+  const canAskWho = typeof sb.auth?.getUser === "function";
+  if (!canAskWho) {
+    // A bare reader (a test, an older caller): the workspace read is all there is, and the cookie is only
+    // a hint. Kept for those callers only — every real client goes through the membership below.
+    const { rows, error } = await listWorkspaces(sb);
+    if (error) return { id: null, error, count: 0 };
+    return { id: pickActive(rows, chosen), error: null, count: rows.length };
+  }
   const uid = await Promise.resolve(sb.auth?.getUser?.() ?? null)
     .then((out) => out?.data?.user?.id ?? "")
     .catch(() => "");
-  if (uid && sb.from("memberships").select("workspace_id,role") && typeof (sb.from("memberships").select("workspace_id,role") as { eq?: unknown }).eq === "function") {
-    const mine = await listMyWorkspaces(sb as unknown as MembershipReader, uid);
-    if (!mine.error && mine.rows.length) {
-      const ids = mine.rows.map((row) => row.id);
-      // The pick wins whenever it is really one of hers; otherwise the oldest of hers, from the same read
-      // that names them, so the answer does not depend on a second table's policy.
-      const picked = chosen && ids.includes(chosen) ? chosen : null;
-      if (picked) return { id: picked, error: null, count: ids.length };
-      const { rows, error } = await listWorkspaces(sb);
-      const ordered = rows.map((row) => String(row.id ?? "")).filter((id) => ids.includes(id));
-      return { id: ordered[0] ?? ids[0] ?? null, error, count: ids.length };
-    }
+  if (!uid) {
+    // Not signed in is not «the oldest workspace in the table». Answering a question nobody asked with a
+    // shop that may belong to someone else is how another account's data appeared under this one's name.
+    forgetWorkspace();
+    return { id: null, error: "لازم تسجل دخول الأول.", count: 0 };
   }
-  const { rows, error } = await listWorkspaces(sb);
-  if (error) return { id: null, error, count: 0 };
-  return { id: pickActive(rows, chosen), error: null, count: rows.length };
+  const mine = await listMyWorkspaces(sb as unknown as MembershipReader, uid);
+  if (mine.error) return { id: null, error: mine.error, count: 0 };
+  if (!mine.rows.length) {
+    // No membership, no shop: the cookie from another account is dropped instead of being carried on.
+    forgetWorkspace();
+    return { id: null, error: null, count: 0 };
+  }
+  const ids = mine.rows.map((row) => row.id);
+  // The pick wins when it is really one of hers; otherwise the oldest of her memberships, in the fixed
+  // order `created_at, id`. The `workspaces` table is not consulted: the rows a policy returns for it are
+  // not the rows a person belongs to, and ordering by them picked a shop she is only a viewer on.
+  const picked = chosen && ids.includes(chosen) ? chosen : mine.rows[0]!.id;
+  // The cookie is corrected here rather than left wrong: every other screen reads it, and a stale value
+  // is what kept sending a fresh session to the previous account's shop.
+  if (picked !== chosen) chooseWorkspace(picked);
+  return { id: picked, error: null, count: ids.length };
 }

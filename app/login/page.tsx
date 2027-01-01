@@ -10,6 +10,8 @@ import { humanError } from "@/lib/ui/error-text";
 import { APP_TAGLINE_AR, PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem, passwordProblem } from "@/lib/auth/validate";
+import { forgetWorkspace } from "@/lib/workspaces/active";
+import { forgetActiveProject } from "@/lib/projects/active";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,7 +38,13 @@ export default function LoginPage() {
       // attacker which addresses exist.
       if (failure) setError("الإيميل أو كلمة السر غير صحيحة.");
       else if (!data?.session) setError("الدخول ماحصلش — جرّب تاني، ولو فضلت المشكلة قوللنا.");
-      else router.replace("/dashboard/");
+      else {
+        // الكوكيز بتعيش أطول من الجلسة: جهاز استخدمه حسابين كان بيدخل بالحساب الجديد ويفتح متجر القديم.
+        // الدخول بيبدأ نضيف، والمساحة بتتحل من عضويات الحساب اللي دخل.
+        forgetWorkspace();
+        forgetActiveProject();
+        router.replace("/dashboard/");
+      }
     } catch (caught) {
       setError(humanError(caught, "مقدرناش نسجّل الدخول — اتأكد من النت وجرّب تاني."));
     } finally {

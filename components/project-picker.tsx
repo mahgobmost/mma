@@ -10,10 +10,10 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Button, Card, EmptyState } from "@/components/ui/kit";
-import { readActiveProject, writeActiveProject } from "@/lib/projects/active";
+import { pickProject, readActiveProject, writeActiveProject } from "@/lib/projects/active";
 import { humanError } from "@/lib/ui/error-text";
 
-type ProjectRow = { id: string; product_name: string; website: string | null };
+type ProjectRow = { id: string; product_name: string; website: string | null; created_at?: string | null };
 
 export function ProjectPicker({
   basePath,
@@ -39,16 +39,17 @@ export function ProjectPicker({
         setRows([]);
         return;
       }
-      const read = await sb.from("projects").select("id,product_name,website").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: false });
+      const read = await sb.from("projects").select("id,product_name,website,created_at").eq("workspace_id", workspaceId).is("deleted_at", null).order("created_at", { ascending: true });
       if (!alive) return;
       if (read.error) setError(humanError(read.error));
       const list = (read.data ?? []) as ProjectRow[];
       setRows(list);
-      // One project is not a choice. Asking a merchant to pick from a list of one is a click that
-      // teaches her nothing, and the rail link never carried an id to begin with.
-      // `list[0]` is `T | undefined` under `noUncheckedIndexedAccess`: the length check is the guard,
-      // and the optional access makes that visible to the compiler instead of trusting the index.
-      const only = list.length === 1 ? list[0] : undefined;
+      // A link with no id opens the shop's default project: the remembered one when it is really in this
+      // shop, otherwise the oldest by `created_at, id`. The list stays reachable from /projects, where a
+      // click carries the id — so the default is a starting point, not a lock.
+      const remembered = readActiveProject();
+      const pick = pickProject(list, remembered);
+      const only = pick ? list.find((row) => row.id === pick) : undefined;
       if (only) {
         writeActiveProject(only.id);
         // A full navigation, not `router.replace`.
@@ -60,12 +61,7 @@ export function ProjectPicker({
         window.location.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${only.id}`);
         return;
       }
-      // Several projects, but one was chosen before: open that one instead of asking again on every
-      // screen. A project that no longer exists falls through to the list.
-      const remembered = readActiveProject();
-      if (remembered && list.some((row) => row.id === remembered)) {
-        window.location.replace(`${basePath}${basePath.includes("?") ? "&" : "?"}id=${remembered}`);
-      }
+
     })();
     return () => { alive = false; };
   }, [basePath, router]);
