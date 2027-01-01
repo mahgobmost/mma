@@ -61,9 +61,15 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
       let more = true;
       let last: { count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number } = {};
       let rounds = 0;
+      // رقم الرن اللي بنكمّله. كان متعرّف **جوه** الحلقة، فكل لفة بترجّعه فاضي: الاستدعاء التاني
+      // بيتبعت من غير `runId`، السيرفر بيرد `run_in_progress`، الشاشة بتعمل `continue`، والرقم اللي
+      // لسه متسجل بيضيع — ٤٠ لفة على نفس الرد، وبعدها «التشغيل خلص ١ مرحلة» وهي واقفة عند ٢ من ٢٠.
+      let continueRunId = "";
+      // ردود `run_in_progress` المتتالية بلا مرحلة جديدة = السلسلة واقفة. بعد ٥ محاولات بنقف ونقول،
+      // بدل ما نلف على نفسنا ونسمّيها «خلص».
+      let stalled = 0;
       while (more && rounds < 40) {
       rounds += 1;
-      let continueRunId = "";
       const res = await fetch("/api/runs", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
@@ -75,9 +81,16 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
       if (body.code === "run_in_progress" && body.runId) {
         // الرن الشغال هو نفسه اللي بنكمّله: بنعيد الاستدعاء برقمه بدل ما نعرض خطأ — وإلا كل تشغيلة
         // بتقف عند أول مرحلة، لأن الاستدعاء التاني بيلاقي الرن «شغال» فيترفض.
+        stalled = body.runId === continueRunId ? stalled + 1 : 0;
         continueRunId = body.runId;
+        if (stalled >= 5) {
+          setNote({ tone: "error", text: `التشغيل واقف عند المرحلة ${body.nextStageNo ?? "؟"} — السيرفر بيرجّع نفس التشغيلة شغالة من غير ما تتقدّم. جرّب تاني، ولو اتكرر ابعتلي رقم التشغيل ${body.runId}.` });
+          return;
+        }
         continue;
       }
+      // أي رد غير كده معناه إن الرن مش شغال خلاص: الاستدعاء الجاي بيبدأ/يكمّل من الصف المحفوظ.
+      continueRunId = "";
       if (!res.ok || body.ok !== true) {
         setNote({ tone: "error", text: body.message ?? "التشغيل مابدأش — جرّب تاني." });
         // البوابة بترجّع الحقول في نفس الرد: الشاشة بتعرضها فورًا بدل ما تحتاج تحديث.
@@ -97,7 +110,15 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         setNote({ tone: "ok", text: `شغال — المرحلة ${body.nextStageNo ?? 0} من ${body.stagesPlanned ?? 0}.` });
       }
       }
-      setNote({ tone: "ok", text: `التشغيل خلص ${last.count ?? 0} مرحلة — المخرجات بقت على «المخرجات».` });
+      // «خلص» بتتقال لما السلسلة تخلص فعلًا، مش لما الحلقة تقف. الحلقة بتقف كمان لما تعدّي ٤٠ لفة
+      // أو لما مرحلة توقف — والاتنين مش نجاح.
+      const done = last.count ?? 0;
+      const planned = last.stagesPlanned ?? 0;
+      if (last.more === true || (planned > 0 && done < planned)) {
+        setNote({ tone: "error", text: `التشغيل وقف بعد ${done}${planned ? ` من ${planned}` : ""} مرحلة — مش خلص. المخرجات اللي وصلت على «المخرجات»، والاستئناف بيكمّل من اللي بعده.` });
+      } else {
+        setNote({ tone: "ok", text: `التشغيل خلص ${done} مرحلة — المخرجات بقت على «المخرجات».` });
+      }
       onDone?.();
     } catch (caught) {
       setNote({ tone: "error", text: humanWriteError(caught, "التشغيل مابدأش — جرّب تاني.") });
