@@ -36,10 +36,12 @@ function refuse(code: string, message: string, status: number) {
 export async function POST(request: Request) {
   if (!isConfigured) return refuse("not_configured", "Supabase مش متظبط في البيئة.", 500);
   const auth = request.headers.get("authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return refuse("not_authenticated", "محتاج تسجيل دخول.", 401);
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/inventory/adjust");
   if (blocked) return blocked;
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return refuse("not_authenticated", "محتاج تسجيل دخول.", 401);
 
   let body: Body;
   try {

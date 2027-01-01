@@ -29,10 +29,12 @@ type PageRow = { id: string; workspace_id: string; headline: string | null; subh
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, message: "Supabase مش متظبط." }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/store/rebuild-page");
   if (blocked) return blocked;
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, message: "محتاج تسجيل دخول." }, { status: 401 });
 
   let payload: { pageId?: string; slug?: string } = {};
   try {

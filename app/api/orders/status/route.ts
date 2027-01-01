@@ -24,10 +24,12 @@ export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
 
   const auth = request.headers.get("authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/orders/status");
   if (blocked) return blocked;
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
   let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; clearCollected?: boolean; note?: string };
   try {

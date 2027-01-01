@@ -33,10 +33,12 @@ type Body = { facts?: ProductFacts & PriceState; slots?: LandingCopy; options?: 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", route: SYNC_CODE }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
-  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", route: SYNC_CODE }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/products/sync");
   if (blocked) return blocked;
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", route: SYNC_CODE }, { status: 401 });
 
   // A whole-catalogue run dies at the free Worker's subrequest ceiling and the last pages lose their
   // write without a word. So one call is a window, and the caller walks the windows.
@@ -343,10 +345,12 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", route: SYNC_CODE }, { status: 500 });
   const header = request.headers.get("authorization") ?? "";
-  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", route: SYNC_CODE }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/products/sync");
   if (blocked) return blocked;
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول.", route: SYNC_CODE }, { status: 401 });
   const sourceId = new URL(request.url).searchParams.get("sourceId") ?? "";
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },

@@ -21,10 +21,12 @@ function fail(status: number, code: string, message: string) {
 export async function POST(request: Request) {
   if (!isConfigured) return fail(500, "not_configured", "Supabase مش متظبط في البيئة.");
   const auth = request.headers.get("authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/storefront/menu");
   if (blocked) return blocked;
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
   let body: { pageId?: string; menu?: unknown };
   try {
     body = (await request.json()) as typeof body;

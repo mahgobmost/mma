@@ -32,17 +32,17 @@ function bearer(request: Request): string {
 export async function GET(request: Request) {
   const token = bearer(request);
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
-  const blocked = rateLimit(request, "/api/plugins");
-  if (blocked) return blocked;
   return NextResponse.json({ ok: true, plugin_http: (process.env.PLUGIN_HTTP ?? "") === "on" });
 }
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
-  const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/plugins");
   if (blocked) return blocked;
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   let body: { action?: string; id?: string; key?: string; name?: string; kind?: string; description?: string; workspaceId?: string };
   try {
@@ -176,10 +176,12 @@ async function editorOfPlugin(request: Request, pluginId: string): Promise<{ ok:
 
 export async function PATCH(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
-  const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/plugins");
   if (blocked) return blocked;
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   let body: { id?: string; enabled?: boolean };
   try {
     body = (await request.json()) as typeof body;
@@ -213,10 +215,12 @@ export async function PATCH(request: Request) {
  */
 export async function DELETE(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
-  const token = bearer(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/plugins");
   if (blocked) return blocked;
+  const token = bearer(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   let body: { id?: string };
   try {
     body = (await request.json()) as typeof body;

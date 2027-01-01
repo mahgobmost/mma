@@ -94,10 +94,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "Supabase مش متظبط." }, { status: 500 });
-  const token = tokenOf(request);
-  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
+  // The limit runs before the token is read: a flood that never signs in is still a flood, and a
+  // guard placed after the auth check only counts the callers who already have an account.
   const blocked = rateLimit(request, "/api/landing/images");
   if (blocked) return blocked;
+  const token = tokenOf(request);
+  if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
   let body: { sourceId?: string; images?: unknown; variants?: unknown; alt?: unknown; heroImage?: unknown };
   try {
