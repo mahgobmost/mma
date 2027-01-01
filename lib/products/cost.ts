@@ -37,10 +37,14 @@ export async function costMap(sb: Reader, workspaceId: string): Promise<Map<stri
   const read = await query;
   if (read.error) return map;
   for (const row of (read.data ?? []) as CostRow[]) {
+    // صف الخيار ممكن يكون `product_id = null` و`variant_id` بس — وهو ده الشكل اللي بيتكتب فعلًا.
+    // الشرط القديم كان بيرمي أي صف من غير `product_id`، فتكلفة الخيار ماكانت بتوصلش للخريطة أبدًا
+    // والشاشة تقع على العمود القديم (٣٠ بدل ٧٧). اللي محتاجينه واحد من الاتنين، والخيار بيفوز.
+    const variantId = row.variant_id ? String(row.variant_id) : null;
     const productId = String(row.product_id ?? "");
     const value = asNumber(row.cost);
-    if (!productId || value === null) continue;
-    map.set(costKey(productId, row.variant_id ? String(row.variant_id) : null), value);
+    if ((!productId && !variantId) || value === null) continue;
+    map.set(costKey(productId, variantId), value);
   }
   return map;
 }

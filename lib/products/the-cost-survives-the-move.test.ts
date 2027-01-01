@@ -71,3 +71,25 @@ describe("التكلفة بعد النقل", () => {
     }
   });
 });
+
+// الصف اللي بيتكتب فعلًا على الخيار: `product_id = null` و`variant_id` بس. الشرط القديم كان بيرمي أي
+// صف من غير `product_id`، فتكلفة الخيار تختفي والشاشة تقع على العمود القديم.
+describe("صف الخيار من غير منتج", () => {
+  it("بيوصل للخريطة بمفتاح الخيار", async () => {
+    const sb = reader([{ product_id: null, variant_id: "v1", cost: 77 }]);
+    const map = await costMap(sb as never, "ws");
+    expect(map.get(costKey("p1", "v1"))).toBe(77);
+    expect(map.size).toBe(1);
+  });
+
+  it("والخيار بياخد تكلفته في التقرير والخيارات", async () => {
+    const map = new Map([[costKey("p1", "v1"), 77]]);
+    expect(costOf(map, { id: "p1", cost: null }, { id: "v1", cost: 30 })).toBe(77);
+    expect(4 * (costOf(map, { id: "p1", cost: null }, { id: "v1", cost: 30 }) as number)).toBe(308);
+  });
+
+  it("وصف من غير أي مفتاح بيتشال", async () => {
+    const sb = reader([{ product_id: null, variant_id: null, cost: 50 }, { product_id: "", variant_id: null, cost: 60 }]);
+    expect((await costMap(sb as never, "ws")).size).toBe(0);
+  });
+});
