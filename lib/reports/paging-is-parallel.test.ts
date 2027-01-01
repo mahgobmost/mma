@@ -57,7 +57,7 @@ describe("قراية الدفاتر بموجة", () => {
     // الترتيب مش تفصيلة: تقرير بيتجمّع بترتيب مختلف بيدي صفوف صح ومجموع غلط لو الكود بيعتمد على
     // ترتيب الوصول. الاختبار هنا على المصدر نفسه، والاختبارات السلوكية في `lib/inventory/read-all.test.ts`.
     const text = source("lib/inventory/read-all.ts");
-    expect(text).toMatch(/for \(const read of reads\)/);
+    expect(text).toMatch(/for \(const \[offset, read\] of reads\.entries\(\)\)/);
     expect(text).toMatch(/rows\.push\(\.\.\.chunk\)/);
   });
 });

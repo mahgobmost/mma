@@ -40,8 +40,19 @@ export async function readAllRows<T>(
         return Promise.resolve(readPage(page * size, page * size + size - 1));
       }),
     );
-    for (const read of reads) {
-      if (read.error) return { rows, error: read.error.message, complete: false };
+    for (const [offset, read] of reads.entries()) {
+      if (read.error) {
+        // الموجة بتفشل كوحدة: أربع صفحات مع بعض على استعلام تقيل بيخلي القاعدة ترفض واحدة، والرفض ده
+        // كان بيرمي الشغل كله (اتقاس: `variants_read_failed` 400 على مساحة ١٠٠٠ منتج، ونفس الراوت
+        // ناجح على ٥٠٠). الصفحة اللي فشلت بتتعاد **لوحدها** قبل ما نقول إن القراية فشلت.
+        const page = start + offset;
+        const retry = await Promise.resolve(readPage(page * size, page * size + size - 1));
+        if (retry.error) return { rows, error: retry.error.message, complete: false };
+        const chunk = Array.isArray(retry.data) ? (retry.data as T[]) : [];
+        rows.push(...chunk);
+        if (chunk.length < size) return { rows, error: null, complete: true };
+        continue;
+      }
       const chunk = Array.isArray(read.data) ? (read.data as T[]) : [];
       rows.push(...chunk);
       // A short page is the end of the table: Postgres returned everything it had left. أي صفحة بعدها
