@@ -112,6 +112,9 @@ function PlanPage() {
     setBusy(true);
     setError(null);
     setNote(null);
+    // `finally` مش رفاهية: أي استثناء من الشبكة أو من قراية الجلسة كان بيسيب الزرار «بيحفظ…» للأبد،
+    // والضغطة التانية مابتتعملش لأن الزرار مقفول. الشاشة كانت بتحتاج reload عشان ترجع.
+    try {
     const sb = supabase();
     const built = buildPlan({ goal, filledKnowledge: filled, status });
     if (status === "approved" && built.missing_goal_fields.length > 0) {
@@ -157,6 +160,11 @@ function PlanPage() {
     }
     setSaved(insert.data as SavedPlan);
     setNote(status === "approved" ? "الخطة معتمدة. السلسلة ماشية على الخطة دي." : "الخطة محفوظة كمسودة.");
+    } catch (caught) {
+      setError(humanWriteError(caught, "الخطة ماحفظتش — جرّب تاني."));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const approved = saved?.status === "approved";

@@ -281,7 +281,7 @@ function NewOrderPage() {
                   رسوم تحصيل (COD) — بتتكتب في عمودها وتزيد الإجمالي
                 </label>
                 {feeOn ? (
-                  <Input label="قيمة الرسوم" value={feeValue} onChange={setFeeValue} inputMode="numeric" help="الافتراضي ١٥ ج.م — غيّرها لو الرسوم عندك مختلفة." />
+                  <Input label="قيمة الرسوم" value={feeValue} onChange={setFeeValue} inputMode="numeric" help="الافتراضي 15 ج.م — غيّرها لو الرسوم عندك مختلفة." />
                 ) : null}
               </div>
               {/* المكونات مكتوبة قبل الإجمالي: الرقم اللي هيتحفظ لازم يبان من إيه، وإلا رقم مش مساوي
