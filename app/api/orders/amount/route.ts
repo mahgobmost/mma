@@ -159,11 +159,38 @@ export async function POST(request: Request) {
   // The order's own lines are the record of what was sold. A cart order keeps its products in
   // `landing_order_items`, and rewriting `bundle` to «product × quantity» would replace a two-product
   // order's sentence with one product's — the other line's record gone, with nothing to restore it.
-  const lineRows = await sb.from("landing_order_items").select("id", { count: "exact", head: true }).eq("order_id", orderId);
-  const hasLines = !lineRows.error && (lineRows.count ?? 0) > 0;
+  const lineRows = await sb
+    .from("landing_order_items")
+    .select("id,name,qty", { count: "exact" })
+    .eq("order_id", orderId);
+  const lines = ((lineRows.data ?? []) as Array<{ id: string; name: string | null; qty: number | null }>);
+  const hasLines = !lineRows.error && lines.length > 0;
+
+  // سطر واحد = الكمية بتتكتب في السطر كمان. من غير كده `bundle` («شامبو × 1») بيفضل نسخة قديمة
+  // والصف يقول ×1 و2 في نفس الوقت، والفاتورة والتصدير بياخدوا النص الغلط.
+  // أكتر من سطر = كمية الأوردر مش معناها واحد؛ بنرفض التعديل برسالة تقول السبب بدل ما نكتب رقم
+  // مايطابقش السطور.
+  if (hasLines && lines.length > 1) {
+    return fail(
+      409,
+      "amount_has_lines",
+      "الأوردر فيه أكتر من سطر، وكمية الأوردر مش رقم واحد يوصفهم. عدّل الكميات من سطور الأوردر.",
+    );
+  }
+  if (hasLines && lines.length === 1) {
+    const line = lines[0]!;
+    const lineWrite = await sb.from("landing_order_items").update({ qty: quantity }).eq("id", line.id).select("id");
+    if (lineWrite.error || !((lineWrite.data ?? []) as unknown[]).length) {
+      return fail(400, "line_write_failed", "كمية السطر ماتعدلتش — جرّب تاني.");
+    }
+  }
 
   const patch: Record<string, unknown> = { quantity, unit_price: unitPrice, total };
-  if (!hasLines) patch.bundle = bundle;
+  // النص المخزّن بيتولّد من الأرقام: سطر واحد أو أوردر من غير سطور، الاتنين ليهم نص واحد مطابق.
+  if (!hasLines || lines.length === 1) {
+    const lineName = hasLines ? (lines[0]!.name ?? "").trim() : "";
+    patch.bundle = lineName ? `${lineName} × ${quantity}` : bundle;
+  }
   const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,total,quantity,unit_price,bundle");
   if (write.error) return fail(400, "amount_write_failed", humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!write.data || write.data.length === 0) {

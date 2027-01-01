@@ -70,9 +70,14 @@ describe("orderFee", () => {
 describe("editing an amount leaves the order's own lines alone", () => {
   const route = readFileSync(join(process.cwd(), "app/api/orders/amount/route.ts"), "utf8");
 
-  it("checks for line rows before rewriting the sentence", () => {
+  it("بيقرا السطور قبل ما يكتب النص، والكمية بتتكتب في السطر كمان", () => {
+    // سطر واحد: الكمية تتكتب في السطر والنص يتولّد من الأرقام — من غير كده النص بيفضل «× 1»
+    // والصف يقول ×2 في نفس الوقت.
     expect(route).toContain("landing_order_items");
-    expect(route).toMatch(/if \(!hasLines\) patch\.bundle/);
+    expect(route).toMatch(/if \(hasLines && lines\.length === 1\)/);
+    expect(route).toContain("update({ qty: quantity })");
+    // أكتر من سطر: رفض برسالة، مش كتابة رقم مايطابقش السطور.
+    expect(route).toContain("amount_has_lines");
   });
 
   it("says in the trail that the lines were left as they were", () => {
