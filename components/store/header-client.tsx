@@ -122,7 +122,7 @@ export default function StoreHeaderBar({
 .st-brand{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(46vw,240px);text-align:center;padding-inline:6px}
 .st-side{min-width:0}
 .st-nav{display:none}
-.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:14px;font-weight:600;letter-spacing:0;padding:6px 0;white-space:nowrap}
+.st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:14px;font-weight:600;letter-spacing:0;padding:6px 0;white-space:nowrap;display:inline-flex;align-items:center;min-height:44px}
 .st-nav a:hover{color:var(--st-accent)}
 .st-spacer{flex:1}
 .st-icon{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--st-ink);border-radius:12px;position:relative;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
@@ -148,7 +148,7 @@ export default function StoreHeaderBar({
 .st-card-media{aspect-ratio:4/5;overflow:hidden;background:var(--st-card);border-radius:var(--st-radius)}
 .st-card-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
 .st-card a:active .st-card-media img{transform:scale(1.02)}
-.st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:10px;padding:0 14px;border:1px solid var(--st-accent);background:var(--st-accent);color:var(--st-accent-ink);font-family:var(--st-display);font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;transition:background .2s ease,color .2s ease}
+.st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:1px solid var(--st-accent);background:var(--st-accent);color:var(--st-accent-ink);font-family:var(--st-display);font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;transition:background .2s ease,color .2s ease}
 .st-quickadd:hover{background:color-mix(in srgb,var(--st-accent) 76%,#000)}
 .st-tile{position:relative}
 .st-tile-media{position:relative;aspect-ratio:var(--st-grid-ratio,3/4);overflow:hidden;background:var(--st-soft,#fdf2f5);border-radius:2px}
@@ -159,7 +159,7 @@ export default function StoreHeaderBar({
    button that only exists on a mouse is a button half the shoppers never see. */
 .st-tile-sold{position:absolute;inset-inline:12px;bottom:12px;display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;background:var(--st-card);color:var(--st-muted);font-family:var(--st-display);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
 .st-tile-add{position:absolute;inset-inline:12px;bottom:12px;transition:transform .2s ease}
-.st-tile-add .st-quickadd{background:var(--st-card);color:var(--st-ink);border:0;min-height:40px;height:40px;padding:0 10px;border-radius:999px;font-size:12px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
+.st-tile-add .st-quickadd{background:var(--st-card);color:var(--st-ink);border:0;min-height:44px;height:44px;padding:0 10px;border-radius:999px;font-size:12px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
 .st-tile-add .st-quickadd:hover{background:var(--st-card);transform:none;opacity:.9}
 .st-tile:hover .st-tile-add{transform:translateY(-2px)}
 @media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:10px;bottom:10px;width:36px}
@@ -367,6 +367,13 @@ main>section{border-top:1px solid var(--st-line)}
   .st-page[data-reveal="1"] main>section{animation:none!important}
   .st-page[data-lift="1"] .st-tile:hover{transform:none;box-shadow:none}
 }
+
+/* ── 8. مساحات اللمس 44px في كل الثيمات ─────────────────────────────────────
+   مش حقل تاجر: ده حد أدنى عالمي. اتقاس على الحي: روابط النافبار 35px · زرار «ضيفه للسلة» 40px ·
+   لينكات الفوتر 40px. إصبع على شاشة 390 محتاج 44، والفرق بين 40 و44 هو الفرق بين ضغطة وضغطتين. */
+.st-nav a{min-height:44px}
+.st-quickadd,.st-tile-add .st-quickadd{min-height:44px;height:44px}
+.st-footer a{min-height:44px;display:inline-flex;align-items:center}
 
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
