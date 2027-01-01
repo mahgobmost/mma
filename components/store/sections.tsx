@@ -2,7 +2,8 @@
 // merchant wrote. Every promise and answer comes from lib/store/sections, which reads only the
 // store's own numbers; the reviews block states that there are none rather than inventing any.
 import type { StoreTheme } from "../../lib/store/themes";
-import { TITLE_GAP, sectionPad } from "../../lib/store/themes";
+import { TITLE_GAP } from "../../lib/store/themes";
+import { sectionSpaceStyle } from "../../lib/store/section-space";
 import { Eyebrow } from "./shell";
 import type { Faq, Feature } from "../../lib/store/sections";
 import { visibleSections, type StorePageSection } from "../../lib/store/page-sections";
@@ -36,7 +37,7 @@ export function StoreSections({
       ) : null}
 
       {features.length ? (
-        <section style={{ padding: sectionPad(), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
+        <section style={{ ...sectionSpaceStyle("trust", "clamp(56px, 8vw, 96px)"), background: theme.soft, borderBlock: `1px solid ${theme.line}` }}>
           <div style={container(theme)}>
             <Eyebrow theme={theme}>ليه تشتري من هنا</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))" }}>
@@ -52,7 +53,7 @@ export function StoreSections({
       ) : null}
 
       {faqs.length ? (
-        <section style={{ padding: sectionPad(), background: theme.paper, borderBottom: `1px solid ${theme.line}` }}>
+        <section style={{ ...sectionSpaceStyle("faq", "clamp(56px, 8vw, 96px)"), background: theme.paper, borderBottom: `1px solid ${theme.line}` }}>
           {/* Questions are read, not scanned: a full-width row with the question pinned to one edge
               and a metre of empty space beside it reads as a broken table, so the column narrows. */}
           <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
@@ -100,7 +101,7 @@ function ArrangedSection({
   if (section.kind === "features") {
     if (!features.length) return null;
     return (
-      <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+      <section style={{ ...sectionSpaceStyle("products", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <Eyebrow theme={theme}>{section.title ?? "ليه تشتري من هنا"}</Eyebrow>
           <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))" }}>
@@ -119,7 +120,7 @@ function ArrangedSection({
   if (section.kind === "faq") {
     if (!faqs.length) return null;
     return (
-      <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+      <section style={{ ...sectionSpaceStyle("faq", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={{ maxWidth: 840, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" }}>
           <Eyebrow theme={theme}>{section.title ?? "أسئلة بتتكرر"}</Eyebrow>
           <div style={{ marginTop: TITLE_GAP, display: "grid" }}>
@@ -146,7 +147,7 @@ function ArrangedSection({
       { title: "من غير حساب", body: "اكتب اسمك ورقمك وخلاص — مفيش تسجيل." },
     ];
     return (
-      <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+      <section style={{ ...sectionSpaceStyle("trust", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           {section.title ? <Eyebrow theme={theme}>{section.title}</Eyebrow> : null}
           <ul
@@ -186,7 +187,7 @@ function ArrangedSection({
   // `rich`: the merchant's own words, and a picture if they gave one.
   if (!section.title && !section.body && !section.image) return null;
   return (
-    <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+    <section style={{ ...sectionSpaceStyle("products", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
       <div style={container(theme)}>
         {section.title ? <Eyebrow theme={theme}>{section.title}</Eyebrow> : null}
         {section.image ? (

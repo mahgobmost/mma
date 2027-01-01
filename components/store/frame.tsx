@@ -14,6 +14,7 @@ import { StorePixels } from "./pixels";
 import { StoreIntro } from "./intro";
 import { storeOptions, storePixels } from "../../app/s/pixels";
 import { storeMotion, storeReturnsDays } from "../../lib/store/page";
+import { INTRO_DEFAULTS, introImagesFor } from "../../lib/store/intro";
 
 export async function StoreFrame({
   slug,
@@ -59,9 +60,21 @@ export async function StoreFrame({
           a policy or the tracking form was bought with the same money as one who lands on the front. */}
       <StorePixels pixels={await storePixels(slug)} />
       {/* الإنترو قبل الهيدر: الصور بتبدأ تتحرك أول ما الصفحة تفتح، وبعدها المتجر. */}
-      {motion.intro ? (
-        <StoreIntro slug={slug} images={introImages} ms={motion.introMs} accent={theme.accent} paper={theme.paper} brand={brand} />
-      ) : null}
+      {/* بيتحمل دايمًا (مقفول أو مفتوح) عشان يعلن للبوب-أب إنه خلص — الإنترو والبوب-أب مش بيتلاقوا. */}
+      <StoreIntro
+        enabled={motion.intro}
+        slug={slug}
+        images={introImagesFor(theme.intro ?? INTRO_DEFAULTS, introImages)}
+        ms={motion.introMs}
+        accent={theme.accent}
+        paper={theme.paper}
+        brand={brand}
+        style={(theme.intro ?? INTRO_DEFAULTS).style}
+        logo={(theme.intro ?? INTRO_DEFAULTS).logo}
+        bg={(theme.intro ?? INTRO_DEFAULTS).bg}
+        spinSeconds={(theme.intro ?? INTRO_DEFAULTS).spinSeconds}
+        spinDirection={(theme.intro ?? INTRO_DEFAULTS).spinDirection}
+      />
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} />
       <main style={{ flex: 1, width: "100%", maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>{children}</main>
       {/* الفوتر بيقول للعميل العملة اللي الأسعار بيها. الحقل ده كان بيتبعت فاضي من هنا، فكل صفحة
@@ -87,7 +100,7 @@ export function StorePageTitle({ theme, eyebrow, title }: { theme: StoreTheme; e
       >
         {eyebrow}
       </span>
-      <h1 style={{ margin: "10px 0 0", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
+      <h1 className="st-page-title" style={{ margin: "10px 0 0", fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
         {title}
       </h1>
     </section>

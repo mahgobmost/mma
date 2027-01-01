@@ -86,15 +86,22 @@ export default async function CartPage({
       <div className="store-cart-main" style={{ paddingBlock: sectionPad(), display: "flex", flexDirection: "column", gap: 16 }}>
         <div>
           <Eyebrow theme={theme}>الدفع عند الاستلام</Eyebrow>
-          <h1 style={{ fontSize: `clamp(24px, 5.4vw, ${Math.round(theme.h1.size * 0.7)}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "8px 0 0" }}>
+          <h1 className="st-page-title" style={{ fontSize: `clamp(24px, 5.4vw, ${Math.round(theme.h1.size * 0.7)}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "8px 0 0" }}>
             السلة
           </h1>
-          <p style={{ margin: "8px 0 0", color: theme.muted, fontSize: theme.body.size, lineHeight: theme.body.line }}>
-            راجع اللي في السلة، اختار المحافظة، والإجمالي بيظهر قبل ما تأكد.{" "}
-            <Link href={storePath(slug)} style={{ color: theme.accent, fontWeight: 700, textDecoration: "none" }}>
-              كمّل تسوق
-            </Link>
+          <p style={{ margin: "8px 0 0", color: theme.muted, fontSize: theme.body.size, lineHeight: theme.body.line, maxWidth: "70ch" }}>
+            راجع اللي في السلة، اختار المحافظة، والإجمالي بيظهر قبل ما تأكد.
           </p>
+          {/* اللينك سطر لوحده تحت العنوان، مش جوه الفقرة.
+              كان inline في آخر الفقرة، والفقرة واخدة عرض العمود كله: الاتنين بيتقاطعوا في القياس
+              (اللينك x=911 · y=266 والفقرة x=36 · w=1353 · y=265)، والكلمة الحمرا بتقع فوق السطر.
+              سطر منفصل بيقطع أي احتمال تقاطع، وهدف اللمس 44px. */}
+          <Link
+            href={storePath(slug)}
+            style={{ display: "inline-flex", alignItems: "center", minHeight: 44, marginTop: 4, color: theme.accent, fontWeight: 700, fontSize: theme.body.size, textDecoration: "none" }}
+          >
+            كمّل تسوق
+          </Link>
         </div>
         <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
         <TrustBadges theme={theme} returnsDays={store.body?.options?.returnsDays ?? null} />

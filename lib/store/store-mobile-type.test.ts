@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import * as mobileH1Module from "./mobile-h1";
 
 const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -14,16 +15,18 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 describe("عنوان الصفحة على الموبايل", () => {
   const header = read("components/store/header-client.tsx");
 
-  it("محدود بـ44px — مش نسبة من مقاس الديسكتوب", () => {
-    expect(header).toContain("--st-h1-mobile:${Math.min(44, Math.round(theme.h1.size * 0.62))}px;");
+  it("الحقل بيحكم، والسقف ٩٦ — والنسبة القديمة احتياطي بس", () => {
+    // الحقل بقى شغّال (كان بيتحفظ ومش بيتقرا): `responsive.h1Mobile` هو الرقم، وسقفه ٩٦ مش نسبة.
+    expect(header).toContain("--st-h1-mobile:${mobileH1(theme.responsive?.h1Mobile, theme.h1.size)}px;");
   });
 
-  it("الحد بيتطبق على أي ثيم، حتى اللي عنوانه كبير", () => {
-    const value = (h1Size: number) => Math.min(44, Math.round(h1Size * 0.62));
-    expect(value(88.7)).toBe(44);
-    expect(value(120)).toBe(44);
-    // A theme whose title is already small keeps its own smaller size — the cap is a ceiling, not a rule.
-    expect(value(40)).toBe(25);
+  it("السقف بيتطبق على أي قيمة، والنسبة القديمة بتفضل احتياطي", () => {
+    const { mobileH1 } = mobileH1Module;
+    expect(mobileH1(96, 88)).toBe(96);
+    expect(mobileH1(140, 88)).toBe(96);
+    // مفيش قيمة = احتياطي محسوب من مقاس الديسكتوب بسقف ٦٤ (مش نسبة مفتوحة).
+    expect(mobileH1(undefined, 120)).toBe(64);
+    expect(mobileH1(undefined, 40)).toBe(40);
   });
 });
 

@@ -12,6 +12,8 @@
 // The six the shop started with, plus the fifteen from the library. A plain string is allowed too: an
 // id from an older page is not an error, it is a page from before this list existed.
 import { NEW_THEMES, NEW_THEME_IDS } from "./themes-new";
+import { readSectionSpace, type SectionSpace } from "./section-space";
+import { readIntro, type Intro } from "./intro";
 
 export type ThemeId = "prestige" | "dawn" | "sense" | "craft" | "tadafuq" | (string & {});
 
@@ -51,6 +53,12 @@ export type StoreTheme = {
   button: { radius: number; weight: number; transform: "uppercase" | "none" };
   /** The product tile: its picture ratio and the narrowest a column may get. */
   grid: { ratio: string; min: number };
+  /** حجم عنوان الموبايل المكتوب في اللوحة. غايب = حجم العنوان على الديسكتوب بسقف ٦٤. */
+  responsive?: { h1Mobile?: number };
+  /** حشو الأقسام المكتوب في اللوحة (`section.<key>.paddingTop/Bottom`). غايب = الحشو القديم زي ما هو. */
+  sectionSpace?: SectionSpace;
+  /** إعدادات الإنترو (`intro.*`). غايب = الإنترو على شكله الافتراضي لو مفتوح. */
+  intro?: Intro;
 };
 
 // The store pages are rendered by this app, so the font they name has to be one this app actually
@@ -360,6 +368,14 @@ export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | nul
   if (bodyLineHeight !== null) next.body = { ...next.body, line: Math.round(bodyLineHeight * 100) / 100 };
   const layoutButtonRadius = typeNum("layout.buttonRadius", 0, 999);
   if (layoutButtonRadius !== null) next.button = { ...next.button, radius: Math.round(layoutButtonRadius) };
+  // حشو الأقسام المكتوب في اللوحة بيتحوّل هنا مرة واحدة، والصفحات بترسمه من متغيّرات `--st-sec-*`.
+  // من غير السطر ده الحقل بيتحفظ ويوصل للـ`resolved` ومحدش بيرسمه — وده كان عيب مقيس: 112 محفوظة
+  // والقسم بيرسم 64.
+  const sectionSpace = readSectionSpace(overrides as unknown as Record<string, unknown>);
+  if (Object.keys(sectionSpace).length) (next as StoreTheme).sectionSpace = sectionSpace;
+  // إعدادات الإنترو: ستايل/عدد صور/مصدرها/اللوجو/لون الخلفية. مكتوبة هنا عشان كل صفحة بتاخد الثيم
+  // توصله من غير prop جديد لكل واحدة.
+  (next as StoreTheme).intro = readIntro(overrides);
   return next;
 }
 

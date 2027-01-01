@@ -54,7 +54,9 @@ describe("the slider itself", () => {
 
   it("is a slider only when there are banners; otherwise the single picture stays", () => {
     expect(page).toContain("readBanners(store.body?.options)");
-    expect(page).toContain("{banners.length ? (");
+    // البانر بيغلب الصورة المفردة، **والنص اللي كتبه التاجر بيغلب البانر**: الحقل الميت اللي بقى حيّ.
+    expect(page).toContain("{banners.length && !heroHasCopy ? (");
+    expect(page).toContain("heroHasCopy");
     expect(page).toContain("<HeroSlider banners={banners} theme={theme} brand={brand} />");
   });
 });

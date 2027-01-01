@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import type { OfferPopup } from "../../lib/store/offer-popup";
 import { popupValueLabel } from "../../lib/store/offer-popup";
+import { POPUP_GAP_MS, whenIntroDone } from "../../lib/store/intro-timing";
 
 export function OfferPopupCard({
   slug,
@@ -35,6 +36,7 @@ export function OfferPopupCard({
       return;
     }
     let timer: number | undefined;
+    let stopIntro = () => {};
     const show = () => {
       try {
         sessionStorage.setItem(key, "1");
@@ -44,14 +46,30 @@ export function OfferPopupCard({
       }
       setOpen(true);
     };
-    // بعد `load`: العرض مايجيش قبل الصورة الأولى.
+    // الطبقتين مش بيتلاقوا: البوب-أب بيستنى (١) الصفحة تجهز و(٢) الإنترو يختفي، وبعدين ٤٠٠ms على الأقل.
+    // المدة اللي التاجر كتبها بتحترم كأرضية أكبر مش بديل عن الـ٤٠٠.
+    const wait = Math.max(POPUP_GAP_MS, Math.round(popup.delaySeconds * 1000));
+    let ready = document.readyState === "complete";
+    let introDone = false;
     const schedule = () => {
-      timer = window.setTimeout(show, popup.delaySeconds * 1000);
+      if (!ready || !introDone) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(show, wait);
     };
-    if (document.readyState === "complete") schedule();
-    else window.addEventListener("load", schedule, { once: true });
+    const onReady = () => {
+      ready = true;
+      schedule();
+    };
+    if (ready) schedule();
+    else window.addEventListener("load", onReady, { once: true });
+    // لو الإنترو اتعرض وخلص قبل ما الكومبوننت يسمع، `whenIntroDone` بينده فورًا بالوقت المسجّل.
+    stopIntro = whenIntroDone(() => {
+      introDone = true;
+      schedule();
+    });
     return () => {
-      window.removeEventListener("load", schedule);
+      window.removeEventListener("load", onReady);
+      stopIntro();
       if (timer) window.clearTimeout(timer);
     };
   }, [slug, popup.delaySeconds]);

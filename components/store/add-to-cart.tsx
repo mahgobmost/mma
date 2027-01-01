@@ -76,6 +76,8 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     // and the campaign is optimised on it. The rest of the store already did this; this button was the
     // one place that did not.
     trackPixel("AddToCart", addToCartData({ productId, unit, currency }));
+    // نفس اللي «أضف بسرعة» بيعمله: الدرج بيفتح على الإضافة، فالزائر بيشوف الإجمالي على طول.
+    window.dispatchEvent(new Event("mma-open-cart"));
   };
 
   const unit = chosen ? variants.find((item) => item.id === chosen)?.price ?? basePrice : basePrice;

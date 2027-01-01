@@ -23,6 +23,9 @@ const PUBLIC = new Set([
   "app/api/store/review/route.ts",
   "app/api/store/track/route.ts",
   "app/api/store/page-content/route.ts",
+  // كتالوج السلة: مساحته جاية من الـslug نفسه (`readSlugPage`)، والقراية مفلترة بيها في الاستعلام،
+  // والرد فيه حقول العرض بس (مفيش `cost` ولا كمية). حارسه: `lib/store/the-catalog-shows-what-the-shop-shows.test.ts`.
+  "app/api/store/catalog/route.ts",
   "app/api/landing/order/route.ts",
   // مفتاح وضع الصيانة: مساحته جاية من الـslug نفسه، والرد مابيكشفش غير «المفتاح صح ولا لأ».
   "app/api/storefront/maintenance/preview/route.ts",

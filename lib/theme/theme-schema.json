@@ -4822,14 +4822,120 @@
     "name": "motion_intro_ms",
     "_key": "motion.introMs",
     "type": "number",
-    "description": "مدة الإنترو بالمللي ثانية",
+    "description": "مدة الإنترو بالمللي ثانية (٨٠٠–٤٠٠٠)",
     "default": 1800,
-    "min": 1500,
-    "max": 2000,
+    "min": 800,
+    "max": 4000,
     "group": "الحركة",
     "_css_var": "--st-motion-intro-ms",
     "_selector": "animation-duration",
     "_exists_today": true
+   },
+   {
+    "name": "intro_style",
+    "_key": "intro.style",
+    "type": "select",
+    "description": "الإنترو — الستايل",
+    "default": "layers",
+    "options": [
+     {
+      "label": "طبقة صور — صورة كبيرة ومصغّرتين",
+      "value": "layers"
+     },
+     {
+      "label": "كيرتن — ستارة بتتفتح من النص",
+      "value": "curtain"
+     },
+     {
+      "label": "موزاييك — ٤–٦ صور بتتابع ٦٠ms",
+      "value": "mosaic"
+     },
+     {
+      "label": "دوّار — الصورة بتلف زي فيديو منتج",
+      "value": "turntable"
+     }
+    ],
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_count",
+    "_key": "intro.count",
+    "type": "number",
+    "description": "الإنترو — عدد الصور",
+    "default": 4,
+    "min": 2,
+    "max": 6,
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_spin_seconds",
+    "_key": "intro.spinSeconds",
+    "type": "number",
+    "description": "الإنترو — سرعة اللفة بالثواني (للدوّار)",
+    "default": 14,
+    "min": 8,
+    "max": 20,
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_direction",
+    "_key": "intro.direction",
+    "type": "select",
+    "description": "الإنترو — اتجاه اللفة (للدوّار)",
+    "default": "right",
+    "options": [
+     {
+      "label": "يمين",
+      "value": "right"
+     },
+     {
+      "label": "شمال",
+      "value": "left"
+     }
+    ],
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_source",
+    "_key": "intro.source",
+    "type": "select",
+    "description": "الإنترو — مصدر الصور",
+    "default": "auto",
+    "options": [
+     {
+      "label": "صور المتجر تلقائي",
+      "value": "auto"
+     },
+     {
+      "label": "صور أكتبها بنفسي",
+      "value": "manual"
+     }
+    ],
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_images",
+    "_key": "intro.images",
+    "type": "string",
+    "description": "الإنترو — روابط الصور (سطر لكل صورة، لما تختار «بنفسي»)",
+    "default": "",
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_logo",
+    "_key": "intro.logo",
+    "type": "boolean",
+    "description": "الإنترو — يظهر اسم المتجر",
+    "default": true,
+    "group": "الإنترو"
+   },
+   {
+    "name": "intro_bg",
+    "_key": "intro.bg",
+    "type": "color",
+    "description": "الإنترو — لون الخلفية (فاضي = ورقة الثيم)",
+    "default": "",
+    "group": "الإنترو"
    },
    {
     "name": "copy_hero_title",

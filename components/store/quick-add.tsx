@@ -57,6 +57,8 @@ export function QuickAdd({ slug, productId, theme, hasVariants }: { slug: string
     // later opened the cart and changed something in it.
     saveCart(slug, next);
     setAdded(true);
+    // «أضف للسلة» بيفتح الدرج: الزائر بيشوف اللي جمعه والإجمالي على طول، من غير صفحة تانية.
+    window.dispatchEvent(new Event("mma-open-cart"));
   };
 
   return (

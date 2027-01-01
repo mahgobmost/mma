@@ -7,7 +7,8 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { StoreMenuLink } from "../../lib/store/menu";
 import { currencyNote } from "../../lib/store/money";
-import { sectionPad, type StoreTheme } from "../../lib/store/themes";
+import { type StoreTheme } from "../../lib/store/themes";
+import { sectionSpaceStyle } from "../../lib/store/section-space";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { Icon, type IconName } from "./icons";
 import { storePath } from "../../lib/store/slice";
@@ -53,7 +54,7 @@ export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], 
   const heading = { display: "block", fontSize: 13, lineHeight: 1.2, letterSpacing: "0.12em", textTransform: "uppercase" as const, fontWeight: 600, color: theme.ink, margin: 0 };
   return (
     <footer id="contact" style={{ borderTop: `1px solid ${theme.line}`, background: theme.paper }}>
-      <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: "clamp(40px, 5vw, 64px) " + theme.gutter + "px 0" }}>
+      <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", ...sectionSpaceStyle("footer", "clamp(40px, 5vw, 64px)", "0"), paddingInline: theme.gutter + "px" }}>
         <div style={{ display: "grid", gap: "clamp(28px, 4vw, 56px)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
           {groups.map((group) => (
             <div key={group.title}>

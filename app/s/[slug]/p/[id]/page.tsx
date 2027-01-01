@@ -20,6 +20,7 @@ import { resolveTheme } from "../../../../../lib/theme/tokens";
 import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
 import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductImage } from "../../../../../components/store/product-image";
+import { ProductGallery } from "../../../../../components/store/product-gallery";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import { StoreAccordion, StoreSellingPoints } from "../../../../../components/store/frame";
 import { GOVERNORATES } from "../../../../../lib/orders/governorates";
@@ -294,19 +295,9 @@ export default async function ProductPage({
 
         <section style={{ display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", padding: `0 0 ${sectionPad(true)}`, alignItems: "start" }}>
           <div style={{ position: "sticky", top: 84, alignSelf: "start" }}>
-            <div style={{ border: `1px solid ${theme.line}`, background: theme.card, borderRadius: theme.radius, overflow: "hidden" }}>
-              <ProductImage src={images[0] ?? null} name={row.name} theme={theme} ratio="1 / 1" alt={row.name} />
-            </div>
-            {images.length > 1 ? (
-              <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gridTemplateColumns: `repeat(${Math.min(images.length, 5)}, 1fr)`, gap: 8 }}>
-                {images.map((url) => (
-                  <li key={url} style={{ border: `1px solid ${theme.line}`, borderRadius: theme.radius, overflow: "hidden", aspectRatio: "1 / 1", background: theme.card }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={row.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {/* المصغّرات كانت `li` ثابتة والصورة الكبيرة مش بتتكبّر: المعرض بقى مكوّن بيتفاعل (ضغط ·
+                سوايب · lightbox) وأول صورة بترسم على السيرفر زي ما كانت. */}
+            <ProductGallery images={images} name={row.name} theme={theme} />
           </div>
 
           <div>

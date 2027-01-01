@@ -17,10 +17,12 @@ import { popupHasOffer, storePopup } from "../../../lib/store/offer-popup";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
-import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
+import { TITLE_GAP } from "../../../lib/store/themes";
+import { sectionSpaceStyle } from "../../../lib/store/section-space";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
 import { storeCopy } from "../../../lib/store/copy";
+import { introImagesFor, readIntro } from "../../../lib/store/intro";
 import { bestsellers, deliveredCounts, productCountLabel } from "../../../lib/store/bestsellers";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
@@ -133,6 +135,12 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // The banner's own two lines. The merchant writes them in options.hero; without her words the shop
   // uses its own voice, and never a count of products or governorates.
   const heroLine = copy.heroLine ?? heroWritten.line ?? "اتفرج على اللي في المتجر، واختار اللي يعجبك.";
+  // نصوص الهيرو من اللوحة بتغلب البانر. قبل كده، متجر مليان بانرات كان بيترسم بالبانر بس، والحقول
+  // التلاتة (عنوان/سطر/زرار) بتتحفظ وتوصل للصفحة ومحدش بيرسمها. القاعدة: كلمة التاجر أولًا، والبانر
+  // هو اللي بيتشال لما تكتب.
+  const heroHasCopy = Boolean(copy.heroTitle || copy.heroLine || copy.heroCta);
+  // إعدادات الإنترو من نفس اللوحة: ستايل · عدد صور · مصدرها · اللوجو · لون الخلفية.
+  const storeIntro = readIntro(storedOverrides as Parameters<typeof readIntro>[0]);
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
@@ -198,19 +206,25 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {popupHasOffer(offerPopup) ? (
         <OfferPopupCard slug={slug} popup={offerPopup} theme={theme} currency={shopCurrencyCode} />
       ) : null}
-      {(motion.intro) ? (
-        <StoreIntro
-          slug={slug}
-          images={rows.map((row) => row.image_url).filter((url): url is string => Boolean(url)).slice(0, 3)}
-          ms={motion.introMs}
-          accent={theme.accent}
-          paper={theme.paper}
-          brand={brand}
-        />
-      ) : null}
+      {/* الإنترو بيتحمل دايمًا — حتى وهو مقفول — عشان يعلن للبوب-أب إنه خلص. الطبقتين مش بيتلاقوا:
+          الإنترو يختفي بالكامل، والصفحة تستقر، وبعد 400ms البوب-أب. */}
+      <StoreIntro
+        enabled={motion.intro}
+        slug={slug}
+        images={introImagesFor(storeIntro, rows.map((row) => row.image_url).filter((url): url is string => Boolean(url)))}
+        ms={motion.introMs}
+        accent={theme.accent}
+        paper={theme.paper}
+        brand={brand}
+        style={storeIntro.style}
+        logo={storeIntro.logo}
+        bg={storeIntro.bg}
+        spinSeconds={storeIntro.spinSeconds}
+        spinDirection={storeIntro.spinDirection}
+      />
       {/* A merchant with more than one thing to say gets banners; a shop that never wrote one keeps its
           single picture, so no page that already works changes shape. */}
-      {banners.length ? (
+      {banners.length && !heroHasCopy ? (
         <HeroSlider banners={banners} theme={theme} brand={brand} />
       ) : (
         <StoreHero
@@ -225,6 +239,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           line={heroLine}
           fromPrice={fromPrice}
           currency={shopCurrencyCode}
+          cta={copy.heroCta}
         />
       )}
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
@@ -243,7 +258,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         {/* The merchant's own wide picture, with her own line on it. Above the shelf because that is
             where she put it in her page: the first thing a shopper reads after the banner. */}
         {editorial ? (
-          <section style={{ padding: sectionPad(true) }}>
+          <section style={sectionSpaceStyle("products", "clamp(32px, 5vw, 64px)")}>
             <div style={{ position: "relative", overflow: "hidden", borderRadius: 2 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -266,10 +281,10 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         {/* Only from delivered orders, and only when there are two of them to rank: the shelf used to be
             `rows.slice(4, 8)` — the fourth to eighth product in whatever order the read came back in —
             under a title that says people buy these most. */}
-        {bestSellers.length ? <Shelf currency={shopCurrencyCode} title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} /> : null}
+        {bestSellers.length ? <Shelf currency={shopCurrencyCode} title="الأكتر طلبًا" items={bestSellers} slug={slug} theme={theme} spaceKey="featured" /> : null}
 
         {groupTiles.length ? (
-          <section style={{ padding: sectionPad(true) }}>
+          <section style={sectionSpaceStyle("categories", "clamp(32px, 5vw, 64px)")}>
             <Eyebrow theme={theme}>المجموعات</Eyebrow>
             <ul style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
               {groupTiles.map((tile) => (
@@ -296,7 +311,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         {/* كمّل اللوك: a real section, and only when the shop holds enough to make one. Two
             products are the minimum for a pair; with fewer the block would repeat the shelf above it. */}
         {rows.length >= 2 ? (
-          <section style={{ padding: sectionPad(true), borderTop: `1px solid ${theme.line}` }}>
+          <section style={{ ...sectionSpaceStyle("products", "clamp(32px, 5vw, 64px)"), borderTop: `1px solid ${theme.line}` }}>
             <Eyebrow theme={theme}>كمّل اللوك</Eyebrow>
             <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.6, color: theme.muted, maxWidth: "52ch" }}>
               قطعتين أو تلاتة بيكمّلوا بعض — مختارين من رفّ المتجر نفسه.

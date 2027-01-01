@@ -6,6 +6,7 @@
 // It reads the bag count from the same localStorage key the cart writes, so the number in the bar is the
 // number the cart screen will show. No second source of truth.
 import Link from "next/link";
+import { mobileH1 } from "@/lib/store/mobile-h1";
 import { Icon } from "./icons";
 import { useEffect, useState } from "react";
 import { WHATSAPP_GLYPH, whatsappHref } from "./whatsapp";
@@ -13,6 +14,8 @@ import { announcementLine } from "./promises";
 import type { StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
+import { sectionSpaceCss } from "../../lib/store/section-space";
+import { CartDrawer, OPEN_CART_EVENT } from "./cart-drawer";
 import { cartLabel } from "@/lib/ui/cart-label";
 
 const BAG = (
@@ -96,8 +99,9 @@ export default function StoreHeaderBar({
   return (
     <>
       <style>{`
-:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.min(44, Math.round(theme.h1.size * 0.62))}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body-size:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
-.st-ann{background:var(--st-announce-bg);color:var(--st-announce-fg);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
+:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${mobileH1(theme.responsive?.h1Mobile, theme.h1.size)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body-size:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
+.st-ann{background:var(--st-announce-bg);color:var(--st-announce-fg);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:var(--st-sec-announce-top,8px) 12px var(--st-sec-announce-bottom,8px);line-height:1.5;text-transform:uppercase}
+${sectionSpaceCss(theme.sectionSpace)}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
    covered, so a new section cannot arrive wearing the wrong voice. */
@@ -113,7 +117,14 @@ export default function StoreHeaderBar({
 .st-page .st-num{font-family:var(--st-num);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
 .st-page p,.st-page li{text-wrap:pretty}
 .st-page h1,.st-page h2,.st-page h3{text-wrap:balance;overflow-wrap:break-word}
-.st-header{position:sticky;top:0;z-index:40;background:var(--st-header-bg,var(--st-card));border-bottom:1px solid transparent;transition:border-color .18s ease}
+/* انتقال الصفحة: ستارة بلون ورقة المتجر بتختفي في 150ms.
+   ستارة فوق المحتوى مش شفافية على المحتوى نفسه — وده مقصود: لو المكوّن كله بدأ بـopacity:0،
+   Chrome بيحسب LCP من لحظة ما العنصر يبقى مرئي، فالانتقال كان هيضيف 150ms على LCP (748 ← ~900).
+   كده المحتوى بيترسم كامل من أول لحظة، والستارة بتختفي فوقه. */
+.st-page::after{content:"";position:fixed;inset:0;background:var(--st-paper);pointer-events:none;z-index:80;animation:st-veil 150ms ease-out both}
+@keyframes st-veil{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){.st-page::after{animation:none;display:none}}
+.st-header{position:sticky;top:0;z-index:40;background:var(--st-header-bg,var(--st-card));border-bottom:1px solid transparent;transition:border-color .18s ease;padding-top:var(--st-sec-header-top,0);padding-bottom:var(--st-sec-header-bottom,0)}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
 .st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:67px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .st-side{display:flex;align-items:center;gap:2px}
@@ -280,6 +291,13 @@ export default function StoreHeaderBar({
 @media (max-width: 640px) {
   .st-hero-title { font-size: var(--st-h1-mobile, 32px); }
 }
+/* عنوان الموبايل = قيمة الحقل بالظبط.
+   كان في الـCSS معامل 0.62 وسقف 44px فوق حجم الثيم، فحقل «الحجم على الموبايل» (سقفه 96) كان بيوصل
+   لـ26px مقاسة على 390 — أي إن التاجر بيكتب 50 وبيشوف 26. الهيرو وعناوين الصفحات الداخلية بيكتبوا الحجم
+   inline، فالـ!important هنا هو الطريقة الوحيدة اللي تخلي الحقل يغلب الرسم القديم على الموبايل. */
+@media (max-width: 640px) {
+  .st-page .st-hero-h1, .st-page .st-page-title { font-size: var(--st-h1-mobile, 32px) !important; }
+}
 
 /* The shop's default body size, at the lowest possible weight.
    :where() counts for nothing in specificity, so this rule is worth (0,0,1) — an element — and any
@@ -363,11 +381,16 @@ main>section{border-top:1px solid var(--st-line)}
 .st-page[data-lift="1"] .st-tile:hover{transform:translateY(-4px);box-shadow:0 12px 26px rgba(20,19,15,.12)}
 @supports (animation-timeline: view()){
   .st-page[data-reveal="1"] main>section{animation:st-rise both;animation-timeline:view();animation-range:entry 0% cover 25%}
+  /* تتابع 60ms بين كروت الرف: كل كارت بيبدأ ظهوره متأخر عن اللي قبله بمقدار 60ms من مسار السكرول
+     (8٪ من مدى الحركة ≈ 60ms في الرف العادي). ترتيب كارت جوه الرف هو «--st-i»، فالصف بيتفتح واحد ورا
+     التاني بدل ما يطلع كتلة واحدة. المفتاح مقفول افتراضيًا («motion.reveal»)، فالمتجر اللي مش طالبه
+     مايتغيّرش. */
+  .st-page[data-reveal="1"] .st-tile{animation:st-rise both;animation-timeline:view();animation-range:entry calc(var(--st-i, 0) * 8%) cover calc(20% + var(--st-i, 0) * 8%)}
 }
 @media (prefers-reduced-motion: reduce){
   .st-page[data-ken="1"] .st-hero img,
   .st-page[data-ken="1"] .st-hero-media img,
-  .st-page[data-reveal="1"] main>section{animation:none!important}
+  .st-page[data-reveal="1"] main>section,.st-page[data-reveal="1"] .st-tile{animation:none!important}
   .st-page[data-lift="1"] .st-tile:hover{transform:none;box-shadow:none}
 }
 
@@ -413,10 +436,18 @@ main>section{border-top:1px solid var(--st-line)}
                 <path d="M16.5 16.5 21 21" />
               </svg>
             </Link>
-            <Link href={storePath(slug, "cart")} className="st-icon" aria-label={cartLabel(count)}>
+            {/* الشنطة بتفتح الدرج بدل ما تروح لصفحة السلة: الزائر بيشوف اللي في شنطته من غير ما يسيب
+                الصفحة اللي واقف عليها. صفحة السلة نفسها لسه موجودة وليها لينك من الدرج. */}
+            <button
+              type="button"
+              className="st-icon"
+              aria-label={cartLabel(count)}
+              aria-haspopup="dialog"
+              onClick={() => window.dispatchEvent(new Event(OPEN_CART_EVENT))}
+            >
               {BAG}
               {count > 0 ? <span className="st-count">{count}</span> : null}
-            </Link>
+            </button>
           </div>
         </div>
       </header>
@@ -454,6 +485,8 @@ main>section{border-top:1px solid var(--st-line)}
           </div>
         </div>
       ) : null}
+      {/* سلة الدرج: نفس الشنطة اللي فوق، بس بتعرض الأصناف والإجمالي من غير ما الزائر يسيب الصفحة. */}
+      <CartDrawer slug={slug} theme={theme} />
     </>
   );
 }

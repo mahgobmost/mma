@@ -53,6 +53,10 @@ const LITERAL_ALLOWLIST = new Map([
   // A string that never reaches a person: the error a sitemap generator keeps while it tries the next
   // column list. It is compared, not printed.
   ["no read attempted", "نص خطأ داخلي في مولّد الـsitemap — بيتقارن، مش بيتعرض"],
+  // قيم `animation` بتاعة CSS: الاسم والكلمات المفتاحية بتتكتب بالإنجليزي بحكم اللغة، ومحدش بيقراها —
+  // الحركة نفسها هي اللي بتوصل للشاشة. (اتقاست لما إنترو «الدوّار» دخل، والبوابة وقفت على قيمة CSS.)
+  ["st-spin ${spinSeconds}s linear infinite${spinDirection === \"left\" ? \" reverse\" : \"\"}", "قيمة CSS للحركة — مش نص على الشاشة"],
+  ["st-spin-shadow ${spinSeconds}s linear infinite${spinDirection === \"left\" ? \" reverse\" : \"\"}", "قيمة CSS للحركة — مش نص على الشاشة"],
   // The English spellings a person may type into a country field, matched against her input. Data.
   ["united arab emirates", "اسم دولة بالإنجليزي بيتطابق مع اللي المستخدم بيكتبه — داتا مش كوبي"],
   ["saudi arabia", "اسم دولة بالإنجليزي بيتطابق مع اللي المستخدم بيكتبه — داتا مش كوبي"],

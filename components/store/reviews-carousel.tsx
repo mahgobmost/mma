@@ -5,6 +5,7 @@
 // is the one thing a storefront cannot recover from. The block renders real reviews the moment the shop
 // has them; until then it says so in one sentence, without a star rating and without a fake face.
 import type { StoreTheme } from "@/lib/store/themes";
+import { sectionSpaceStyle } from "@/lib/store/section-space";
 
 export type StoreReview = {
   /** The reviewer's own name as they typed it, or null when they left it blank. */
@@ -28,7 +29,7 @@ export function ReviewsCarousel({ theme, items }: { theme: StoreTheme; items: St
     );
   }
   return (
-    <section style={{ padding: "clamp(48px, 7vw, 88px) 0", borderBlock: `1px solid ${theme.line}` }}>
+    <section style={{ ...sectionSpaceStyle("reviews", "clamp(48px, 7vw, 88px)"), borderBlock: `1px solid ${theme.line}` }}>
       <ul
         style={{
           listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12,

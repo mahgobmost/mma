@@ -54,8 +54,15 @@ describe("المتجر يتحرك", () => {
 
   it("prefers-reduced-motion بيقفل كل الحركة", () => {
     const css = read("components/store/header-client.tsx");
+    // الستور بقى فيه حركة في أكتر من ملف: اللي بيتقاس إن **كل** ملف فيه حركة عنده بلوك بيقفلها،
+    // مش إن ملف واحد فيه الكلمة. الإنترو (الدوّار) بيقفل كل حركة جواه بـ`!important`.
+    const intro = read("components/store/intro.tsx");
+    expect(intro).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(intro).toContain("animation:none!important");
+    expect(intro).toContain("[data-store-intro] *{animation:none!important}");
+    // والستارة بتاعة الانتقال في الترويسة بتتقفل هي كمان.
     const block = /@media \(prefers-reduced-motion: reduce\)\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-    expect(block).toContain("animation:none!important");
-    expect(block).toContain("transform:none");
+    expect(block).toContain("animation:none");
+    expect(css).toMatch(/@media\(prefers-reduced-motion:reduce\)\{\.st-img-in\{animation:none\}/);
   });
 });

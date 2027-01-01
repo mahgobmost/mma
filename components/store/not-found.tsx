@@ -118,7 +118,7 @@ export function StoreNotFound({
           >
             {copy.eyebrow}
           </span>
-          <h1 style={{ margin: 0, fontSize: `clamp(24px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
+          <h1 className="st-page-title" style={{ margin: 0, fontSize: `clamp(24px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
             {copy.title}
           </h1>
           <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 560 }}>{copy.body}</p>

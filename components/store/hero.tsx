@@ -6,7 +6,7 @@
 // product photo next to the words, and the photo is always one the store already holds. No picture
 // is ever borrowed, generated or stand-in.
 import type { StoreTheme } from "../../lib/store/themes";
-import { sectionPad } from "../../lib/store/themes";
+import { sectionSpaceStyle } from "../../lib/store/section-space";
 import { Eyebrow, TrustBadges } from "./shell";
 import { egp, shopCurrency } from "../../lib/store/money";
 
@@ -26,6 +26,11 @@ type HeroProps = {
   line: string;
   /** The small line above the title — a season, a collection, never the shop's own name. */
   eyebrow?: string;
+  /**
+   * نص زرار الهيرو من لوحة التخصيص (`copy.heroCta`). الحقل ده كان بيتحفظ ومحدش بيرسمه: كل تركيبة
+   * كان فيها كلامها المثبّت، فالتاجر يكتب «اطلبي دلوقتي» ويشوف «اشتري الآن».
+   */
+  cta?: string | null;
 };
 
 const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" as const });
@@ -39,8 +44,9 @@ function Photo({ product, theme, ratio, maxHeight }: { product: HeroProduct; the
   );
 }
 
-export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null, currency: shopCurrencyCode = null }: HeroProps & { currency?: string | null }) {
+export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null, currency: shopCurrencyCode = null, cta = null }: HeroProps & { currency?: string | null }) {
   const title = headline ?? brand;
+  const ctaLabel = typeof cta === "string" && cta.trim() ? cta.trim() : null;
   // One formatter for the whole shop: the banner asks `money` for the price the way the cart and the
   // product page do. No price, no line — never «من 0», never a number we made up.
   // عملة المتجر من الإعداد الأول، وعملة المنتج بديل — مش العكس. الهيرو كان بياخد عملة أول منتج بس،
@@ -117,14 +123,13 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
             flexDirection: "column",
             justifyContent: "flex-end",
             gap: 12,
-            paddingTop: sectionPad(),
-            paddingBottom: "clamp(34px, 6vh, 68px)",
+            ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)", "clamp(34px, 6vh, 68px)"),
           }}
         >
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "موسم جديد"}</span>
           {/* An English headline inside an Arabic page must take its own direction, or the full stop
               jumps to the front of the line. */}
-          <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: titleWidth }}>{title}</h1>
+          <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: titleWidth }}>{title}</h1>
           {priceLine}
           {line ? <p data-bidi="auto" style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
@@ -149,7 +154,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
               textDecoration: "none",
             }}
           >
-            اشتري الآن
+            {ctaLabel ?? "اشتري الآن"}
           </a>
         </div>
       </section>
@@ -171,10 +176,10 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
         ) : null}
         <div className="st-hero-copy">
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.6px", color: theme.muted, textTransform: "uppercase" }}>{brand}</span>
-          <h1 data-bidi="auto" className="st-hero-title" style={{ marginTop: 10 }}>{title}</h1>
+          <h1 data-bidi="auto" className="st-hero-title st-hero-h1" style={{ marginTop: 10 }}>{title}</h1>
           {priceLine}
           <p data-bidi="auto" className="st-hero-line">{line}</p>
-          <a href="#products" className="st-hero-cta">اتفرج على المنتجات</a>
+          <a href="#products" className="st-hero-cta">{ctaLabel ?? "اتفرج على المنتجات"}</a>
         </div>
       </section>
     );
@@ -184,7 +189,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     const words = (
       <div style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "clamp(20px, 3vw, 34px)", boxShadow: "none" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: titleChars > 18 ? 620 : 420 }}>{title}</h1>
+        <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: titleChars > 18 ? 620 : 420 }}>{title}</h1>
           {priceLine}
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 420 }}>{line}</p>
         <div style={{ marginTop: 18 }}>
@@ -194,7 +199,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     );
     const photo = withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio="4 / 5" maxHeight={520} /> : null;
     return (
-      <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+      <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 36, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "center" }}>
             {photo}
@@ -209,12 +214,12 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     // Words on one side, two real product photos stacked on the other: the shop's own shelf, not a
     // stock banner.
     return (
-      <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+      <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "center" }}>
             <div>
               <Eyebrow theme={theme}>{brand}</Eyebrow>
-              <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size) }}>{title}</h1>
+              <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size) }}>{title}</h1>
           {priceLine}
               <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 520 }}>{line}</p>
               <div style={{ marginTop: 18 }}>
@@ -236,10 +241,10 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
 
   // Stacked: the words, then the shop's own picture across the content column at banner width.
   return (
-    <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+    <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
       <div style={container(theme)}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
-        <h1 data-bidi="auto" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
+        <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
           {priceLine}
         <p style={{ margin: "14px 0 0", fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>{line}</p>
         <div style={{ marginTop: 18 }}>

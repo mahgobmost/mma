@@ -45,8 +45,9 @@ export function resolveMotion(overrides?: Overrides | null): Motion {
     }
     if (key === "motion.introMs") {
       const value = Number(overrides[key]);
-      // ١.٥–٢ ثانية: أقل بتقطع الصورة قبل ما تتفهم، وأكتر بتأخّر المتجر على الفاضي.
-      if (Number.isFinite(value) && value >= 1500 && value <= 2000) motion.introMs = Math.round(value);
+      // ٠.٨–٤ ثانية: أقل بتقطع الصورة قبل ما تتفهم، وأكتر بيحبس الزائر. كان السقف ٢ ثانية،
+      // فحقل «المدة» في اللوحة كان بيقص أي رقم أكبر من غير ما يقول.
+      if (Number.isFinite(value) && value >= 800 && value <= 4000) motion.introMs = Math.round(value);
       continue;
     }
     if (key === "motion.kenBurnsSeconds") {

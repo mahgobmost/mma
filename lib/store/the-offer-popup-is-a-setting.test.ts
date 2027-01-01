@@ -41,9 +41,13 @@ describe("بوب-أب الخصم", () => {
     expect(storePopup({ "popup.delay": "600" }).delaySeconds).toBe(0);
   });
 
-  it("مايظهرش قبل أول رسم: بعد load", () => {
+  it("مايظهرش قبل أول رسم: بعد load، وبعد الإنترو كمان", () => {
     expect(card).toContain('document.readyState === "complete"');
-    expect(card).toContain('window.addEventListener("load", schedule');
+    // التسلسل اتغيّر بقرار صاحب النظام: «شاشتين منفصلتين» — البوب-أب مايطلعش مع الإنترو ولا قبله.
+    expect(card).toContain('window.addEventListener("load", onReady');
+    expect(card).toContain("if (!ready || !introDone) return;");
+    expect(card).toContain("whenIntroDone(");
+    expect(card).toContain("POPUP_GAP_MS");
   });
 
   it("مرة واحدة في الجلسة، ويقفل بـEsc وبره", () => {

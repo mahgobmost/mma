@@ -4,8 +4,10 @@
 // with the name and the price beneath — no border, no shadow, no card. The quick add sits on the
 // picture itself, so the shelf is a row of products and not a row of boxes.
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { egp, shopCurrency, shownPrice } from "../../lib/store/money";
-import { TITLE_GAP, sectionPad, type StoreTheme } from "../../lib/store/themes";
+import { TITLE_GAP, type StoreTheme } from "../../lib/store/themes";
+import { sectionSpaceStyle, type SectionSpaceKey } from "../../lib/store/section-space";
 import { storePath } from "../../lib/store/slice";
 import { ProductImage } from "./product-image";
 import { QuickAdd } from "./quick-add";
@@ -37,6 +39,7 @@ export function Shelf({
   viewAllHref,
   viewAllLabel,
   currency = null,
+  spaceKey = "products",
 }: {
   title: string;
   items: ShelfProduct[];
@@ -47,10 +50,12 @@ export function Shelf({
   id?: string;
   viewAllHref?: string;
   viewAllLabel?: string;
+  /** أي مجموعة حشو في اللوحة بتحكم الرف ده: «شبكة المنتجات» أو «منتجات مميزة». */
+  spaceKey?: SectionSpaceKey;
 }) {
   if (!items.length) return null;
   return (
-    <section id={id} style={{ padding: sectionPad(true) }}>
+    <section id={id} style={sectionSpaceStyle(spaceKey, "clamp(32px, 5vw, 64px)")}>
       {/* The section title is the one line that tells a shopper what she is looking at. It was drawn as an
           eyebrow — 10px tracked capitals — the same weight as a label, on every shelf of the page. */}
       {/* Shelf title at 20/800 with a hairline over it: it was `clamp(15px, 1.1vw, 16px)` at weight 700,
@@ -60,11 +65,11 @@ export function Shelf({
         className="st-grid"
         style={{ listStyle: "none", padding: 0, margin: `${TITLE_GAP} 0 0`, justifyItems: "stretch" }}
       >
-        {items.map((product) => {
+        {items.map((product, index) => {
           const shown = shownPrice(product);
           const fresh = product.created_at ? Date.now() - Date.parse(product.created_at) < 14 * 86400000 : false;
           return (
-            <li key={product.id} className="st-tile">
+            <li key={product.id} className="st-tile" style={{ "--st-i": index } as CSSProperties}>
               <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                 <div className="st-tile-media">
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" fit="contain" />

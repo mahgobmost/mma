@@ -131,7 +131,7 @@ export default async function ThanksPage({
         <span style={{ fontSize: theme.label.size, fontWeight: theme.label.weight, letterSpacing: theme.label.letter, color: theme.muted, textTransform: theme.label.transform }}>
           {cancelled ? "أوردر ملغي" : "تم تسجيل الأوردر"}
         </span>
-        <h1 style={{ margin: 0, fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
+        <h1 className="st-page-title" style={{ margin: 0, fontSize: `clamp(26px, 5vw, ${theme.h1.size}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter }}>
           {cancelled ? "الأوردر ده ملغي" : "وصلنا أوردرك"}
         </h1>
         <p style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.muted, maxWidth: 620 }}>

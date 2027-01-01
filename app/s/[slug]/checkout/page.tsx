@@ -91,7 +91,7 @@ export default async function CheckoutPage({
         <section style={{ paddingBlock: sectionPad(), display: "grid", gap: 16 }}>
           <div>
             <Eyebrow theme={theme}>الدفع عند الاستلام</Eyebrow>
-            <h1 style={{ fontSize: `clamp(24px, 5.4vw, ${Math.round(theme.h1.size * 0.7)}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "8px 0 0" }}>
+            <h1 className="st-page-title" style={{ fontSize: `clamp(24px, 5.4vw, ${Math.round(theme.h1.size * 0.7)}px)`, lineHeight: theme.h1.line, fontWeight: theme.h1.weight, letterSpacing: theme.h1.letter, margin: "8px 0 0" }}>
               الدفع
             </h1>
             <p style={{ margin: "8px 0 0", color: theme.muted, fontSize: theme.body.size, lineHeight: theme.body.line }}>
