@@ -18,6 +18,7 @@ import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
 import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
+import { reportFromAggregate, type AggregateReport } from "@/lib/reports/sales-aggregate";
 import { csvStream } from "../csv-export";
 
 export const dynamic = "force-dynamic";
@@ -245,6 +246,38 @@ export async function GET(request: Request) {
         "Cache-Control": "no-store",
       },
     });
+  }
+
+  // التجميع في القاعدة أولًا (`0341`): صف واحد صغير بدل ٥٠٠٠ صف في ذاكرة الـWorker. لو الدالة لسه مش
+  // متطبّقة، بنكمل بالمسار القديم — الكود بيشتغل على الحالتين.
+  const aggregate = await sb.rpc("sales_report", {
+    p_workspace: workspace.id,
+    p_from: from.toISOString(),
+    p_to: until.toISOString(),
+  });
+  if (!aggregate.error && aggregate.data) {
+    // أسماء المنتجات للجدول: استعلام واحد صغير بعد التجميع، مش جزء من الحساب.
+    const aggregateData = aggregate.data as AggregateReport;
+    const ids = (aggregateData.byProduct ?? []).map((bucket) => bucket.key).filter(Boolean).slice(0, 40);
+    const names = new Map<string, string>();
+    if (ids.length) {
+      const read = await sb.from("store_products").select("id,name").in("id", ids);
+      if (!read.error) {
+        for (const found of (read.data ?? []) as Array<{ id: string; name: string }>) names.set(found.id, found.name);
+      }
+    }
+    return NextResponse.json(
+      reportFromAggregate(aggregateData, {
+        workspace,
+        workspaceSource,
+        window: { fromDay: window.fromDay, toDay: window.toDay },
+        from,
+        until,
+        timeZone: SHOP_TIMEZONE,
+        refunds,
+        productNames: names,
+      }),
+    );
   }
 
   // الصفحات **متوازية**، مش واحدة ورا التانية: على ١٠٠ ألف أوردر خمس صفحات × ١٠٠٠ صف بالتسلسل كانت

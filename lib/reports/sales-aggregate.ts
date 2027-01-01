@@ -1,0 +1,94 @@
+// صياغة رد تقرير المبيعات من نتيجة التجميع في القاعدة (`0341`).
+//
+// الفصل مقصود: القاعدة بتجمّع (صف واحد)، والملف ده بيحوّل الصف لشكل الشاشة — نقي، ومختبر، ومقارن
+// بالمسار القديم على نفس الأرقام.
+import { orderStateOf, paymentStateOf } from "@/lib/orders/parity";
+import { netOfRefunds, type RevenueSum } from "@/lib/cod/revenue";
+
+export type AggregateBucket = { key: string; label: string; orders: number; revenue: number; unpriced: number };
+
+export type AggregateReport = {
+  totals: {
+    orders: number;
+    lost: number;
+    cancelled: number;
+    returned: number;
+    counted: number;
+    revenue: number | null;
+    unpriced: number;
+    collected: number | null;
+    collectedOrders: number;
+    shipping: number | null;
+    shippingKnown: number;
+  };
+  byDay: AggregateBucket[];
+  byStatus: AggregateBucket[];
+  byPayment: AggregateBucket[];
+  byGovernorate: AggregateBucket[];
+  bySource: AggregateBucket[];
+  byProduct: AggregateBucket[];
+};
+
+export type AggregateContext = {
+  workspace: { id: string };
+  workspaceSource: string;
+  window: { fromDay: string; toDay: string };
+  from: Date;
+  until: Date;
+  timeZone: string;
+  refunds: (RevenueSum & { unmeasured?: number }) | null;
+  productNames: Map<string, string>;
+};
+
+/** نفس مفاتيح الرد اللي الشاشة بتقراها من المسار القديم — حرف بحرف. */
+export function reportFromAggregate(data: AggregateReport, context: AggregateContext) {
+  const t = data.totals;
+  const orders = Number(t.orders ?? 0);
+  const lost = Number(t.lost ?? 0);
+  const revenue = t.revenue === null || t.revenue === undefined ? null : Number(t.revenue);
+  const collected = t.collected === null || t.collected === undefined ? null : Number(t.collected);
+  const shipping = t.shipping === null || t.shipping === undefined ? null : Number(t.shipping);
+  const priced = orders - lost - Number(t.unpriced ?? 0);
+
+  const withLabels = (buckets: AggregateBucket[], label: (key: string) => string) =>
+    (buckets ?? []).map((bucket) => ({ ...bucket, label: label(bucket.key) || bucket.label }));
+
+  const byRevenue = (buckets: AggregateBucket[]) => [...buckets].sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
+
+  return {
+    ok: true as const,
+    workspace: { id: context.workspace.id, source: context.workspaceSource },
+    from: context.window.fromDay,
+    to: context.window.toDay,
+    window: { from: context.from.toISOString(), until: context.until.toISOString(), timeZone: context.timeZone },
+    /** التجميع بيقرا كل الأوردرات في القاعدة، فمفيش سقف صفحات هنا. */
+    scanned: orders,
+    capped: false,
+    totals: {
+      orders,
+      counted: Number(t.counted ?? 0),
+      lost,
+      // ملغي ومرتجع بأسمائهم: جمعهم في رقم واحد كان بيسمّي ٩١ مرتجع «ملغي».
+      cancelled: Number(t.cancelled ?? 0),
+      returned: Number(t.returned ?? 0),
+      lostRate: orders ? lost / orders : null,
+      revenue,
+      average: revenue !== null && priced > 0 ? Math.round((revenue / priced) * 100) / 100 : null,
+      shipping,
+      shippingOrders: Number(t.shippingKnown ?? 0),
+      shippingMissing: Number(t.counted ?? 0) - Number(t.shippingKnown ?? 0),
+      deliveredRevenue: collected,
+      refunded: context.refunds === null ? null : context.refunds.value,
+      refundUnmeasured: context.refunds?.unmeasured ?? 0,
+      // `netOfRefunds` بتاخد مردود رقمي؛ مردود مجهول (`null`) بيخلّي الصافي مجهول زي المسار القديم.
+      netCollected: context.refunds === null || context.refunds.value === null ? null : netOfRefunds(collected, context.refunds.value),
+      refundsUnknown: context.refunds === null,
+    },
+    days: [...(data.byDay ?? [])].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0)),
+    governorates: byRevenue(withLabels(data.byGovernorate ?? [], () => "")),
+    statuses: withLabels(data.byStatus ?? [], (key) => orderStateOf(key).label).sort((a, b) => b.orders - a.orders),
+    payments: withLabels(data.byPayment ?? [], (key) => paymentStateOf(key).label).sort((a, b) => b.orders - a.orders),
+    sources: byRevenue(data.bySource ?? []).slice(0, 12),
+    products: byRevenue(withLabels(data.byProduct ?? [], (key) => context.productNames.get(key) ?? "")).slice(0, 20),
+  };
+}
