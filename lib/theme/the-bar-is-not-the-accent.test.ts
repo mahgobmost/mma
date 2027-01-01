@@ -13,7 +13,7 @@ describe("شريط الإعلان مش الأكسنت", () => {
   it("من غير تعديل، الشريط بياخد لون الأكسنت الافتراضي", () => {
     const { vars } = resolveTheme(BASE, null);
     expect(vars["--st-announce-bg"]).toBe(vars["--st-accent"]);
-    expect(vars["--st-announce-ink"]).toBe(vars["--st-accent-ink"]);
+    expect(vars["--st-announce-fg"]).toBe(vars["--st-accent-ink"]);
   });
 
   it("تغيير الأكسنت مابيغيّرش الشريط", () => {
@@ -41,7 +41,7 @@ describe("شريط الإعلان مش الأكسنت", () => {
     // استثناء بصري بحت: اللون في inline style جوه JSX، فالحارس بيقرا السطر اللي بيرسم الزرار.
     const src = readFileSync("components/store/add-to-cart.tsx", "utf8");
     const button = src.slice(src.indexOf("onClick={add}"));
-    expect(button.slice(0, 400)).toContain("background: theme.accent");
-    expect(button.slice(0, 400)).toContain("theme.button.radius");
+    expect(button.slice(0, 1500)).toContain("var(--st-product-buy-bg");
+    expect(button.slice(0, 1500)).toContain("var(--st-btn-radius");
   });
 });

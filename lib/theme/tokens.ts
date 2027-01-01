@@ -313,7 +313,7 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout, type?: Recor
     // والعكس — تغيير لون الشريط بيعيد تلوين كل زرار. الاتنين إعدادين مختلفين عند التاجر.
     // الافتراضي من البرِسِت (`base`) مش من الأكسنت المعدّل: لو أخدناه من `t.accent`، أي تعديل على الأكسنت
     // بيسحب الشريط معاه ويرجعنا لنفس العطل.
-    "--st-announce-bg": (base ?? t).accent, "--st-announce-ink": (base ?? t).accentInk,
+    "--st-announce-bg": (base ?? t).accent, "--st-announce-fg": (base ?? t).accentInk,
     "--st-radius": `${layout.radius}px`, "--st-max": `${layout.pageWidth}px`,
     "--st-gutter": `${layout.gutter}px`,
     "--st-btn-radius": `${layout.buttonRadius}px`,
@@ -377,7 +377,7 @@ export function toCssVars(t: Theme, tokens: Tokens, layout: Layout, type?: Recor
   // every element colour as its own variable, so any literal in the CSS can be replaced
   for (const [key, val] of Object.entries(tokens)) {
     // `announce.*` مستثنى: التوكنز بتشتقّه من الأكسنت، ولو كتبناه هنا بيرجّع الشريط يتبع الأكسنت تاني.
-    if (key === "announce.bg" || key === "announce.ink") continue;
+    if (key === "announce.bg" || key === "announce.fg") continue;
     vars["--st-" + key.replace(/\./g, "-")] = val;
   }
   // The storefront paints with a handful of core variables (`--st-accent`, `--st-paper`, `--st-ink`…).

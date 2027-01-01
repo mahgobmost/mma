@@ -115,7 +115,9 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
         disabled={closed}
         // زرار الشراء الأساسي بلون الأكسنت زي «شوف المنتجات» و«+»: كان outline بلون النص، فالمتجر
         // بيبقى فيه زرارين بشكلين لنفس الفعل (شراء) على نفس الصفحة.
-        style={{ background: theme.accent, color: theme.accentInk, border: `1.5px solid ${theme.accent}`, borderRadius: theme.button.radius, padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
+        // بيقرا متغيّرات المحرّر نفسها (`--st-product-buy-bg/fg`, `--st-btn-radius`) ويرجع للأكسنت لو مش
+        // موجودة: كان `background: transparent` و`borderRadius: 8` مثبّتة، والمتغيّرات في البايلود ومش مربوطة.
+        style={{ background: `var(--st-product-buy-bg, ${theme.accent})`, color: `var(--st-product-buy-fg, ${theme.accentInk})`, border: `1.5px solid var(--st-product-buy-bg, ${theme.accent})`, borderRadius: "var(--st-btn-radius, 8px)", padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: theme.font, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.55 : 1 }}
       >
         {noStock ? "المنتج ده خلص" : variants.length && !chosen ? "اختار الخيار الأول" : unit ? `ضيفه للسلة — ${egp(unit, currency)}` : "ضيفه للسلة"}
       </button>

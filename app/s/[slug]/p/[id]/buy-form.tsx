@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import { saveCart } from "../../../../../lib/store/cart-capture";
 import { MOBILE_HINT } from "../../../../../lib/orders/blocklist";
+import { BUY_REFUSALS, buyFormCheck } from "../../../../../lib/orders/buy-form-check";
 import { isEgyptMobile, normalizePhone } from "../../../../../lib/orders/phone";
 import type { StoreTheme } from "../../../../../lib/store/themes";
 import { humanError } from "@/lib/ui/error-text";
@@ -81,6 +82,14 @@ export default function BuyForm({
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // الحقل اللي رفض: الرسالة بتظهر عنده هو، مش سطر في آخر الفورم. التاجر/العميل اللي ضغط «أكّد الأوردر»
+  // والخانطة فاضية كان بيشوف سطر أحمر تحت كل الخانات، من غير `aria-invalid` ومن غير ما الشاشة تروح
+  // للحقل — والقياس من برّه قال «مفيش أي حاجة بتحصل».
+  const [refused, setRefused] = useState<"name" | "phone" | "governorate" | "address" | null>(null);
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
+  const govRef = useRef<HTMLSelectElement | null>(null);
+  const addressRef = useRef<HTMLTextAreaElement | null>(null);
   const [done, setDone] = useState<{ number: string; total: number } | null>(null);
 
   // A shopper whose page reloads must not lose what she typed. The form writes itself to this browser
@@ -240,8 +249,17 @@ export default function BuyForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const missing = !name.trim() ? "اكتب الاسم." : !phone.trim() ? "اكتب رقم الموبايل." : !governorate ? "اختار المحافظة." : !address.trim() ? "اكتب العنوان." : null;
-        if (missing) { setNote(missing); return; }
+        const refusal = buyFormCheck({ name, phone, phoneOk, governorate, address });
+        const missingField = refusal?.field ?? null;
+        if (missingField) {
+          setRefused(missingField);
+          setNote(refusal?.text ?? null);
+          const field = missingField === "name" ? nameRef.current : missingField === "phone" ? phoneRef.current : missingField === "governorate" ? govRef.current : addressRef.current;
+          field?.scrollIntoView({ block: "center", behavior: "smooth" });
+          field?.focus({ preventScroll: true });
+          return;
+        }
+        setRefused(null);
         void submit();
       }}
       style={{ display: "grid", gap: 10, border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: 16, background: theme.card, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
@@ -288,32 +306,48 @@ export default function BuyForm({
           </div>
         </div>
       ) : null}
-      {field("الاسم", <input value={name} onChange={(e) => setName(e.target.value)} required style={input} />)}
+      {field("الاسم", (
+        <div style={{ display: "grid", gap: 4 }}>
+          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); setRefused(null); }} required aria-invalid={refused === "name"} style={refused === "name" ? { ...input, borderColor: "#b42318" } : input} data-buy-name />
+          {refused === "name" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.name}</span> : null}
+        </div>
+      ))}
       {field("الموبايل", (
         <div style={{ display: "grid", gap: 4 }}>
           <input
+            ref={phoneRef}
             value={phone}
-            onChange={(e) => { setPhone(e.target.value); if (isEgyptMobile(normalizePhone(e.target.value))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], normalizePhone(e.target.value)); }}
+            onChange={(e) => { setPhone(e.target.value); setRefused(null); if (isEgyptMobile(normalizePhone(e.target.value))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], normalizePhone(e.target.value)); }}
             inputMode="tel"
             required
-            style={{ ...input, direction: "ltr" }}
+            aria-invalid={refused === "phone" || Boolean(phone && !phoneOk)}
+            style={{ ...input, direction: "ltr", ...(refused === "phone" || (phone && !phoneOk) ? { borderColor: "#b42318" } : {}) }}
             data-buy-phone
           />
           {phone && !phoneOk ? <span style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-phone-hint>{MOBILE_HINT}</span> : null}
+          {refused === "phone" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.phone}</span> : null}
         </div>
       ))}
       {field(
         "المحافظة",
-        <select value={governorate} onChange={(e) => setGovernorate(e.target.value)} required style={input}>
+        <div style={{ display: "grid", gap: 4 }}>
+        <select ref={govRef} value={governorate} onChange={(e) => { setGovernorate(e.target.value); setRefused(null); }} required aria-invalid={refused === "governorate"} style={refused === "governorate" ? { ...input, borderColor: "#b42318" } : input} data-buy-gov>
           <option value="">اختار المحافظة</option>
           {governorates.map((gov) => (
             <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
               {gov}{Number.isFinite(rates[gov]) ? "" : " — مش بنوصّل هناك"}
             </option>
           ))}
-        </select>,
+        </select>
+        {refused === "governorate" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.governorate}</span> : null}
+        </div>,
       )}
-      {field("العنوان", <textarea value={address} onChange={(e) => setAddress(e.target.value)} required style={{ ...input, minHeight: 70, padding: 10 }} />)}
+      {field("العنوان", (
+        <div style={{ display: "grid", gap: 4 }}>
+          <textarea ref={addressRef} value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} required aria-invalid={refused === "address"} style={{ ...input, minHeight: 70, padding: 10, ...(refused === "address" ? { borderColor: "#b42318" } : {}) }} data-buy-address />
+          {refused === "address" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.address}</span> : null}
+        </div>
+      ))}
       {field(
         "الكمية",
         <div style={{ display: "grid", gap: 4 }}>

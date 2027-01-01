@@ -298,6 +298,54 @@ export function applyOverrides(base: StoreTheme, overrides: ThemeOverrides | nul
     const raw = overrides[key];
     if (typeof raw === "string" && /^#[0-9a-fA-F]{3,8}$/.test(raw)) (next as unknown as Record<string, string>)[field] = raw;
   }
+  // المفاتيح المسمّاة بالطبقة (`type.h1.sizeDesktop`, `type.h1.weight`, `type.h1.family`,
+  // `layout.buttonRadius`). المحرّر الجديد بيحفظ بالشكل ده، والدالة دي كانت بتقرا المفاتيح القديمة بس
+  // (`h1Size`, `fontDisplay`) — فالتخصيص كان بيتحفظ ويوصل للـ`resolved.type`، والـtheme object اللي
+  // السيرفر بيستلمه (والـ`:root` اللي الهيدر بيرسمه) بيرجع للبرِسِت: 78px · 400 · Playfair.
+  const typeNum = (key: string, min: number, max: number): number | null => {
+    const value = Number(overrides[key]);
+    if (!Number.isFinite(value) || value < min || value > max) return null;
+    return value;
+  };
+  const typeText = (key: string): string | null => {
+    const value = overrides[key];
+    return typeof value === "string" && value.trim().length >= 1 && value.length <= 200 ? value.trim() : null;
+  };
+  const displayFamily = typeText("type.h1.family");
+  if (displayFamily) next.fontDisplay = displayFamily;
+  const bodyFamily = typeText("type.body.family");
+  if (bodyFamily) next.font = bodyFamily;
+  const h1Desktop = typeNum("type.h1.sizeDesktop", 18, 160);
+  const h1Mobile = typeNum("type.h1.sizeMobile", 8, 96);
+  const h1TypeWeight = typeNum("type.h1.weight", 100, 900);
+  const h1Line = typeNum("type.h1.lineHeight", 0.8, 3);
+  const h1Letter = typeText("type.h1.letterSpacing");
+  if (h1Desktop !== null) next.h1 = { ...next.h1, size: Math.round(h1Desktop) };
+  if (h1TypeWeight !== null) next.h1 = { ...next.h1, weight: Math.round(h1TypeWeight / 100) * 100 };
+  if (h1Line !== null) next.h1 = { ...next.h1, line: Math.round(h1Line * 100) / 100 };
+  if (h1Letter !== null) next.h1 = { ...next.h1, letter: h1Letter };
+  // `responsive.h1Mobile` مش في نوع StoreTheme، والـCSS بياخده من `h1.size` لو مش موجود — بنكتبه في
+  // الكائن وقت التنفيذ عشان `:root` يوصله زي ما هو.
+  if (h1Mobile !== null) (next as unknown as Record<string, unknown>).responsive = { ...((next as unknown as { responsive?: { h1Mobile: number } }).responsive ?? {}), h1Mobile: Math.round(h1Mobile) };
+  const h2Desktop = typeNum("type.h2.sizeDesktop", 12, 120);
+  const h2Weight = typeNum("type.h2.weight", 100, 900);
+  const h2Line = typeNum("type.h2.lineHeight", 0.8, 3);
+  if (h2Desktop !== null) next.h2 = { ...next.h2, size: Math.round(h2Desktop) };
+  if (h2Weight !== null) next.h2 = { ...next.h2, weight: Math.round(h2Weight / 100) * 100 };
+  if (h2Line !== null) next.h2 = { ...next.h2, line: Math.round(h2Line * 100) / 100 };
+  // h3 مش في نوع StoreTheme، فبينزل في الكائن وقت التنفيذ و`resolveType` بيقراه.
+  const h3Desktop = typeNum("type.h3.sizeDesktop", 10, 96);
+  if (h3Desktop !== null) {
+    const withH3 = next as unknown as Record<string, unknown>;
+    const existing = (withH3.h3 ?? {}) as Record<string, unknown>;
+    withH3.h3 = { line: 1.2, weight: 700, ...existing, size: Math.round(h3Desktop) };
+  }
+  const bodyDesktop = typeNum("type.body.sizeDesktop", 12, 24);
+  const bodyLineHeight = typeNum("type.body.lineHeight", 1.2, 2.6);
+  if (bodyDesktop !== null) next.body = { ...next.body, size: Math.round(bodyDesktop) };
+  if (bodyLineHeight !== null) next.body = { ...next.body, line: Math.round(bodyLineHeight * 100) / 100 };
+  const layoutButtonRadius = typeNum("layout.buttonRadius", 0, 999);
+  if (layoutButtonRadius !== null) next.button = { ...next.button, radius: Math.round(layoutButtonRadius) };
   return next;
 }
 

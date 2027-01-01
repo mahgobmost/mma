@@ -94,7 +94,7 @@ export default function StoreHeaderBar({
     <>
       <style>{`
 :root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${Math.round(theme.h1.size * 0.62)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body-size:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
-.st-ann{background:var(--st-announce-bg);color:var(--st-announce-ink);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
+.st-ann{background:var(--st-announce-bg);color:var(--st-announce-fg);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:8px 12px;line-height:1.5;text-transform:uppercase}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
    prices take the display face with figures that line up in a column. Anything inside .st-page is
    covered, so a new section cannot arrive wearing the wrong voice. */
@@ -227,7 +227,7 @@ export default function StoreHeaderBar({
    فالمتغيّر ماكانش بيوصل للشريط أصلًا. */
 .st-ann {
   background: var(--st-announce-bg);
-  color: var(--st-announce-ink);    /* كان #fff مثبّت، وبعدها الأكسنت — شريط الإعلان مش الأكسنت */
+  color: var(--st-announce-fg);    /* كان #fff مثبّت، وبعدها الأكسنت — شريط الإعلان مش الأكسنت */
 }
 
 /* نفس الحكاية للماركي: الـinline في JSX بيتشال (شوف STORE-PATCH.md #2) */
