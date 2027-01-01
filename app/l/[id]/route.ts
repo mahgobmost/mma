@@ -3,6 +3,7 @@
 import { isConfigured } from "../../../lib/config";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { isPageId } from "../../../lib/landing/slug";
+import { isPublishedPage } from "../../../lib/landing/published";
 import { pixelScripts, type Pixels } from "../../../lib/store/pixels";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +81,15 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       `الصفحة «${pageId}» موجودة بس لسه مسودة — مفيش صفحة منشورة. انشرها من «الصفحات» الأول.`,
       { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
+  }
+  // HTML موجود مش معناه إن الصفحة منشورة: الـslug بيتكتب وقت النشر، والمسودة مالهاش slug. الوصول
+  // بالمعرّف كان بيعدّي المسودة (200 بالمحتوى كامل) لأي حد معاه الـid — وده نشر مش بإذن التاجر.
+  const slug = (body as { slug?: string | null } | undefined)?.slug ?? null;
+  if (isPageId(id) && !isPublishedPage({ slug, html, archived: false })) {
+    return new Response(`الصفحة «${pageId}» لسه مسودة — مفيش صفحة منشورة على اللينك ده. انشرها الأول.`, {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
   }
   // The id goes into the page twice: the assignment the page reads, and the quoted placeholder the
   // product generator leaves behind. Replacing the bare token would corrupt the identifier itself.
