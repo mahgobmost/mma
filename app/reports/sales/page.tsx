@@ -88,6 +88,8 @@ function ReportView() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  // التنزيل بيقول إنه حصل — نجاح في سطر عادي، مش في بانر أحمر.
+  const [downloaded, setDownloaded] = useState<string | null>(null);
 
   const setRange = (nextFrom: string, nextTo: string) => {
     const next = new URLSearchParams(params.toString());
@@ -104,6 +106,7 @@ function ReportView() {
   const load = useCallback(async () => {
     setState("loading");
     setError(null);
+    setDownloaded(null);
     const access = await token();
     if (!access) {
       setError("الجلسة انتهت — سجّلي دخول تاني.");
@@ -145,6 +148,8 @@ function ReportView() {
     link.download = `sales-${from}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
+    // التنزيل الصامت: الملف بينزل فعلًا ومفيش حاجة بتقول كده — والمستخدم على موبايل مش هيعرف راح فين.
+    setDownloaded(`الملف نزل على جهازك — ${link.download}`);
     } catch (thrown) {
       setError(`تنزيل الملف مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
     } finally {
@@ -189,6 +194,7 @@ function ReportView() {
         </Card>
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
+        {downloaded ? <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{downloaded}</div> : null}
         {report?.capped ? (
           <Banner sticky tone="warning" title="الرقم مش كامل">
             الأوردرات في الفترة دي أكتر من اللي التقرير بيقدر يقراه في مرة واحدة ({report.scanned} أوردر). قصّري الفترة عشان الأرقام تبقى كاملة.

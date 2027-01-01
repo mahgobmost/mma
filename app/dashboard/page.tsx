@@ -289,6 +289,8 @@ export default function DashboardPage() {
     link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+    // التنزيل الصامت: الملف بينزل فعلًا ومفيش حاجة بتقول كده — والمستخدم على الموبايل مش هيعرف راح فين.
+    setSheetNote(`الملف نزل على جهازك — فيه ${rows.length} أوردر من ${orders.length} على الشاشة.`);
   };
 
   // Sheets takes a pasted table, not a file: the rows go to the clipboard as TSV and a blank sheet
