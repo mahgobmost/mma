@@ -5,7 +5,7 @@
 // Rules the components keep so pages do not have to: a label above every field, help text under it, an
 // error that replaces the help, a table that says what is missing instead of rendering nothing, and a
 // button that shows it is working instead of accepting a second click.
-import { useEffect, useId, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { withoutRepeatedTitle } from "@/lib/ui/error-text";
@@ -220,6 +220,7 @@ export function Input({
   inputMode,
   min,
   max,
+  onFocus,
   disabled = false,
 }: {
   label: string;
@@ -249,6 +250,8 @@ export function Input({
   /** حد الحقل الرقمي: من نفس تعريف `RULES` في `lib/validation/range`، مش رقم مكتوب في الشاشة. */
   min?: number;
   max?: number;
+  /** سلوك عند دخول المؤشر: حقل متعبّي بقيمة افتراضية بيتحدد كله عشان أول رقم يستبدله. */
+  onFocus?: (event: FocusEvent<HTMLInputElement>) => void;
 }) {
   const id = useId();
   const wrong = Boolean(error) || Boolean(invalid);
@@ -266,6 +269,7 @@ export function Input({
         // A field closed because of a permission says why through the line beside it, not only in its colour.
         aria-describedby={disabled && help ? `${id}-help` : undefined}
         onChange={(event) => onChange(event.target.value)}
+        onFocus={onFocus}
         // A red frame alone tells a screen reader nothing, and a form that answers only with a colour is a
         // form that answered nobody. The field says it is invalid, and the message is announced.
         aria-invalid={wrong ? true : undefined}

@@ -200,7 +200,13 @@ function OrderPage() {
       setRefundsUnknown(Boolean(refundError));
     }
     setDraft(row?.notes ?? "");
-    setCollectedDraft(row?.cod_collected === null || row?.cod_collected === undefined ? "" : String(row.cod_collected));
+    // الحقل بيتفتح متعبّي، مش فاضي: التحصيل الافتراضي هو إجمالي الأوردر (أو المتسجل قبله لو موجود).
+    // حقل فاضي معناه إن التاجر يكتب الرقم بإيده كل مرة — و«41» بدل «414» غلطة بتتسجل في التقارير.
+    setCollectedDraft(
+      row?.cod_collected === null || row?.cod_collected === undefined
+        ? (row?.total === null || row?.total === undefined ? "" : String(row.total))
+        : String(row.cod_collected),
+    );
     setShare(Boolean(row?.notes_shared));
     // Opening an order is what turns «جديد» into «تمت المشاهدة» on the desk. Recorded once, and only
     // when it was never recorded — a second open must not move the time it was first read.
@@ -833,6 +839,8 @@ function OrderPage() {
                           max={1000000}
                           value={collectedDraft}
                           onChange={setCollectedDraft}
+                          // الافتراضي متعبّي — لازم يتحدد كله عشان أول رقم بيكتبه يستبدله بدل ما يتضاف.
+                          onFocus={(e) => e.currentTarget.select()}
                           // An example, never the order's own total: a placeholder that repeats the value
                           // looks like a filled field, and «احفظ» on an empty field answered «لازم يكون رقم»
                           // while the box looked full.
