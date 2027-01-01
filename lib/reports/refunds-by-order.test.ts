@@ -79,9 +79,13 @@ describe("المرتجع بيتحسب على أوردره مش على تاريخ
   });
 
   it("sales و/bi بيقروا المردود على الأوردر", () => {
-    const sales = readFileSync(join(root, "app/api/reports/sales/route.ts"), "utf8");
+    // قراية المردودات اتجمّعت في `lib/reports/sales-refunds.ts` (التقرير والملف بقوا بيقروا من مكان
+    // واحد)، فالحارس بيسأل الملف ده — والراوت لازم يفضل بينادي عليه، مش يعمل خريطة تانية بنفسه.
+    const sales = readFileSync(join(root, "lib/reports/sales-refunds.ts"), "utf8");
     expect(sales).toMatch(/landing_orders!inner\(created_at\)/);
     expect(sales).toMatch(/\.gte\("landing_orders\.created_at"/);
+    const route = readFileSync(join(root, "app/api/reports/sales/route.ts"), "utf8");
+    expect(route).toContain("loadSalesRefunds(");
     const bi = readFileSync(join(root, "app/bi/page.tsx"), "utf8");
     expect(bi).toMatch(/landing_orders!inner\(created_at\)/);
     expect(bi).toMatch(/\.gte\("landing_orders\.created_at", since\)/);

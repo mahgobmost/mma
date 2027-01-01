@@ -14,6 +14,17 @@ import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize
 import { buildExport, serialise } from "../../../../lib/exports/pack";
 import { exportEnabled, exportKey, serviceKey, signExport, storeExport } from "../../../../lib/exports/store";
 import { authorized } from "../../../../lib/gateway/cron-auth";
+import { SALES_CSV_HEADER, salesCsvCell, salesCsvCells, type SalesCsvRow } from "../../../../lib/reports/sales-csv";
+import { loadSalesRefunds, type RefundReader } from "../../../../lib/reports/sales-refunds";
+import {
+  EXPORT_PAGE,
+  EXPORT_ROWS_PER_CHUNK,
+  EXPORT_TICK_BUDGET_MS,
+  SALES_EXPORT_KIND,
+  csvExportKey,
+  exportProgress,
+  type SalesExportPayload,
+} from "../../../../lib/exports/sales-job";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +39,14 @@ function queueHandlersEnabled(): boolean {
   return (process.env.QUEUE_HANDLERS ?? "").trim().toLowerCase() === "on";
 }
 
+/**
+ * اللي الـhandler بيرجّعه: نتيجة نصية، أو تحديث للصف — `payload` بتتدمج مع الـpayload اللي على الصف،
+ * و`requeue` معناها «الشغل لسه مخلصش، رجّعني للطابور من غير ما تعدّ محاولة».
+ */
+type HandlerResult = string | { message: string; payload?: Record<string, unknown>; requeue?: boolean };
+
 /** What each kind of job does. A job whose kind is not here is failed with the reason named. */
-const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>> = {
+const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<HandlerResult>> = {
   // A report job re-reads nothing: the document is built from what the run already stored, so
   // the work is to make sure the run is finished and then say so.
   report: async (job) => (job.project_id ? `report ready for ${job.project_id}` : "no project on the job"),
@@ -202,6 +219,154 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>
 
     return `export: ${doc.counts.brain_fields} حقل · ${doc.counts.stages} مرحلة · لينك ساعة`;
   },
+
+  // sales_export: ملف المبيعات على دفعات.
+  //
+  // الملف اللي على ١٠٠ ألف أوردر مش بيتعمل في رد واحد (اتقاس: الرد بيتقطع عند ٣٤ ألف صف في ٣٢.٧ ثانية
+  // وبيوصل ناقص بلا علامة)، فالمهمة بتكتب شوية صفوف في كل دورة وترجّع نفسها للطابور. الحالة — العدد،
+  // والإزاحة، والحد الأعلى للوقت، والدفعات — في `payload` وفي `export_file_chunks`، مش في الذاكرة.
+  [SALES_EXPORT_KIND]: async (job, sb) => {
+    const state = { ...(job.payload ?? {}) } as SalesExportPayload;
+    const fromIso = String(state.from ?? "").trim();
+    const toIso = String(state.to ?? "").trim();
+    const workspace = String(state.workspace ?? "").trim();
+    if (!fromIso || !toIso || !workspace) throw new Error("export_payload_missing: التصدير مش حامل الفترة والمساحة");
+    const from = new Date(fromIso);
+    const to = new Date(toIso);
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || to.getTime() <= from.getTime()) {
+      throw new Error("export_window_invalid: الفترة في المهمة مش مقروءة");
+    }
+    // مفتاح الخدمة لو موجود (بيتخطى RLS ويقدر يكتب الدفعات)، وإلا اللي شغّل الـtick — والاتنين بيعدّوا
+    // من نفس سياسة `export_file_chunks` (محرّر في المساحة).
+    const key = serviceKey();
+    const reader: SupabaseClient = key.ok
+      ? createClient(SUPABASE_URL, key.key, { auth: { persistSession: false, autoRefreshToken: false } })
+      : sb;
+
+    let total = typeof state.total === "number" ? state.total : null;
+    let snapshot = typeof state.snapshot === "string" && state.snapshot ? state.snapshot : null;
+    let rowsDone = typeof state.rows_done === "number" && state.rows_done > 0 ? state.rows_done : 0;
+    const restarts = typeof state.restarts === "number" ? state.restarts : 0;
+
+    if (total === null || snapshot === null) {
+      const counted = await reader
+        .from("landing_orders")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspace)
+        .gte("created_at", fromIso)
+        .lt("created_at", toIso);
+      if (counted.error) throw new Error(`export_count_failed: ${counted.error.message}`);
+      total = counted.count ?? null;
+      snapshot = new Date().toISOString();
+      if (total === null) throw new Error("export_count_unknown: القاعدة مارجّعتش عدد، فمفيش ملف نقدر نقول إنه كامل");
+    }
+
+    const base: SalesExportPayload = { from: fromIso, to: toIso, workspace, total, snapshot, rows_done: rowsDone, restarts };
+
+    // المردودات بتدخل في عمودين في الملف، فبتتقرا بنفس الدالة اللي التقرير بيقرا بيها — مش بخريطة تانية.
+    const refunds = await loadSalesRefunds(reader as unknown as RefundReader, workspace, from, to);
+    if (refunds.error) throw new Error(`export_refunds_failed: ${refunds.error}`);
+
+    const last = await reader.from("export_file_chunks").select("seq").eq("job_id", job.id).order("seq", { ascending: false }).limit(1).maybeSingle();
+    if (last.error) throw new Error(`export_chunks_read_failed: ${last.error.message}`);
+    let seq = ((last.data as { seq?: number } | null)?.seq ?? -1) + 1;
+
+    const startedAt = Date.now();
+    let pending: string[] = [];
+    let chars = 0;
+    const flush = async (force: boolean) => {
+      if (!pending.length) return;
+      if (!force && pending.length < EXPORT_ROWS_PER_CHUNK && chars < 200_000) return;
+      const body = `${pending.join("\n")}\n`;
+      const write = await reader.from("export_file_chunks").insert({ job_id: job.id, seq, body }).select("seq");
+      // كتابة مارجّعتش صف = ماحصلتش: الدفعة دي كانت هتضيع من الملف في السكوت.
+      if (write.error || !(write.data ?? []).length) throw new Error(`export_chunk_failed: ${write.error?.message ?? "مفيش صف رجع"}`);
+      seq += 1;
+      pending = [];
+      chars = 0;
+    };
+
+    if (rowsDone === 0) {
+      const header = SALES_CSV_HEADER.map(salesCsvCell).join(",");
+      pending.push(header);
+      chars += header.length + 1;
+    }
+
+    while (rowsDone < total) {
+      // ميزانية الدورة: الـWorker بيقطع الرد الطويل، والقطع في نص الملف أسوأ من دورة تانية.
+      if (Date.now() - startedAt > EXPORT_TICK_BUDGET_MS) break;
+      const read = await reader
+        .from("landing_orders")
+        .select("id,order_no,name,phone,governorate,status,payment_status,total,shipping,cod_collected,created_at,campaign_source,source")
+        .eq("workspace_id", workspace)
+        .gte("created_at", fromIso)
+        .lt("created_at", toIso)
+        // الحد الأعلى مقفول على لحظة بداية المهمة: أوردر جديد في نفس الفترة ميغيّرش الصفحات تحت إيدينا.
+        .lte("created_at", snapshot)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(rowsDone, rowsDone + EXPORT_PAGE - 1);
+      if (read.error) throw new Error(`export_read_failed: ${read.error.message}`);
+      const batch = (read.data ?? []) as unknown as SalesCsvRow[];
+      if (!batch.length) break;
+      for (const row of batch) {
+        const line = salesCsvCells({ ...row, collected: row.cod_collected ?? null }, refunds.byOrder.get(row.id) ?? null).map(salesCsvCell).join(",");
+        pending.push(line);
+        chars += line.length + 1;
+      }
+      rowsDone += batch.length;
+      await flush(false);
+      if (batch.length < EXPORT_PAGE) break;
+    }
+    await flush(true);
+
+    if (rowsDone < total) {
+      // الدورة خلصت ميزانيتها: الصفوف اللي اتكتبت محفوظة، والدورة الجاية بتكمل من نفس الإزاحة.
+      return { requeue: true, message: `sales_export: ${rowsDone} من ${total} صف`, payload: { ...base, rows_done: rowsDone } };
+    }
+
+    const verdict = exportProgress({ rows_done: rowsDone, total, restarts });
+    if (verdict.kind === "restart") {
+      // الملف مش مطابق للعدد: الصفحات زحفت (أوردر اتشال في نص البناء). بنمسح الدفعات ونعيد من الأول
+      // بدل ما نسيب ملف فيه صف مكرر أو صف ناقص.
+      const cleared = await reader.from("export_file_chunks").delete().eq("job_id", job.id).select("seq");
+      if (cleared.error) throw new Error(`export_chunks_clear_failed: ${cleared.error.message}`);
+      return {
+        requeue: true,
+        message: `sales_export: الأوردرات اتغيّرت في نص البناء (${verdict.reason}) — بنعيد من الأول`,
+        payload: { from: fromIso, to: toIso, workspace, total: null, snapshot: null, rows_done: 0, restarts: restarts + 1 },
+      };
+    }
+    if (verdict.kind === "fail") {
+      throw new Error(
+        verdict.reason === "count_unknown"
+          ? "export_count_unknown: مفيش عدد مقروء، فمفيش ملف بنقدر نقول إنه كامل"
+          : `export_rows_moved: الملف طلع ${rowsDone} صف والمفروض ${total} — الأوردرات بتتغيّر طول ما الملف بيتبني، جرّب تاني بعد شوية.`,
+      );
+    }
+
+    // الملف كامل. لو المخزن متظبط بيتجمّع ويترفع ويدّي لينك موقّع؛ ولو لأ، الدفعات هي الملف وبتنزل
+    // من راوت التنزيل. الاتنين بيشتغلوا، ومفيش مسار بيسكت.
+    if (exportEnabled() && key.ok) {
+      let assembled = "";
+      let offset = 0;
+      for (;;) {
+        const page = await reader.from("export_file_chunks").select("seq,body").eq("job_id", job.id).order("seq", { ascending: true }).range(offset, offset + 49);
+        if (page.error) throw new Error(`export_chunks_read_failed: ${page.error.message}`);
+        const chunks = (page.data ?? []) as Array<{ body: string }>;
+        for (const chunk of chunks) assembled += chunk.body;
+        if (chunks.length < 50) break;
+        offset += chunks.length;
+      }
+      const path = csvExportKey(workspace, new Date());
+      const put = await storeExport(reader as unknown as Parameters<typeof storeExport>[0], path, assembled, "text/csv; charset=utf-8");
+      if (!put.ok) throw new Error(`export_upload_failed: ${put.error ?? "بلا سبب"}`);
+      const cleared = await reader.from("export_file_chunks").delete().eq("job_id", job.id).select("seq");
+      if (cleared.error) console.error(`jobs/tick: export_chunks_not_cleared: ${cleared.error.message} (${job.id})`);
+      return { message: `sales_export: ${total} صف · الملف في المخزن`, payload: { ...base, rows_done: rowsDone, storage: { kind: "bucket", path } } };
+    }
+    return { message: `sales_export: ${total} صف · الملف في القاعدة`, payload: { ...base, rows_done: rowsDone, storage: { kind: "chunks" } } };
+  },
 };
 
 export async function POST(request: Request) {
@@ -253,14 +418,32 @@ export async function POST(request: Request) {
   try {
     if (!handler) throw new Error(`no_handler:${row.kind}`);
     const result = await handler(row, sb);
+    const outcome: { message: string; payload?: Record<string, unknown>; requeue?: boolean } = typeof result === "string" ? { message: result } : result;
+    // الـpayload بيتدمج مع اللي على الصف: المهمة اللي بتشتغل على دفعات بتسجّل إزاحتها هنا، واللي خلصت
+    // بتسجّل مكان ملفها.
+    const merged = { ...(row.payload ?? {}), ...(outcome.payload ?? {}) };
+    if (outcome.requeue) {
+      // الدورة خلصت اللي في وقتها: الشغلانة بترجع للطابور بسرعة، ومحاولاتها ما بتزيدش (المحاولات للفشل،
+      // مش للتقسيم على دورات).
+      const again = await sb
+        .from("jobs")
+        .update({ status: "queued", run_after: new Date(Date.now() + 2000).toISOString(), payload: merged })
+        .eq("id", row.id)
+        .select("id");
+      if (again.error || !(again.data ?? []).length) {
+        console.error(`jobs/tick: requeue_not_written: ${again.error?.message ?? "no row"} (${row.id})`);
+        return NextResponse.json({ ok: false, code: "job_requeue_failed", message: "الدورة خلصت بس حالتها ماتكتبتش — هتتاخد تاني." }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, ran: row.id, kind: row.kind, result: outcome.message, requeued: true });
+    }
     // The job is only «done» if the row says so. Zero rows back means the policy refused the write, and
     // the job would be picked up again as if it had never run.
-    const closed = await sb.from("jobs").update({ status: "done", finished_at: new Date().toISOString(), last_error: null }).eq("id", row.id).select("id");
+    const closed = await sb.from("jobs").update({ status: "done", finished_at: new Date().toISOString(), last_error: null, payload: merged }).eq("id", row.id).select("id");
     if (closed.error || !(closed.data ?? []).length) {
       console.error(`jobs/tick: done_not_written: ${closed.error?.message ?? "no row"} (${row.id})`);
       return NextResponse.json({ ok: false, code: "job_close_failed", message: "الشغلانة اتنفذت بس حالتها ماتكتبتش — هتتاخد تاني." }, { status: 500 });
     }
-    return NextResponse.json({ ok: true, ran: row.id, kind: row.kind, result });
+    return NextResponse.json({ ok: true, ran: row.id, kind: row.kind, result: outcome.message });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const next = afterFailure({ ...row, attempts: row.attempts }, new Date(), message);

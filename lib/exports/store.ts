@@ -35,8 +35,8 @@ type Storage = {
 };
 
 /** Write the file. A failure is returned, never thrown: the job reports it and the queue retries. */
-export async function storeExport(sb: Storage, key: string, body: string): Promise<{ ok: boolean; error: string | null }> {
-  const { error } = await sb.storage.from(EXPORT_BUCKET).upload(key, body, { contentType: "application/json", upsert: true });
+export async function storeExport(sb: Storage, key: string, body: string, contentType = "application/json"): Promise<{ ok: boolean; error: string | null }> {
+  const { error } = await sb.storage.from(EXPORT_BUCKET).upload(key, body, { contentType, upsert: true });
   return error ? { ok: false, error: error.message } : { ok: true, error: null };
 }
 

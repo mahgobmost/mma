@@ -26,6 +26,9 @@ const PUBLIC = new Set([
   "app/api/landing/order/route.ts",
   // مفتاح وضع الصيانة: مساحته جاية من الـslug نفسه، والرد مابيكشفش غير «المفتاح صح ولا لأ».
   "app/api/storefront/maintenance/preview/route.ts",
+  // طابور الشغل: بيتنادى بالسر بتاع الـcron أو بمفتاح الخدمة، وبيشتغل على كل المساحات بالتصميم —
+  // مساحته جاية من صف المهمة نفسه (اللي عضويته متحقق منها وقت ما اتسجلت)، مش من بارامتر في الطلب.
+  "app/api/jobs/tick/route.ts",
 ]);
 
 function files(dir: string): string[] {

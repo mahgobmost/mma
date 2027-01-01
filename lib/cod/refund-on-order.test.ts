@@ -62,7 +62,10 @@ describe("the sales report prints the net", () => {
   const page = source("app/reports/sales/page.tsx");
 
   it("reads the window's refunds and subtracts them", () => {
-    expect(route).toMatch(/from\("store_returns"\)/);
+    // قراية المردودات بقت في `lib/reports/sales-refunds.ts` (التقرير والملف بيقروا منها الاتنين)،
+    // والحارس بيسأل المكانين: القراية موجودة، والراوت بينادي عليها.
+    expect(readFileSync(join(process.cwd(), "lib/reports/sales-refunds.ts"), "utf8")).toMatch(/from\("store_returns"\)/);
+    expect(route).toMatch(/loadSalesRefunds\(/);
     expect(route).toMatch(/refundedSum\(/);
     expect(route).toMatch(/netOfRefunds\(/);
   });

@@ -18,6 +18,8 @@ import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
 import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
+import { SALES_CSV_HEADER, salesCsvCell as csvCell, salesCsvCells, salesDayKey as dayKey } from "@/lib/reports/sales-csv";
+import { loadSalesRefunds, type RefundReader } from "@/lib/reports/sales-refunds";
 import { reportFromAggregate, type AggregateReport } from "@/lib/reports/sales-aggregate";
 import { csvStream } from "../csv-export";
 import { exportDecision } from "@/lib/reports/export-limit";
@@ -62,15 +64,6 @@ function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
 
-/**
- * يوم الأوردر بتوقيت **المتجر**، مش بتوقيت السيرفر.
- *
- * `new Date(iso).getDate()` بيرجّع يوم الجهاز اللي بيشغّل الكود؛ على Workers ده UTC، فأوردر الساعة ١١
- * بالليل بتوقيت القاهرة كان بيتحسب على اليوم اللي بعده. `en-CA` بيرجّع `YYYY-MM-DD` على طول.
- */
-function dayKey(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-}
 
 /** لما النافذة تطلع فاضية: المتجر ده فيه أوردرات أصلًا؟ من امتى لامتى؟ وكام واحد جوّه النافذة؟ */
 type ProbeQuery = PromiseLike<{ data: unknown; error: { message: string } | null }> & {
@@ -110,11 +103,6 @@ function bump(map: Map<string, Bucket>, key: string, label: string, revenue: num
   if (revenue === null) found.unpriced += 1;
   else found.revenue += revenue;
   map.set(key, found);
-}
-
-function csvCell(value: string | number | null): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 export async function GET(request: Request) {
@@ -167,65 +155,14 @@ export async function GET(request: Request) {
   const probe = await sb.from("landing_orders").select("product_id").limit(1);
   const orderColumns = probe.error ? base : `${base},product_id`;
 
-  // What went back to customers in the same window. «اتسلّم فعلاً» only grows: the refund leaves the
-  // shop and no number on this report subtracted it, so a fully returned order was still revenue here.
-  // المردود بيخص **أوردر**، مش تاريخ: الفلترة بـ`refunded_at` كانت بتشيل أي صف مش متسجل عليه وقت (أو
-  // متسجل بعدين)، فالتقرير يقول «مردود 0» والفلوس راجعة فعلًا. النافذة هنا هي نافذة **الأوردر** نفسه،
-  // بتُقرا من العلاقة — نفس اللي بيعمله كشف المطابقة.
-  type RefundRead = { order_id: string | null; amount: number | null };
-  const refundRead = await sb
-    .from("store_returns")
-    .select("order_id,amount,landing_orders!inner(created_at)")
-    .eq("workspace_id", workspace.id)
-    .eq("status", "refunded")
-    .gte("landing_orders.created_at", from.toISOString())
-    .lt("landing_orders.created_at", until.toISOString());
-  let refundRows: RefundRead[] = (refundRead.data ?? []) as RefundRead[];
-  let refundError = refundRead.error?.message ?? null;
-  if (refundError) {
-    // قاعدة (أو بروكسي) مابتقراش عبر العلاقة: بنقرا المردودات كلها ونسأل كل أوردر تاريخه هو، والمرتجع
-    // بيتبع الأوردر. لو ده كمان فشل، الصافي يبقى «مش مقاس» مش صفر.
-    const all = await sb
-      .from("store_returns")
-      .select("order_id,amount")
-      .eq("workspace_id", workspace.id)
-      .eq("status", "refunded");
-    refundError = all.error?.message ?? null;
-    const ids = Array.from(
-      new Set(((all.data ?? []) as RefundRead[]).map((row) => row.order_id).filter((id): id is string => Boolean(id))),
-    );
-    const inWindow = new Set<string>();
-    for (let offset = 0; offset < ids.length && !refundError; offset += 100) {
-      const read = await sb
-        .from("landing_orders")
-        .select("id,created_at")
-        .eq("workspace_id", workspace.id)
-        .in("id", ids.slice(offset, offset + 100));
-      if (read.error) {
-        refundError = read.error.message;
-        break;
-      }
-      for (const found of (read.data ?? []) as Array<{ id: string; created_at: string }>) {
-        const at = Date.parse(found.created_at);
-        if (at >= from.getTime() && at < until.getTime()) inWindow.add(found.id);
-      }
-    }
-    refundRows = refundError
-      ? []
-      : ((all.data ?? []) as RefundRead[]).filter((row) => row.order_id !== null && inWindow.has(row.order_id));
-  }
-  // الصفوف اللي وصلت أصلًا متفلترة على نافذة الأوردر، سواء من العلاقة أو من تاريخ الأوردر.
-  const windowRefunds = refundRows;
+  // المردودات: قراية واحدة وخريطة واحدة، في `lib/reports/sales-refunds.ts` — نفس اللي الملف بيقرا منه،
+  // عشان التقرير والملف ما يطلعوش رقمين لنفس الأوردر.
+  const refundRead = await loadSalesRefunds(sb as unknown as RefundReader, workspace.id, from, until);
+  const windowRefunds = refundRead.rows;
+  const refundError = refundRead.error;
   // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
   const refunds = refundError ? null : refundedSum(windowRefunds as RefundRow[]);
-
-  // التصدير بيطلع الأربع خانات بأسمائها لكل أوردر، عشان اللي بيفتح الملف في إكسل يجمعها بنفسه:
-  // قيمة الأوردر · المحصّل · المرتجع · الصافي. عمود «الإجمالي» لوحده كان بيتقرا «إيراد» وهو مش فلوس دخلت.
-  const refundedByOrder = new Map<string, number>();
-  for (const r of windowRefunds) {
-    if (!r.order_id || r.amount === null) continue;
-    refundedByOrder.set(r.order_id, (refundedByOrder.get(r.order_id) ?? 0) + Number(r.amount));
-  }
+  const refundedByOrder = refundRead.byOrder;
 
   // A format the route does not implement used to fall through to the JSON report: `format=pdf`
   // answered 200 with the report body, so anything reading it believed a PDF had been produced. Only
@@ -246,7 +183,7 @@ export async function GET(request: Request) {
       .lt("created_at", until.toISOString());
     const decision = exportDecision({ count: counted.count ?? null, error: counted.error ? counted.error.message : null });
     if (decision.kind === "refuse") return fail(decision.status, decision.code, decision.message);
-    const header = ["التاريخ", "رقم الأوردر", "الاسم", "التليفون", "المحافظة", "الحالة", "الدفع", "قيمة الأوردر", "المحصّل", "المرتجع", "الصافي", "الشحن", "المصدر"];
+    const header = SALES_CSV_HEADER;
     // كل الصفوف، مش أول عشرين صفحة: الملف اللي فيه ٢٠ ألف من ١٠٠ ألف من غير علامة هو ملف بيكذب.
     // The export pages in bigger reads than the screen: at 1,000 rows a page a 100,000-order window is a
     // hundred round trips, and the measurement showed the same 15.7s for 20,000 and 100,000 — the round
@@ -271,23 +208,8 @@ export async function GET(request: Request) {
         offset += batch.length;
         return { rows: batch, error: null };
       },
-      toCells: (row) => [
-        dayKey(row.created_at),
-        row.order_no ?? "",
-        row.name ?? "",
-        row.phone ?? "",
-        row.governorate ?? "",
-        orderStateOf(row.status).label,
-        paymentStateOf(row.payment_status).label,
-        row.total ?? "",
-        // المحصّل: الرقم المسجّل فعلًا، مش الإجمالي. لو مش مسجّل يفضل فاضي — مش صفر.
-        row.collected ?? "",
-        refundedByOrder.get(row.id) ?? "",
-        // الصافي = المحصّل − المرتجع. مش معروف يفضل فاضي.
-        row.collected === null || row.collected === undefined ? "" : Number(row.collected) - (refundedByOrder.get(row.id) ?? 0),
-        row.shipping ?? "",
-        row.campaign_source ?? row.source ?? "",
-      ],
+      // نفس خانات الملف اللي بيتبني في المهمة: `lib/reports/sales-csv.ts` — مش نسخة تانية هنا.
+      toCells: (row) => salesCsvCells({ ...row, collected: row.cod_collected ?? null }, refundedByOrder.get(row.id) ?? null),
       cell: csvCell,
     });
     return new NextResponse(body, {
