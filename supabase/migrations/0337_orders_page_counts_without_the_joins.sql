@@ -103,7 +103,9 @@ AS $function$
     where a.tab like 'risk:%'
   ),
   searched as (
-    select * from risk_rows r cross join args a where r.risk = split_part(a.tab, ':', 2)
+    -- `r.*` مش `*`: `select *` بيضم أعمدة `args` الخمسة كمان، فعدد الأعمدة بيختلف عن الفرع التاني
+    -- والـUNION بيرفض. (اتقاس على قاعدة حقيقية: ٥٢ عمود مقابل ٤٧.)
+    select r.* from risk_rows r cross join args a where r.risk = split_part(a.tab, ':', 2)
     union all
     select l.*, null::text as risk from light l cross join args a where a.tab not like 'risk:%'
   ),
