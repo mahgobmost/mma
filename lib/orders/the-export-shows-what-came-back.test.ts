@@ -32,6 +32,8 @@ describe("تصدير الأوردرات", () => {
   it("BOM موجود، والعدّاد بيقول هيصدّر كام", () => {
     // Arabic in Excel on Windows needs the byte-order mark; without it the file opens as gibberish.
     expect(fn).toContain("\\uFEFF");
-    expect(fn).toContain("هيصدّر ${rows.length} أوردر");
+    // العدّاد بقى في سطر التأكيد بعد ما الملف ينزل («الملف اتنزّل — N أوردر»)، مش في سطر بيقول
+    // «هيصدّر» قبل ما يحصل حاجة.
+    expect(fn).toContain("setExported({ rows: rows.length");
   });
 });

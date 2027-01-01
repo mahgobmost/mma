@@ -124,6 +124,10 @@ function OrdersDesk() {
   const [filters, setFilters] = useState({ status: "", payment: "", from: "", to: "" });
   const [badDays, setBadDays] = useState<{ message: string; field: "" | "from" | "to" | "both" }>({ message: "", field: "" });
   const [note, setNote] = useState("");
+  // التصدير كان بينزّل الملف وبيسكت: سطر صغير رمادي في آخر الشريط مش تأكيد. الحالة دي بتخلي الشاشة
+  // تقول إن الملف نزل، وبكام سطر، وبأي اسم — والزرار نفسه بيقول إنه بيجهّز.
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<{ rows: number; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   // الدور: مشاهد بيشوف الأزرار ويدوسها، والسيرفر بيرفض الكتابة بصفر صفوف. الشاشة تسأل نفس السؤال قبل الرسم.
@@ -147,6 +151,9 @@ function OrdersDesk() {
   // said on the row, not only inside the order.
   const [refundedByOrder, setRefundedByOrder] = useState<Map<string, number>>(new Map());
   const [bulkOpen, setBulkOpen] = useState(false);
+  // على الديسكتوب البانل مفتوح دايمًا، والزرار بيقفله ويفتحه — زرار بيبان لازم يعمل حاجة. (على الموبايل
+  // الزرار بيظهر البانل بدل ما يخفيه، والنفس الاسم `bulkOpen` بيتقرا في الـCSS تحت الميديا كويري.)
+  const [bulkCollapsed, setBulkCollapsed] = useState(false);
   // False until the URL has been read into state: writing the URL before that would clear it.
   const [urlRead, setUrlRead] = useState(false);
 
@@ -470,11 +477,15 @@ function OrdersDesk() {
 
   async function exportCsv() {
     if (rows.length === 0) return;
+    setExporting(true);
+    setExported(null);
     try {
       await buildCsvFile();
     } catch (thrown) {
       // The button sits in the bulk bar; a cut network used to end the press with no file and no word.
       setNote(`التصدير مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -533,7 +544,8 @@ function OrdersDesk() {
     link.click();
     URL.revokeObjectURL(url);
     // What the file holds, said before and after: the table shows a page, the file holds every match.
-    setNote(`هيصدّر ${rows.length} أوردر — كل اللي مطابق للفلتر. الملف نزل.`);
+    setNote("");
+    setExported({ rows: rows.length, name: `orders-${sheetDate(new Date().toISOString()).slice(0, 10)}.csv` });
   }
 
   const activeTab = useMemo(() => TABS.find((item) => item.id === tab) ?? TABS[0]!, [tab]);
@@ -554,8 +566,8 @@ function OrdersDesk() {
         description="كل طلب بحالته ومبلغه، والبحث والفلاتر بتفضل فوق الجدول."
         actions={
           <>
-            <Button kind="secondary" size="sm" disabled={rows.length === 0} onClick={() => void exportCsv()}>
-              <ExportIcon /> تصدير
+            <Button kind="secondary" size="sm" disabled={rows.length === 0 || exporting} loading={exporting} data-why={rows.length === 0 ? "مفيش أوردر في الفلتر ده عشان يتصدّر" : undefined} onClick={() => void exportCsv()}>
+              <ExportIcon /> {exporting ? "بيجهّز الملف…" : "تصدير"}
             </Button>
             <Button size="sm" href="/orders/new" prefetch={false}>
                 <PlusIcon /> إنشاء طلب
@@ -563,6 +575,12 @@ function OrdersDesk() {
           </>
         }
       />
+
+      {exported ? (
+        <p role="status" style={{ margin: "0 8px 8px", padding: "8px 12px", borderRadius: 8, background: "#EDFAF2", color: "#0B6B34", fontSize: "var(--text-13)", fontWeight: 600 }}>
+          {`الملف اتنزّل — ${exported.rows} أوردر · ${exported.name}`}
+        </p>
+      ) : null}
 
       <section className="eo-tabcard">
         {/* Eighteen tabs in one row is a wall: five that answer most days, the two risk bands behind
@@ -852,7 +870,7 @@ function OrdersDesk() {
             while — «four disabled actions read as broken» — and the result was worse: «طباعة الطلبات
             المحددة» did not exist until something was picked, so a person who went looking for it pressed
             the row and got nothing at all, with no line saying what was missing. */}
-        <div id="orders-bulk" className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`}>
+        <div id="orders-bulk" className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}${bulkCollapsed ? " is-collapsed" : ""}`}>
           {/* A phone gets one button, because five stacked buttons at zero selection ate a quarter of
               the screen before the first order. It opens the same actions; as soon as one order is
               picked the bar unfolds by itself. A desk keeps the reference's always-open bar. */}
@@ -861,7 +879,10 @@ function OrdersDesk() {
             className="eo-bulk-toggle"
             aria-expanded={bulkOpen}
             aria-controls="orders-bulk"
-            onClick={() => setBulkOpen((value) => !value)}
+            onClick={() => {
+              setBulkOpen((value) => !value);
+              setBulkCollapsed((value) => !value);
+            }}
           >
             <CogIcon /> إجراءات جماعية
             {picked.size > 0 && <span className="eo-bulk-badge">{picked.size}</span>}
@@ -1289,7 +1310,9 @@ const EO_CSS = `
 .eo-bulk { position: relative; background: #EDFAF2; border-radius: 12px; margin: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .eo-bulk-count { font-size: 14px; }
 .eo-bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.eo-bulk-toggle { display: none; }
+/* الزرار بيفتح ويقفل الشريط: البانل اللي بيتقال عنه «شغال» بقى له زرار بيعمل حاجة فعلًا. */
+.eo-bulk.is-collapsed .eo-bulk-actions { display: none; }
+.eo-bulk-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid #CDD5DF; border-radius: 8px; background: #fff; color: #303030; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .eo-bulk-badge { background: #0EA44F; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 600; padding: 1px 7px; }
 .eo-id-m { display: none; }
 .eo-pop-status { top: 48px; right: 12px; left: auto; width: 220px; padding: 6px; }
