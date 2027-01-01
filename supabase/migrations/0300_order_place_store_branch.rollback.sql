@@ -417,4 +417,10 @@ $function$
 ;
 revoke all on function public.order_place(jsonb, jsonb, integer, integer, interval) from public, anon;
 grant execute on function public.order_place(jsonb, jsonb, integer, integer, interval) to anon, authenticated, service_role;
+-- rollback السياسة: ترجّعها مالك بس، بنفس الشكل الحيّ الأصلي.
+drop policy if exists landing_orders_update on public.landing_orders;
+create policy landing_orders_update on public.landing_orders
+  for update to authenticated
+  using (public.is_workspace_owner(workspace_id))
+  with check (public.is_workspace_owner(workspace_id));
 commit;
