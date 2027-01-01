@@ -7,6 +7,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { runWriter } from "../../../../lib/runs/bookkeeping";
+import { blockingMissing } from "../../../../lib/runs/input-gate";
+import { REQUIRED_FIELDS } from "../../../../lib/brand/required-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +53,28 @@ export async function GET(request: Request) {
 
   // Where it stopped: the highest stage that finished, and the one that was flagged.
   const stages = await db.from("run_stages").select("stage_no,status").eq("run_id", runId);
-  const rows = (stages.data ?? []) as Array<{ stage_no: number; status: string }>;
+  const rows = (stages.data ?? []) as Array<{ id?: string; stage_no: number; status: string }>;
   const done = rows.filter((row) => row.status === "done").length;
-  return NextResponse.json({ ok: true, paused: { runId, done, stoppedAtStage: done + 1 } });
+
+  // البوابة: المرحلة اللي وقفت طلبت حقول أساسية ناقصة. الشاشة بتعرض الحقول دي بحقول كتابة في نفس المكان،
+  // عشان المستخدم مايسيبش التشغيل ويروح للبراند برين ويرجع.
+  let needsInput: Array<{ field: string; label: string }> = [];
+  const flagged = rows.filter((row) => row.status === "flagged").map((row) => row.id).filter(Boolean) as string[];
+  if (flagged.length > 0) {
+    const output = await db.from("stage_outputs").select("missing").in("run_stage_id", flagged).limit(1).maybeSingle();
+    const missing = (output.data as { missing?: unknown } | null)?.missing ?? null;
+    // الحقول الأساسية بس: قراءة البراند برين كله (٩٦ حقل) في راوت حالة بتحرق سقف الـWorker المجاني،
+    // والمطلوب هنا ١٤ مفتاح معروف.
+    const filled = await sb
+      .from("brand_brain_fields")
+      .select("section_key,field_key,value")
+      .eq("project_id", projectId)
+      .in("field_key", REQUIRED_FIELDS.map((need) => need.field.slice(need.field.indexOf(".") + 1)))
+      .is("deleted_at", null);
+    const have = ((filled.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown }>)
+      .filter((row) => row.value !== null && row.value !== undefined && String(row.value).trim() !== "")
+      .map((row) => `${row.section_key}.${row.field_key}`);
+    needsInput = blockingMissing(missing, have);
+  }
+  return NextResponse.json({ ok: true, paused: { runId, done, stoppedAtStage: done + 1, needsInput } });
 }

@@ -19,6 +19,7 @@ import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
+import { blockingMissing } from "../../../lib/runs/input-gate";
 import { retryMessage } from "../../../lib/runs/retry-reason";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
@@ -355,6 +356,32 @@ export async function POST(request: Request) {
         failure = { agentKey, message: writeFailure("مخرجات المرحلة ماتسجلتش", wrote.error) };
         break;
       }
+      // البوابة: مرحلة قالت إنها محتاجة حقل أساسي والتشغيل لسه ناقصه — الرن بيقف ويطلبه من المستخدم،
+      // بدل ما يكمّل ٢٠ مرحلة على مدخلات ناقصة وينتج كلام. الحقل اللي البراند برين فيه قيمة مش ناقص.
+      const blocked = blockingMissing(
+        output.missing_information,
+        brainRows
+          .filter((brainRow) => brainRow.value !== null && brainRow.value !== undefined && String(brainRow.value).trim() !== "")
+          .map((brainRow) => `${brainRow.section_key}.${brainRow.field_key}`),
+      );
+      if (blocked.length > 0) {
+        await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+        await db.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "needs_input",
+            message: `${agentKey} محتاج ${blocked.map((need) => need.label).join(" و")} قبل ما يكمّل — املأهم والتشغيل بيكمّل من نفس المرحلة.`,
+            runId,
+            stoppedAtStage: stageNo,
+            stagesPlanned: order.length,
+            fields: blocked,
+            stages: done,
+          },
+          { status: 409 },
+        );
+      }
+
       // A refused write answers with no row and no error. The stage is only «done» when its output is stored.
       const stored = await db.from("run_stages").update({ status: "done", score: stageScore(result.judge?.percent, output), finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
       if (!(stored.data as { id?: string } | null)?.id) {

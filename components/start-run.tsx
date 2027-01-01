@@ -19,7 +19,11 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
   const [note, setNote] = useState<StartRunState>(null);
   // تشغيل موقوف على الكوتة بيقعد محفوظ، والزرار لازم يقول «استئناف» — مش «ابدأ» اللي بيوحي إن الشغل
   // اللي خلص راح. الرقم من السيرفر، مش من ذاكرة الصفحة: الـreload مابيضيّعوش.
-  const [paused, setPaused] = useState<{ done: number; stoppedAtStage: number } | null>(null);
+  const [paused, setPaused] = useState<{ done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string }> } | null>(null);
+  // البوابة: التشغيل وقف لأن مرحلة طلبت حقل أساسي ناقص. الحقول بتتكتب هنا، مش في شاشة تانية — «روح للبراند
+  // برين وارجع» بتخلي المستخدم يسيب التشغيل في نصه.
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -29,7 +33,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         const token = data.session?.access_token ?? "";
         if (!token) return;
         const res = await fetch(`/api/runs/state?projectId=${encodeURIComponent(projectId)}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number } | null };
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string }> } | null };
         if (alive && body.ok && body.paused) setPaused(body.paused);
       } catch {
         /* الزرار بيفضل «ابدأ» — أسوأ من الاستئناف، وأحسن من زرار مقفول */
@@ -69,8 +73,79 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
     }
   }
 
+  const needs = paused?.needsInput ?? [];
+
+  /**
+   * بيكتب الحقول اللي المستخدم ملاها، وبعدين يكمّل. أي كتابة بترجع خطأ بتوقف الحفظ كله وبتقول رسالة القاعدة،
+   * لأن «كمّل» على حقل ماتكتبش بيرجّع نفس الوقفة وكأن مفيش حاجة اتغيرت.
+   */
+  async function saveAndContinue() {
+    setSaving(true);
+    setNote(null);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token ?? "";
+      if (!token) {
+        setNote({ tone: "error", text: "الجلسة انتهت — سجّل دخول تاني." });
+        return;
+      }
+      for (const need of needs) {
+        const value = (answers[need.field] ?? "").trim();
+        if (!value) continue;
+        const at = need.field.indexOf(".");
+        const section = need.field.slice(0, at);
+        const key = need.field.slice(at + 1);
+        const { error: writeError } = await supabase().rpc("bb_write", {
+          p_project: projectId,
+          p_section: section,
+          p_field: key,
+          p_item: "default",
+          p_value: value,
+          p_tag: "FACT",
+          p_source: "كتبتها بنفسي في شاشة التشغيل",
+          p_confidence: "high",
+          p_reason: "حقل أساسي طلبته المرحلة قبل ما تكمّل",
+          p_author: "user",
+        });
+        if (writeError) {
+          setNote({ tone: "error", text: humanWriteError(writeError, `«${need.label}» ماتكتبش — جرّب تاني.`) });
+          return;
+        }
+      }
+      setAnswers({});
+      await start();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+      {needs.length > 0 ? (
+        <div style={{ display: "grid", gap: 8, padding: "10px 12px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-card)", maxWidth: 460 }}>
+          <strong style={{ fontSize: "var(--text-14)" }}>{`التشغيل وقف: محتاج ${needs.map((need) => need.label).join(" و")}`}</strong>
+          <span style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>املأ اللي تعرفه وكمّل من نفس المرحلة.</span>
+          {needs.map((need) => (
+            <label key={need.field} style={{ display: "grid", gap: 4, fontSize: "var(--text-13)" }}>
+              {need.label}
+              <input
+                value={answers[need.field] ?? ""}
+                onChange={(event) => setAnswers((current) => ({ ...current, [need.field]: event.target.value }))}
+                style={{ fontFamily: "inherit", fontSize: "var(--text-13)", padding: "6px 10px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-page)", color: "var(--text-primary)" }}
+              />
+            </label>
+          ))}
+          <Button
+            kind="secondary"
+            loading={saving}
+            disabled={saving || Object.values(answers).every((value) => !value.trim())}
+            data-why={Object.values(answers).every((value) => !value.trim()) ? "اكتب حقل واحد على الأقل عشان تكمّل" : undefined}
+            onClick={() => void saveAndContinue()}
+          >
+            احفظ وكمّل
+          </Button>
+        </div>
+      ) : null}
       <Button onClick={() => void start()} loading={busy}>
         {busy ? "بيشغّل…" : paused ? `استئناف من المرحلة ${paused.stoppedAtStage}` : label}
       </Button>
