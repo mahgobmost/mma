@@ -24,6 +24,8 @@ import { humanWriteError } from "@/lib/ui/error-text";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
+import { closedStoreRefusal, cookieValue } from "../../../../lib/storefront/maintenance";
+import { STORE_KEY_COOKIE } from "../../../../lib/storefront/maintenance-cookie";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +75,9 @@ export async function POST(request: Request) {
   if (page.error) return fail(400, "store_read_failed", humanWriteError(page.error));
   const store = page.data as { id: string; workspace_id: string; body?: { options?: { shipping?: ShippingRates; shippingRules?: unknown } } } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
+  // الكاشير بيسأل نفس سؤال الصفحة: متجر مقفول للصيانة ماياخدش أوردر، حتى لو العميل عنده سلة جاهزة.
+  const closed = closedStoreRefusal(store.body?.options, cookieValue(request.headers.get("cookie"), STORE_KEY_COOKIE));
+  if (closed) return fail(409, closed.code, closed.message);
 
   const product = await liveRows(
     () =>

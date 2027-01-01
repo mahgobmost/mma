@@ -20,6 +20,8 @@ import { orderConfirmationEmail } from "../../../../lib/email/order-confirmation
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { closedStoreRefusal, cookieValue } from "../../../../lib/storefront/maintenance";
+import { STORE_KEY_COOKIE } from "../../../../lib/storefront/maintenance-cookie";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
@@ -102,6 +104,11 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (byColumn.error) return fail(400, "store_read_failed", humanWriteError(byColumn.error));
     row = byColumn.data as typeof row;
+  }
+  // نفس بوابة الصفحة، في الكاشير: متجر مقفول للصيانة ماياخدش سلة.
+  if (row) {
+    const closed = closedStoreRefusal(row.body?.options, cookieValue(request.headers.get("cookie"), STORE_KEY_COOKIE));
+    if (closed) return fail(409, closed.code, closed.message);
   }
   const store = row;
   if (!store) {
