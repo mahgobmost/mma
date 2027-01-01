@@ -147,6 +147,8 @@ function OrdersDesk() {
         p_payment: filters.payment || null,
         p_from: parseDayInput(filters.from),
         p_to: parseDayInput(filters.to),
+        // المؤرشف مش «تاب فاضي»: نفس الدالة، بنفس المساحة، وشرط `archived_at is not null`.
+        p_archived: tab === "archived",
       });
       if (readError) {
         setError(humanError(readError));
@@ -521,14 +523,16 @@ function OrdersDesk() {
             <button
               type="button"
               className={`eo-tab${RISK_TABS.some((item) => item.id === tab) ? " is-on" : ""}`}
+              aria-haspopup="menu"
               aria-expanded={menu === "risk"}
+              aria-controls="orders-risk-menu"
               onClick={() => setMenu(menu === "risk" ? null : "risk")}
             >
               المخاطر
               <span aria-hidden="true" style={{ marginInlineStart: 6, fontSize: 10 }}>▾</span>
             </button>
             {menu === "risk" && (
-              <div className="eo-pop" role="menu" aria-label="فلتر المخاطر">
+              <div id="orders-risk-menu" className="eo-pop" role="menu" aria-label="فلتر المخاطر">
                 {RISK_TABS.map((item) => (
                   <button
                     key={item.id}
@@ -552,14 +556,16 @@ function OrdersDesk() {
             <button
               type="button"
               className={`eo-tab${REST_TABS.some((item) => item.id === tab) ? " is-on" : ""}`}
+              aria-haspopup="menu"
               aria-expanded={menu === "more"}
+              aria-controls="orders-more-menu"
               onClick={() => setMenu(menu === "more" ? null : "more")}
             >
               المزيد
               <span aria-hidden="true" style={{ marginInlineStart: 6, fontSize: 10 }}>▾</span>
             </button>
             {menu === "more" && (
-              <div className="eo-pop eo-pop-wide" role="menu" aria-label="بقية الحالات">
+              <div id="orders-more-menu" className="eo-pop eo-pop-wide" role="menu" aria-label="بقية الحالات">
                 {REST_TABS.map((item) => (
                   <button
                     key={item.id}
@@ -772,7 +778,7 @@ function OrdersDesk() {
             while — «four disabled actions read as broken» — and the result was worse: «طباعة الطلبات
             المحددة» did not exist until something was picked, so a person who went looking for it pressed
             the row and got nothing at all, with no line saying what was missing. */}
-        <div className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`}>
+        <div id="orders-bulk" className={`eo-bulk${picked.size > 0 ? " has-picks" : ""}${bulkOpen ? " is-open" : ""}`}>
           {/* A phone gets one button, because five stacked buttons at zero selection ate a quarter of
               the screen before the first order. It opens the same actions; as soon as one order is
               picked the bar unfolds by itself. A desk keeps the reference's always-open bar. */}
@@ -780,6 +786,7 @@ function OrdersDesk() {
             type="button"
             className="eo-bulk-toggle"
             aria-expanded={bulkOpen}
+            aria-controls="orders-bulk"
             onClick={() => setBulkOpen((value) => !value)}
           >
             <CogIcon /> إجراءات جماعية
@@ -797,7 +804,16 @@ function OrdersDesk() {
             </span>
           ) : null}
           <div className="eo-bulk-actions">
-            <button type="button" className="eo-btn eo-btn-outline" disabled={busy || roleLoading || !canEdit || picked.size === 0} title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"} onClick={() => setMenu(menu === "status" ? null : "status")}>
+            <button
+              type="button"
+              className="eo-btn eo-btn-outline"
+              disabled={busy || roleLoading || !canEdit || picked.size === 0}
+              title={canEdit ? undefined : roleWhy ?? "دورك مشاهد — قراءة بس"}
+              aria-haspopup="dialog"
+              aria-expanded={menu === "status"}
+              aria-controls="orders-bulk-status"
+              onClick={() => setMenu(menu === "status" ? null : "status")}
+            >
               <CogIcon /> تحديث حالة الطلب
             </button>
             <button type="button" className="eo-btn eo-btn-outline" disabled={busy || picked.size === 0} onClick={printSelected}>
@@ -811,7 +827,7 @@ function OrdersDesk() {
             </button>
           </div>
           {menu === "status" && (
-            <div className="eo-pop eo-pop-status" role="menu" aria-label="حالة جديدة">
+            <div id="orders-bulk-status" className="eo-pop eo-pop-status" role="dialog" aria-label="حالة جديدة">
               {MOVE_TARGETS.map((target) => (
                 <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>
                   <span className="eo-dot" style={{ background: orderStateOf(target.key).tone }} />

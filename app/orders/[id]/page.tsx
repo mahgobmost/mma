@@ -561,17 +561,23 @@ function OrderPage() {
                   ) : null}
                   <div className="eo-d-chips">
               <div className="eo-d-chipwrap">
+                {/* The list opens over the order, and nothing said so: a screen reader read a chip that
+                    changed nothing and never announced the list it opened. The button names the panel it
+                    controls, its state, and what kind of thing it opens. */}
                 <button
                   type="button"
                   className="eo-d-chip"
                   style={{ background: tint(state.tone), color: state.tone }}
                   onClick={() => setMenu(menu === "status" ? null : "status")}
                   disabled={busy}
+                  aria-haspopup="dialog"
+                  aria-expanded={menu === "status"}
+                  aria-controls="order-status-menu"
                 >
                   <ClockIcon /> {state.label}
                 </button>
                 {menu === "status" && (
-                  <div className="eo-d-pop" role="menu" aria-label="حالة الطلب">
+                  <div id="order-status-menu" className="eo-d-pop" role="dialog" aria-label="حالة الطلب">
                     {moves.length === 0 && <p className="eo-d-pop-empty">الحالة نهائية — مفيش خطوة بعدها.</p>}
                     {moves.map((key) => {
                       const next = orderStateOf(key);
@@ -603,11 +609,14 @@ function OrderPage() {
                   style={{ background: tint(pay.tone), color: pay.tone }}
                   onClick={() => setMenu(menu === "payment" ? null : "payment")}
                   disabled={busy}
+                  aria-haspopup="dialog"
+                  aria-expanded={menu === "payment"}
+                  aria-controls="order-payment-menu"
                 >
                   <ClockIcon /> {pay.label}
                 </button>
                 {menu === "payment" && (
-                  <div className="eo-d-pop" role="menu" aria-label="حالة الدفع">
+                  <div id="order-payment-menu" className="eo-d-pop" role="dialog" aria-label="حالة الدفع">
                     {PAYMENT_STATES.map((item) => (
                       <button key={item.key} type="button" onClick={() => void setPayment(item.key)}>
                         <span className="eo-d-dot" style={{ background: item.tone }} /> {item.label}
@@ -624,11 +633,18 @@ function OrderPage() {
             </div>
                   <div className="eo-d-actions">
           <div className="eo-d-more">
-            <button type="button" className="eo-d-btn" onClick={() => setMenu(menu === "more" ? null : "more")}>
+            <button
+              type="button"
+              className="eo-d-btn"
+              onClick={() => setMenu(menu === "more" ? null : "more")}
+              aria-haspopup="dialog"
+              aria-expanded={menu === "more"}
+              aria-controls="order-more-menu"
+            >
               إجراءات أخرى ▾
             </button>
             {menu === "more" && (
-              <div className="eo-d-pop" role="menu">
+              <div id="order-more-menu" className="eo-d-pop" role="dialog" aria-label="إجراءات أخرى">
                 <button type="button" onClick={() => { setMenu(null); window.print(); }}>طباعة الطلب</button>
                 <Link href={`/orders/${order.id}/label/`} target="_blank" rel="noopener noreferrer">بوليصة A6 للطبع</Link>
                 <button type="button" onClick={() => void copyWaybill()}>نسخ رقم البوليصة</button>

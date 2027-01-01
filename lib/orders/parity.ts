@@ -143,7 +143,7 @@ export function paymentStateWithRefunds(
 
 // --- tabs ----------------------------------------------------------------------------------------
 
-export type Tab = { id: string; label: string; kind: "all" | "status" | "payment" | "risk" };
+export type Tab = { id: string; label: string; kind: "all" | "status" | "payment" | "risk" | "archived" };
 
 /**
  * The strip, in the reference's order: every order, then the eleven order states, then the five
@@ -153,6 +153,9 @@ export const TABS: Tab[] = [
   { id: "all", label: "كل الطلبات", kind: "all" },
   ...ORDER_STATES.map((state) => ({ id: `status:${state.key}`, label: state.label, kind: "status" as const })),
   ...PAYMENT_STATES.map((state) => ({ id: `payment:${state.key}`, label: state.label, kind: "payment" as const })),
+  // الأرشفة كانت بتشيل الأوردر من القايمة ومفيش تاب بيرجّعه: الأوردر كان بيضيع. التاب ده بيقرا
+  // `archived_at is not null` من نفس الدالة (`p_archived`).
+  { id: "archived", label: "المؤرشف", kind: "archived" },
   { id: "risk:moderate", label: "مخاطر متوسطة", kind: "risk" },
   { id: "risk:high", label: "مخاطر عالية", kind: "risk" },
 ];
