@@ -110,7 +110,7 @@ export default function StoreHeaderBar({
 .st-page .st-num{font-family:var(--st-num);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
 .st-page p,.st-page li{text-wrap:pretty}
 .st-page h1,.st-page h2,.st-page h3{text-wrap:balance;overflow-wrap:break-word}
-.st-header{position:sticky;top:0;z-index:40;background:var(--st-card);border-bottom:1px solid transparent;transition:border-color .18s ease}
+.st-header{position:sticky;top:0;z-index:40;background:var(--st-header-bg,var(--st-card));border-bottom:1px solid transparent;transition:border-color .18s ease}
 .st-header.is-stuck{border-bottom-color:var(--st-line)}
 .st-bar{max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter);height:67px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
 .st-side{display:flex;align-items:center;gap:2px}
