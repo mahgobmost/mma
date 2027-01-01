@@ -16,9 +16,13 @@ export type Motion = {
   reveal: boolean;
   /** رفعة خفيفة للكارت عند الهوفر. */
   cardLift: boolean;
+  /** إنترو: صور المتجر بتتحرك أول ما الصفحة تفتح، مرة واحدة في الجلسة. */
+  intro: boolean;
+  /** مدة الإنترو بالمللي (1500–2000). */
+  introMs: number;
 };
 
-export const MOTION_DEFAULTS: Motion = { kenBurns: false, kenBurnsSeconds: 16, reveal: false, cardLift: false };
+export const MOTION_DEFAULTS: Motion = { kenBurns: false, kenBurnsSeconds: 16, reveal: false, cardLift: false, intro: false, introMs: 1800 };
 
 /** الحقول اللي اللوحة بتكتبها — نفس الأسماء اللي في مخطط الثيم. */
 export const MOTION_KEYS = [
@@ -26,15 +30,23 @@ export const MOTION_KEYS = [
   "motion.kenBurnsSeconds",
   "motion.reveal",
   "motion.cardLift",
+  "motion.intro",
+  "motion.introMs",
 ] as const;
 
 export function resolveMotion(overrides?: Overrides | null): Motion {
   const motion: Motion = { ...MOTION_DEFAULTS };
   if (!overrides) return motion;
   for (const [key, value] of Object.entries(overrides)) {
-    if (key === "motion.kenBurns" || key === "motion.reveal" || key === "motion.cardLift") {
-      const field = key.slice(7) as "kenBurns" | "reveal" | "cardLift";
+    if (key === "motion.kenBurns" || key === "motion.reveal" || key === "motion.cardLift" || key === "motion.intro") {
+      const field = key.slice(7) as "kenBurns" | "reveal" | "cardLift" | "intro";
       motion[field] = String(value) === "true";
+      continue;
+    }
+    if (key === "motion.introMs") {
+      const value = Number(overrides[key]);
+      // ١.٥–٢ ثانية: أقل بتقطع الصورة قبل ما تتفهم، وأكتر بتأخّر المتجر على الفاضي.
+      if (Number.isFinite(value) && value >= 1500 && value <= 2000) motion.introMs = Math.round(value);
       continue;
     }
     if (key === "motion.kenBurnsSeconds") {
@@ -53,5 +65,7 @@ export function motionVars(motion: Motion): Record<string, string> {
     "--st-motion-ken-duration": `${motion.kenBurnsSeconds}s`,
     "--st-motion-reveal": motion.reveal ? "1" : "0",
     "--st-motion-lift": motion.cardLift ? "1" : "0",
+    "--st-motion-intro": motion.intro ? "1" : "0",
+    "--st-motion-intro-ms": `${motion.introMs}`, 
   };
 }

@@ -37,7 +37,7 @@ describe("المتجر يتحرك", () => {
   });
 
   it("resolveTheme بيصدّر متغيّرات الحركة مع باقي المتغيّرات", () => {
-    const { vars } = resolveTheme(DEFAULT_THEME, { "motion.kenBurns": "true" });
+    const { vars } = resolveTheme(DEFAULT_THEME as unknown as Parameters<typeof resolveTheme>[0], { "motion.kenBurns": "true" });
     expect(vars["--st-motion-ken"]).toBe("1");
   });
 

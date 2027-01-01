@@ -11,12 +11,13 @@ import { StoreNotFound } from "../../../components/store/not-found";
 import { publicReader } from "../../../lib/landing/public-reader";
 import { storeCurrency, storeOptions, storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
+import { StoreIntro } from "../../../components/store/intro";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
 import { TITLE_GAP, sectionPad } from "../../../lib/store/themes";
 import { resolveTheme } from "../../../lib/theme/tokens";
-import { storePage } from "../../../lib/store/page";
+import { storeMotion, storePage } from "../../../lib/store/page";
 import { bestsellers, deliveredCounts, productCountLabel } from "../../../lib/store/bestsellers";
 import { Eyebrow, StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { StoreHero } from "../../../components/store/hero";
@@ -130,6 +131,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
   // One read for the header and for the shelf's own "view all".
   const groups = await collectionsFor(store.workspace_id);
+  // الحركة والإنترو من نفس صف المتجر — قراية واحدة، ومش كل صفحة تفتكر تمرّرها.
+  const motion = await storeMotion(slug);
   // «شوف الكل» بيروح للكتالوج الكامل. كان بيرجّع للرئيسية لما مفيش مجموعة — يعني زرار بيقول «شوف
   // الكل» ومش بيعرض كل حاجة. الصفحة نفسها بتحمل المجموعات كفلتر.
   const viewAllHref = storePath(slug, "products");
@@ -183,6 +186,18 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
       <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
       <StorePixels pixels={await storePixels(slug)} />
+      {/* الإنترو: صور المتجر اللي الهوم هيعرضها بعد لحظة، بتتحرك أول ما الصفحة تفتح. مرة واحدة في
+          الجلسة، وبتتخطى بأي دوس، وبتقف خالص لو المستخدم طالب حركة أقل. */}
+      {(motion.intro) ? (
+        <StoreIntro
+          slug={slug}
+          images={rows.map((row) => row.image_url).filter((url): url is string => Boolean(url)).slice(0, 3)}
+          ms={motion.introMs}
+          accent={theme.accent}
+          paper={theme.paper}
+          brand={brand}
+        />
+      ) : null}
       {/* A merchant with more than one thing to say gets banners; a shop that never wrote one keeps its
           single picture, so no page that already works changes shape. */}
       {banners.length ? (

@@ -4806,6 +4806,30 @@
     "_css_var": "--st-motion-lift",
     "_selector": ".st-page[data-lift=\"1\"] .st-tile:hover",
     "_exists_today": true
+   },
+   {
+    "name": "motion_intro",
+    "_key": "motion.intro",
+    "type": "boolean",
+    "description": "صور المتجر تتحرك أول ما الصفحة تفتح، مرة واحدة في الجلسة",
+    "default": false,
+    "group": "الحركة",
+    "_css_var": "--st-motion-intro",
+    "_selector": "[data-store-intro]",
+    "_exists_today": true
+   },
+   {
+    "name": "motion_intro_ms",
+    "_key": "motion.introMs",
+    "type": "number",
+    "description": "مدة الإنترو بالمللي ثانية",
+    "default": 1800,
+    "min": 1500,
+    "max": 2000,
+    "group": "الحركة",
+    "_css_var": "--st-motion-intro-ms",
+    "_selector": "animation-duration",
+    "_exists_today": true
    }
   ]
  },

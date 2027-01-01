@@ -11,6 +11,7 @@ import { Icon, type IconName } from "./icons";
 import type { StoreMenuLink } from "../../lib/store/menu";
 import { StoreFooter, StoreHeader } from "./shell";
 import { StorePixels } from "./pixels";
+import { StoreIntro } from "./intro";
 import { storeOptions, storePixels } from "../../app/s/pixels";
 import { storeMotion, storeReturnsDays } from "../../lib/store/page";
 
@@ -23,6 +24,7 @@ export async function StoreFrame({
   hasContact = false,
   returnsDays,
   maxWidth,
+  introImages = [],
   children,
 }: {
   slug: string;
@@ -35,6 +37,8 @@ export async function StoreFrame({
   returnsDays?: number | string | null;
   /** The content column: TEXT_PAGE_MAX for words, FORM_PAGE_MAX for a form, the theme's own for a grid. */
   maxWidth: number;
+  /** صور الإنترو — الهوم بيبعت أول صور المتجر اللي قراها بالفعل، فمفيش رحلة شبكة زيادة. */
+  introImages?: string[];
   children: ReactNode;
 }) {
   // الحركة من نفس صف المتجر: سمات على الجذر، والقواعد في ستايل المتجر — مفيش JS بيتحمّل قبل الصورة.
@@ -52,6 +56,10 @@ export async function StoreFrame({
       {/* The ad pixels belong to the shop, not to its home page: a shopper who lands on a collection,
           a policy or the tracking form was bought with the same money as one who lands on the front. */}
       <StorePixels pixels={await storePixels(slug)} />
+      {/* الإنترو قبل الهيدر: الصور بتبدأ تتحرك أول ما الصفحة تفتح، وبعدها المتجر. */}
+      {motion.intro ? (
+        <StoreIntro slug={slug} images={introImages} ms={motion.introMs} accent={theme.accent} paper={theme.paper} brand={brand} />
+      ) : null}
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} />
       <main style={{ flex: 1, width: "100%", maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>{children}</main>
       {/* الفوتر بيقول للعميل العملة اللي الأسعار بيها. الحقل ده كان بيتبعت فاضي من هنا، فكل صفحة
