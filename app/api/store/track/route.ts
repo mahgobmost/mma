@@ -10,6 +10,7 @@ import { publicReader } from "../../../../lib/landing/public-reader";
 import { normalizeOrderNumber, orderStatusLabel, phoneCandidates } from "../../../../lib/store/track";
 import { customerMoneyLine, paymentStateOf } from "../../../../lib/orders/parity";
 import { humanError } from "@/lib/ui/error-text";
+import { TRACK_LIMIT_PER_HOUR, TRACK_WINDOW_MS, trackVerdict } from "@/lib/orders/track-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,26 @@ export async function POST(request: Request) {
   if (page.error) return fail(400, "store_read_failed", humanError(page.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   const store = page.data as { id: string; workspace_id: string } | null;
   if (!store) return fail(404, "store_not_found", "المتجر مش موجود.");
+
+  // الحد بيتقاس قبل السؤال: كل محاولة تتبع بتخمّن رقم أوردر وموبايل، ومحدش كان بيعدّها. العدّ في
+  // القاعدة (`order_limit_events`) لأن عدّاد في الذاكرة بيبدأ من الصفر مع كل instance.
+  const ip = ((request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "").split(",")[0] ?? "").trim() || null;
+  if (ip) {
+    const since = new Date(Date.now() - TRACK_WINDOW_MS).toISOString();
+    const seen = await sb
+      .from("order_limit_events")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", store.workspace_id)
+      .eq("scope", "track")
+      .eq("ip", ip)
+      .gte("at", since);
+    const verdict = trackVerdict({ count: seen.count ?? null, counted: !seen.error });
+    if (!verdict.allowed) {
+      // المحاولة المرفوضة بتتسجل كمان: من غير كده العدّاد بيفضل تحت الحد وكل محاولة بتعدي.
+      await sb.from("order_limit_events").insert({ workspace_id: store.workspace_id, scope: "track", hit_count: seen.count ?? null, ip, phone_key: null }).select("id");
+      return fail(429, verdict.code, verdict.message);
+    }
+  }
 
   // One function answers the whole question: the shop, the number on the receipt, the phone. RLS answered
   // `[]` to the anonymous key, so the reads below used to look correct and find nothing — every customer was

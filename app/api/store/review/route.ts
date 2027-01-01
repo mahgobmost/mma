@@ -123,9 +123,11 @@ export async function POST(request: Request) {
       body: text || null,
       status: "pending",
     });
-  // مفيش `.select("id")` بعد الإدخال: الزائر مالوش سياسة قراية على `store_reviews`، فطلب الصف
-  // المرجوع بيفشل بـ42501 — والتقييم يكون اتسجل فعلًا والتاجر يشوف «التقييم ماتسجّلش». الإدخال
-  // نجاحه = مفيش خطأ.
+  // مفيش `.select("id")` بعد الإدخال — والسبب بالحرف: `anon` مالوش SELECT على `store_reviews`
+  // (0303 منحت **تنفيذ الدوال** بس، مش قراية الجدول)، و`INSERT … RETURNING` بيمرّر الصف المرجوع على
+  // سياسة الـSELECT، فأي `.select()` بعد الإدخال بيرجّع 500 **بعد إدخال ناجح**. يعني التقييم بيتسجل
+  // والتاجر يشوف «التقييم ماتسجّلش». الإدخال نجاحه = مفيش خطأ، والحارس
+  // (`lib/store/a-refused-review-says-why.test.ts`) بيفشل لو رجع `.select()`.
   if (inserted.error) {
     // 23505 is the unique (order_id, product_id): this order already rated this product.
     if (inserted.error.code === "23505") return fail(409, "already_reviewed", "انت قيّمت المنتج ده من الأوردر ده قبل كده.");
