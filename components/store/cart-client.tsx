@@ -8,6 +8,7 @@
 import { buyFormCheck } from "@/lib/orders/buy-form-check";
 import { minusDoes, removedLineNote } from "@/lib/store/cart-quantity";
 import { PixelEvent } from "./pixel-event";
+import { loadCartLines, type CartVariantRow } from "./cart-products";
 import { isCouponCode, isShippingCode, refusalMessage } from "@/lib/store/refusal-message";
 import { trackPixel } from "../../lib/store/track";
 import Link from "next/link";
@@ -104,13 +105,59 @@ export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[];
 /** اسم الخانة زي ما الشاشة بتناديه في `missing`. */
 const CART_FIELD_LABEL = { name: "الاسم", phone: "الموبايل", governorate: "المحافظة", address: "العنوان" } as const;
 
+/**
+ * The ids the bag holds that the page has not read yet.
+ *
+ * The storefront reads a window of the catalogue, and the bag can hold a product outside it. What the
+ * page already knows, what a previous read brought back, and what has been asked for are all passed in
+ * — an id that is asked for twice is a request per render, and an id that is asked for never is a line
+ * the shopper loses.
+ */
+export function cartIdsToRead(lines: Array<{ productId: string }>, known: Set<string>): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const id = line.productId;
+    if (!id || known.has(id) || out.includes(id)) continue;
+    out.push(id);
+  }
+  return out;
+}
+
+/** Two reads of the same shop, joined by id: the later row wins, and nothing is listed twice. */
+export function mergeById<T extends { id: string }>(base: T[], extra: T[]): T[] {
+  if (!extra.length) return base;
+  const byId = new Map(base.map((row) => [row.id, row]));
+  for (const row of extra) byId.set(row.id, row);
+  return [...byId.values()];
+}
+
+/** The rows a read by id brought back, grouped the way the screen looks them up. */
+export function variantsByProductFrom(rows: CartVariantRow[]): Record<string, Variant[]> {
+  const out: Record<string, Variant[]> = {};
+  for (const row of rows) {
+    const list = out[row.product_id] ?? [];
+    list.push({ id: row.id, label: row.label, price: row.price, stock: row.stock });
+    out[row.product_id] = list;
+  }
+  return out;
+}
+
+/** The same, for the options of the products a second read brought back. */
+export function mergeVariants(
+  base: Record<string, Variant[]>,
+  extra: Record<string, Variant[]>,
+): Record<string, Variant[]> {
+  if (!Object.keys(extra).length) return base;
+  return { ...base, ...extra };
+}
+
 export default function CartClient({
   slug,
   theme,
   products,
   rates,
   variantsByProduct = {},
-  loadFailed = false,
+  loadFailed: catalogueFailed = false,
 }: {
   slug: string;
   theme: StoreTheme;
@@ -125,6 +172,19 @@ export default function CartClient({
   const currency = products.find((product) => product.currency)?.currency ?? "EGP";
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
+  // The bag can hold a product the page did not read: the storefront reads a window of the catalogue,
+  // and a shop with more products than the window used to hand back «مش متوفر» for something it still
+  // sells. These four hold the read by id — what came back, what is in flight, and whether it failed.
+  const [readProducts, setReadProducts] = useState<Product[]>([]);
+  const [readVariants, setReadVariants] = useState<Record<string, Variant[]>>({});
+  const [reading, setReading] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
+  // What has already been asked for. A product that really left the shop comes back missing, and asking
+  // for it again on every render would be a request per keystroke for an answer that will not change.
+  const asked = useRef<Set<string>>(new Set());
+  // Two reads can fail: the page's read of the catalogue, and the read by id for the lines it missed.
+  // Either one leaves the bag unreadable, and the card says so instead of guessing what is in it.
+  const loadFailed = catalogueFailed || readFailed;
   const [governorate, setGovernorate] = useState("");
   const [coupon, setCoupon] = useState("");
   const [name, setName] = useState("");
@@ -203,6 +263,39 @@ export default function CartClient({
     }
     setReady(true);
   }, [key]);
+
+  // The ids the bag holds that this page never read, read by id. The window the catalogue was read with
+  // decides how much of the shop is on screen; it must not decide what can be bought.
+  useEffect(() => {
+    if (!ready || !lines.length) return;
+    const known = new Set([...products.map((row) => row.id), ...readProducts.map((row) => row.id), ...asked.current]);
+    const ids = cartIdsToRead(lines, known);
+    if (!ids.length) return;
+    let live = true;
+    setReading(true);
+    void loadCartLines(slug, ids)
+      .then((result) => {
+        if (!live) return;
+        result.readIds.forEach((id) => asked.current.add(id));
+        if (!result.ok) {
+          setReadFailed(true);
+          return;
+        }
+        setReadProducts((prev) => mergeById(prev, result.products as Product[]));
+        setReadVariants((prev) => mergeVariants(prev, variantsByProductFrom(result.variants)));
+      })
+      .catch(() => {
+        // A read that threw is a read that failed: the card says it could not read, not that the shop
+        // stopped selling the thing.
+        if (live) setReadFailed(true);
+      })
+      .finally(() => {
+        if (live) setReading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [ready, lines, products, readProducts, slug]);
 
   // Written as it is typed, so the page can be left and come back to without losing the form.
   useEffect(() => {
@@ -369,7 +462,7 @@ export default function CartClient({
     const timer = setTimeout(() => saveCart(slug, lines, phone), 700);
     return () => clearTimeout(timer);
   }, [phone, lines, ready, slug]);
-  const byId = useMemo(() => Object.fromEntries(products.map((row) => [row.id, row])), [products]);
+  const byId = useMemo(() => Object.fromEntries(mergeById(products, readProducts).map((row) => [row.id, row])), [products, readProducts]);
   // «Add it»: products from the same group as something already in the bag. The catalogue is the
   // source — nothing recommended that the shop does not sell, and nothing already in the cart.
   const suggestions = useMemo(() => {
@@ -388,13 +481,19 @@ export default function CartClient({
   // price, and if that option is gone the line used to fall back to the product's name and price — the
   // shopper was shown a different thing at a different number, and the order would carry it. A line whose
   // option is gone is unavailable, exactly like a product that left the store.
+  const variantsOf = (productId: string) => readVariants[productId] ?? variantsByProduct[productId] ?? [];
   const variantGone = (line: CartLine) =>
-    Boolean(line.variantId) && !(variantsByProduct[line.productId] ?? []).some((item) => item.id === line.variantId);
+    Boolean(line.variantId) && !variantsOf(line.productId).some((item) => item.id === line.variantId);
+  // A line the read has not answered for yet is not gone: «مش متوفر» is a claim about the shop, and the
+  // shop has not said anything until the answer lands.
   const gone = lines.filter((line) => !byId[line.productId] || variantGone(line));
+  // A line the read by id has not answered for yet is not gone: «مش متوفر» is a claim about the shop,
+  // and the shop has not said anything until the answer lands.
+  const goneLines = reading ? gone.filter((line) => Boolean(byId[line.productId])) : gone;
   const joined = lines.flatMap((line) => {
     const row = byId[line.productId];
     if (!row || variantGone(line)) return [];
-    const variant = line.variantId ? (variantsByProduct[line.productId] ?? []).find((item) => item.id === line.variantId) : undefined;
+    const variant = line.variantId ? variantsOf(line.productId).find((item) => item.id === line.variantId) : undefined;
     return [{ line, row, variant }];
   });
   const priced = joined.map((item) => item.line);
@@ -707,7 +806,7 @@ export default function CartClient({
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-            {gone.map((line) => (
+            {goneLines.map((line) => (
               <div key={line.productId} style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", borderTop: `1px solid ${theme.line}`, paddingTop: 10 }} data-cart-gone>
                 <span style={{ fontSize: 13.5, color: theme.muted, lineHeight: 1.7 }}>
                   {byId[line.productId]

@@ -167,6 +167,10 @@ describe("the protected folders stay protected", () => {
       }
       return null;
     };
+    // «use server» حد حقيقي في الباندل: الملف اللي في أوله السطر ده بيتحوّل لمرجع RPC، وجسمه
+    // ماينزلش للمتصفح. الـguard بيمشي على اللي بيتنزّل فعلًا، فالمرور بيقف عنده — وإلا كان بيبلّغ عن
+    // سيرفر أكشن سليم كأنه تسريب، واللي بيقرا الإنذار بيتعلّم يتجاهله.
+    const isServerBoundary = (file: string): boolean => /^["']use server["']/.test(readFileSync(join(root, file), "utf8").trimStart());
     const graph = (start: string): Set<string> => {
       const seen = new Set<string>();
       const stack = [start];
@@ -174,6 +178,7 @@ describe("the protected folders stay protected", () => {
         const file = stack.pop() as string;
         if (seen.has(file)) continue;
         seen.add(file);
+        if (file !== start && isServerBoundary(file)) continue;
         for (const spec of specifiers(file)) {
           const next = resolveSpec(file, spec);
           if (next) stack.push(next);
