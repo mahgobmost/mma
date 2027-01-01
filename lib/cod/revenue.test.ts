@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  collectedAmountOf,
-  collectedRevenue,
-  isCollectedStatus,
-  isLostStatus,
-  moneyWhereOf,
-  netCollected,
-  netOfRefunds,
-  placedRevenue,
-  refundedSum,
-  splitMoney,
-} from "./revenue";
+import { collectedAmountOf, collectedRevenue, isCollectedStatus, isLostStatus, moneyWhereOf, netCollected, netOfRefunds, placedRevenue, refundedSum, splitMoney, refundsOfOrders } from "./revenue";
 
 const orders = [
   { status: "new", total: 1000 },
@@ -210,5 +199,17 @@ describe("collected, refunded, and what stayed", () => {
     expect(money.collected).toBeNull();
     expect(money.net).toBeNull();
     expect(money.refunded).toBe(50);
+  });
+});
+
+describe("المردودات بتتقرا بالأوردر مش بتاريخ الاسترداد", () => {
+  it("صف مرتجع من غير refunded_at بيتحسب لو أوردره في الفترة", () => {
+    // العطل: الفلترة بـ`refunded_at` بتشيل الصف، والشاشة تقول «مردود 0» والفلوس راجعة.
+    const refunds = [{ order_id: "o1", amount: 414 }];
+    expect(refundsOfOrders(refunds, ["o1", "o2"])).toEqual(refunds);
+  });
+
+  it("مردود على أوردر بره الفترة مايتحسبش", () => {
+    expect(refundsOfOrders([{ order_id: "old", amount: 100 }], ["o1"])).toEqual([]);
   });
 });

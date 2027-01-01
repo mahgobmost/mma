@@ -45,6 +45,55 @@ describe("قراءة الجدول كله", () => {
     expect(all.complete).toBe(false);
   });
 
+  it("بالموجة: نفس الصفوف، ووقت أقل — الصفحات بتتبعت مع بعض", async () => {
+    const table = range(10000);
+    let inFlight = 0;
+    let peak = 0;
+    const readPage = async (from: number, to: number) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      inFlight -= 1;
+      return { data: table.slice(from, to + 1), error: null };
+    };
+    const sequential = await readAllRows(readPage, 1000, 20);
+    peak = 0;
+    const waved = await readAllRows(readPage, 1000, 20, 4);
+    expect(waved.rows).toEqual(sequential.rows);
+    expect(waved.complete).toBe(true);
+    expect(peak).toBe(4);
+  });
+
+  it("موجة فيها صفحة ناقصة: بتوقف عندها ومبتاخدش اللي بعدها", async () => {
+    // الصفحة ١ قصيرة = الجدول خلص. الصفحة ٢ اتقرت في نفس الموجة وردّت فاضي — مش بتضيف حاجة.
+    const pages = [range(1000, 0), range(300, 1000), [], []];
+    const asked: number[] = [];
+    const all = await readAllRows(
+      async (from) => {
+        const index = from / 1000;
+        asked.push(index);
+        return { data: pages[index] ?? [], error: null };
+      },
+      1000,
+      20,
+      4,
+    );
+    expect(all.rows).toHaveLength(1300);
+    expect(all.complete).toBe(true);
+    expect(asked).toEqual([0, 1, 2, 3]);
+  });
+
+  it("موجة فيها صفحة فشلت: الخطأ بيوصل، والقايمة مش كاملة", async () => {
+    const all = await readAllRows(
+      async (from) => (from === 2000 ? { data: null, error: { message: "timeout" } } : { data: range(1000, from), error: null }),
+      1000,
+      20,
+      4,
+    );
+    expect(all.error).toBe("timeout");
+    expect(all.complete).toBe(false);
+  });
+
   it("جدول فاضي: كامل ومفيش خطأ", async () => {
     const all = await readAllRows(async () => ({ data: [], error: null }));
     expect(all.rows).toEqual([]);

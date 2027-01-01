@@ -357,6 +357,18 @@ export type NetCollected = {
  * `refunds` are the refunded rows of the same period, in the same window as the orders they are
  * subtracted from.
  */
+/**
+ * المردودات اللي تخص أوردرات الفترة.
+ *
+ * المردود بيخص **أوردر**، مش تاريخ: صف مرتجع ممكن يكون `refunded_at` بتاعه فاضي (اللي سجّله ما كتبش
+ * الوقت) أو متسجل بعدين. الفلترة بـ`refunded_at` بتشيل الصفوف دي، فالشاشة بتقول «مردود 0» والفلوس
+ * راجعة فعلًا. القاعدة هنا: خُد كل مردودات المساحة، وسيب اللي أوردره في الفترة.
+ */
+export function refundsOfOrders<T extends { order_id: string }>(refunds: T[], orderIds: Iterable<string>): T[] {
+  const ids = orderIds instanceof Set ? orderIds : new Set(orderIds);
+  return refunds.filter((row) => ids.has(row.order_id));
+}
+
 export function netCollected(orders: RevenueOrder[], refunds: RefundRow[]): NetCollected {
   const collected = collectedRevenue(orders);
   const refunded = refundedSum(refunds);

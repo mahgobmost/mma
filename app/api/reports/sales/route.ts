@@ -168,20 +168,60 @@ export async function GET(request: Request) {
 
   // What went back to customers in the same window. «اتسلّم فعلاً» only grows: the refund leaves the
   // shop and no number on this report subtracted it, so a fully returned order was still revenue here.
+  // المردود بيخص **أوردر**، مش تاريخ: الفلترة بـ`refunded_at` كانت بتشيل أي صف مش متسجل عليه وقت (أو
+  // متسجل بعدين)، فالتقرير يقول «مردود 0» والفلوس راجعة فعلًا. النافذة هنا هي نافذة **الأوردر** نفسه،
+  // بتُقرا من العلاقة — نفس اللي بيعمله كشف المطابقة.
+  type RefundRead = { order_id: string | null; amount: number | null };
   const refundRead = await sb
     .from("store_returns")
-    .select("order_id,amount")
+    .select("order_id,amount,landing_orders!inner(created_at)")
     .eq("workspace_id", workspace.id)
     .eq("status", "refunded")
-    .gte("refunded_at", from.toISOString())
-    .lt("refunded_at", until.toISOString());
+    .gte("landing_orders.created_at", from.toISOString())
+    .lt("landing_orders.created_at", until.toISOString());
+  let refundRows: RefundRead[] = (refundRead.data ?? []) as RefundRead[];
+  let refundError = refundRead.error?.message ?? null;
+  if (refundError) {
+    // قاعدة (أو بروكسي) مابتقراش عبر العلاقة: بنقرا المردودات كلها ونسأل كل أوردر تاريخه هو، والمرتجع
+    // بيتبع الأوردر. لو ده كمان فشل، الصافي يبقى «مش مقاس» مش صفر.
+    const all = await sb
+      .from("store_returns")
+      .select("order_id,amount")
+      .eq("workspace_id", workspace.id)
+      .eq("status", "refunded");
+    refundError = all.error?.message ?? null;
+    const ids = Array.from(
+      new Set(((all.data ?? []) as RefundRead[]).map((row) => row.order_id).filter((id): id is string => Boolean(id))),
+    );
+    const inWindow = new Set<string>();
+    for (let offset = 0; offset < ids.length && !refundError; offset += 100) {
+      const read = await sb
+        .from("landing_orders")
+        .select("id,created_at")
+        .eq("workspace_id", workspace.id)
+        .in("id", ids.slice(offset, offset + 100));
+      if (read.error) {
+        refundError = read.error.message;
+        break;
+      }
+      for (const found of (read.data ?? []) as Array<{ id: string; created_at: string }>) {
+        const at = Date.parse(found.created_at);
+        if (at >= from.getTime() && at < until.getTime()) inWindow.add(found.id);
+      }
+    }
+    refundRows = refundError
+      ? []
+      : ((all.data ?? []) as RefundRead[]).filter((row) => row.order_id !== null && inWindow.has(row.order_id));
+  }
+  // الصفوف اللي وصلت أصلًا متفلترة على نافذة الأوردر، سواء من العلاقة أو من تاريخ الأوردر.
+  const windowRefunds = refundRows;
   // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
-  const refunds = refundRead.error ? null : refundedSum((refundRead.data ?? []) as RefundRow[]);
+  const refunds = refundError ? null : refundedSum(windowRefunds as RefundRow[]);
 
   // التصدير بيطلع الأربع خانات بأسمائها لكل أوردر، عشان اللي بيفتح الملف في إكسل يجمعها بنفسه:
   // قيمة الأوردر · المحصّل · المرتجع · الصافي. عمود «الإجمالي» لوحده كان بيتقرا «إيراد» وهو مش فلوس دخلت.
   const refundedByOrder = new Map<string, number>();
-  for (const r of (refundRead.data ?? []) as Array<{ order_id: string | null; amount: number | null }>) {
+  for (const r of windowRefunds) {
     if (!r.order_id || r.amount === null) continue;
     refundedByOrder.set(r.order_id, (refundedByOrder.get(r.order_id) ?? 0) + Number(r.amount));
   }
@@ -378,6 +418,16 @@ export async function GET(request: Request) {
   const byKey = (map: Map<string, Bucket>) => [...map.values()].sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
   const dayList = [...days.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 
+  // على قد إيه من الداتا: الرقم اللي في القاعدة للنافذة دي، **مقروء بعدّ مش بتخمين**. لو القراية فشلت،
+  // التغطية تبقى «مش مقاسة» — مش صفر ولا «كله».
+  const countRead = await sb
+    .from("landing_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspace.id)
+    .gte("created_at", from.toISOString())
+    .lt("created_at", until.toISOString());
+  const dbOrders = countRead.error ? null : (countRead.count ?? null);
+
   return NextResponse.json({
     ok: true,
     // Which shop these numbers are: a report that does not say is a report about an unknown store.
@@ -387,6 +437,8 @@ export async function GET(request: Request) {
     // الحدود اللي **اتسألت بيها فعلًا** كلحظات UTC: من غيرها أي فرق بين الشاشة والقاعدة بيبقى تخمين.
     window: { from: from.toISOString(), until: until.toISOString(), timeZone: SHOP_TIMEZONE },
     scanned: rows.length,
+    // كل الأوردرات اللي في القاعدة في الفترة، عشان الشاشة تقول على قد إيه من الداتا اتحسب.
+    dbOrders,
     // صفر صف مش إجابة كاملة: لو النافذة فاضية، الرد بيقول المتجر ده فيه أوردرات من امتى لامتى، فيبان
     // إن الغلط في النافذة ولا في المساحة ولا في الصلاحية — بدل ما الشاشة تقول «مفيش أوردرات» وتسكت.
     ...(rows.length === 0 ? { emptyWindow: await windowProbe(sb, workspace.id, from, until) } : {}),

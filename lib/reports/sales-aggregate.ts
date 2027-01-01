@@ -66,6 +66,8 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
     window: { from: context.from.toISOString(), until: context.until.toISOString(), timeZone: context.timeZone },
     /** التجميع بيقرا كل الأوردرات في القاعدة، فمفيش سقف صفحات هنا. */
     scanned: orders,
+    // التجميع في القاعدة بيقرا كل أوردرات الفترة، فالتغطية كاملة والرقمين متساويين.
+    dbOrders: orders,
     capped: false,
     totals: {
       orders,

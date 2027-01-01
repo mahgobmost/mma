@@ -19,17 +19,35 @@ export type ReadAll<T> = {
   complete: boolean;
 };
 
-export async function readAllRows<T>(readPage: PageReader<T>, pageSize = 1000, maxPages = 100): Promise<ReadAll<T>> {
+export async function readAllRows<T>(
+  readPage: PageReader<T>,
+  pageSize = 1000,
+  maxPages = 100,
+  // الصفحات اللي بتتقرا **مع بعض**. الصفحة الواحدة رحلة كاملة للقاعدة، والـWorker بيقطع الطلب بعد
+  // ثواني: ١٢ صفحة بالتسلسل = ١٢ رحلة، وبالموجة = ٣ رحلات لنفس الصفوف. الافتراضي ١ عشان اللي عايز
+  // قراية واحدة واحدة يفضل زي ما هو، وأي شاشة بتقرا كتير بتطلب موجة.
+  parallel = 1,
+): Promise<ReadAll<T>> {
   const rows: T[] = [];
   const size = Math.max(1, Math.floor(pageSize));
-  for (let page = 0; page < maxPages; page += 1) {
-    const from = page * size;
-    const read = await readPage(from, from + size - 1);
-    if (read.error) return { rows, error: read.error.message, complete: false };
-    const chunk = Array.isArray(read.data) ? (read.data as T[]) : [];
-    rows.push(...chunk);
-    // A short page is the end of the table: Postgres returned everything it had left.
-    if (chunk.length < size) return { rows, error: null, complete: true };
+  const width = Math.max(1, Math.min(Math.floor(parallel), maxPages));
+  for (let start = 0; start < maxPages; start += width) {
+    const count = Math.min(width, maxPages - start);
+    // كل صفحات الموجة بتتبعت مع بعض. الترتيب محفوظ: الصفوف بتتجمّع بترتيب الصفحة، مش بترتيب الرد.
+    const reads = await Promise.all(
+      Array.from({ length: count }, (_, index) => {
+        const page = start + index;
+        return Promise.resolve(readPage(page * size, page * size + size - 1));
+      }),
+    );
+    for (const read of reads) {
+      if (read.error) return { rows, error: read.error.message, complete: false };
+      const chunk = Array.isArray(read.data) ? (read.data as T[]) : [];
+      rows.push(...chunk);
+      // A short page is the end of the table: Postgres returned everything it had left. أي صفحة بعدها
+      // في نفس الموجة اتقرت على الفاضي وبتترمي — مش بتتحسب صفوف ولا بتكمّل قراية.
+      if (chunk.length < size) return { rows, error: null, complete: true };
+    }
   }
   return { rows, error: null, complete: false };
 }

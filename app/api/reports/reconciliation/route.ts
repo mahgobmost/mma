@@ -18,11 +18,14 @@ import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveWorkspace } from "../../../../lib/api/workspace-choice";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
+import { readAllRows } from "@/lib/inventory/read-all";
 
 export const dynamic = "force-dynamic";
 
 const PAGE = 1000;
 const MAX_PAGES = 20;
+/** الصفحات اللي بتتقرا مع بعض. ٤ بتقسّم زمن الدفعة على ٤ من غير ما تفتح ٢٠ اتصال في وش القاعدة. */
+const PARALLEL_PAGES = 4;
 
 type OrderRow = {
   id: string;
@@ -64,16 +67,13 @@ function dayKey(at: Date): string {
  */
 type LedgerPage<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
+// الصفحات **بموجة** مش واحدة ورا التانية: الشاشة دي بتقرا ٣ دفاتر (مرتجعات، كوبونات، وأوردرات)،
+// وكل صفحة رحلة كاملة للقاعدة. بالتسلسل ٨ ثواني، والـWorker بيقطع الطلب قبلها. الموجة بتخلي رحلة
+// واحدة تجيب ٤ صفحات — نفس الصفوف بنفس الترتيب (الترتيب محفوظ في `readAllRows`).
 async function readAll<T>(page: (from: number, to: number) => LedgerPage<T>): Promise<{ rows: T[]; capped: boolean; error: string | null }> {
-  const rows: T[] = [];
-  for (let index = 0; index < MAX_PAGES; index += 1) {
-    const read = await page(index * PAGE, index * PAGE + PAGE - 1);
-    if (read.error) return { rows, capped: false, error: read.error.message };
-    const batch = read.data ?? [];
-    rows.push(...batch);
-    if (batch.length < PAGE) return { rows, capped: false, error: null };
-  }
-  return { rows, capped: true, error: null };
+  const all = await readAllRows<T>(page, PAGE, MAX_PAGES, PARALLEL_PAGES);
+  // سقف الصفحات اتضرب من غير خطأ = الرقم اللي فوقه أرضية، والرد بيقول كده.
+  return { rows: all.rows, capped: !all.complete && all.error === null, error: all.error };
 }
 
 export async function GET(request: Request) {

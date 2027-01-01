@@ -5,6 +5,7 @@
 // التقرير اللي على الشاشة. الفترة بتتقرا من الـURL (من/إلى) عشان «مبيعات آخر 30 يوم» يبقى لينك يتبعت،
 // والأرقام لاتينية بفواصل زي باقي الشاشات. اليوم اللي مفيش فيه أوردرات مش بيتحسب صفر — مش موجود خالص.
 import { moneyLabel, moneyNote } from "@/lib/reports/money-labels";
+import { coverageLine } from "@/lib/reports/coverage";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
@@ -46,6 +47,8 @@ type Report = {
   from: string;
   to: string;
   scanned: number;
+  /** كل أوردرات الفترة في القاعدة — المقام اللي التغطية بتتحسب عليه. Null = مش مقاس. */
+  dbOrders: number | null;
   capped: boolean;
   totals: Totals;
   days: Bucket[];
@@ -215,6 +218,11 @@ function ReportView() {
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
         {downloaded ? <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{downloaded}</div> : null}
+        {report ? (
+          <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+            {coverageLine(report.scanned, report.dbOrders, "أوردر").text}
+          </div>
+        ) : null}
         {report?.capped ? (
           <Banner sticky tone="warning" title="الرقم مش كامل">
             الأوردرات في الفترة دي أكتر من اللي التقرير بيقدر يقراه في مرة واحدة ({report.scanned} أوردر). قصّري الفترة عشان الأرقام تبقى كاملة.

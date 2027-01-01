@@ -90,7 +90,7 @@ function BiPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   // The order lines: the only place that knows which product an order was for and at what price.
   const [lines, setLines] = useState<StoreLine[]>([]);
-  const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
+  const [refunds, setRefunds] = useState<Array<{ order_id: string; amount: number | null }>>([]);
   const [linesCapped, setLinesCapped] = useState(false);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
   // product id → the catalogue's own name, so «أفضل منتج» names a product and not a package label.
@@ -142,13 +142,18 @@ function BiPage() {
     } else {
       setProductNames(new Map());
     }
+    // المردود بيخص **أوردر**، مش تاريخ. الفلترة بـ`refunded_at` كانت بتشيل أي صف مش متسجل عليه وقت
+    // الاسترداد، فالشاشة تقول «مردود 0» والفلوس راجعة فعلًا. بنقرا كل مردودات المساحة، واللي أوردره
+    // في الفترة بيتحسب.
     const refundRows = await sb
       .from("store_returns")
-      .select("amount")
+      .select("order_id,amount,landing_orders!inner(created_at)")
       .eq("workspace_id", workspace.id)
       .eq("status", "refunded")
-      .gte("refunded_at", since);
-    setRefunds((refundRows.data ?? []) as Array<{ amount: number | null }>);
+      // النافذة نافذة الأوردر نفسه، مش وقت تسجيل المرتجع. والقراية عبر العلاقة كمان عشان المردود يفضل
+      // كامل حتى لو قايمة الأوردرات وقفت عند السقف — ساعتها الصافي بيبقى ناقص من غير ما حد يشوف.
+      .gte("landing_orders.created_at", since);
+    setRefunds((refundRows.data ?? []) as Array<{ order_id: string; amount: number | null }>);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
     setOrders((orderRows.data ?? []) as OrderRow[]);
@@ -310,7 +315,9 @@ function BiPage() {
                   <Line
                     label="المحصّل الصافي"
                     value={money(moneyNow.net)}
-                    formula={`اتحصّل ${money(moneyNow.collected)} − مردود ${money(moneyNow.refunded)} = الصافي. الأوردرات المتسلّمة بس، والمردودات المسجّلة في نفس الـ90 يوم.`}
+                    // التلاتة مع بعض: رقم صافي لوحده رقم مش قابل للفحص، والنص القديم كان بيقول «المتسلّمة بس»
+                    // والمردود بيتحسب في الحقيقة.
+                    formula={`محصّل ${money(moneyNow.collected)} · مرتجع بعد التحصيل ${money(moneyNow.refunded)} · الصافي ${money(moneyNow.net)}. المحصّل هو اللي دخل فعلًا (الأوردرات المدفوعة)، والمرتجع اللي أوردره في آخر 90 يوم${moneyNow.unmeasured > 0 ? ` · ${moneyNow.unmeasured} مرتجع من غير مبلغ` : ""}.`}
                   />
                   <Line label="عدد الأوردرات" value={`${shop.placed} أوردر · ${shop.cancelled} ملغي`} formula="كل أوردر اتسجل في آخر 90 يوم" />
                   <Line label="متوسط قيمة الأوردر" value={shop.aov === null ? "مش مقاس — مفيش أوردر بسعر" : money(shop.aov)} formula="الإيراد ÷ عدد الأوردرات اللي ليها سعر" />
