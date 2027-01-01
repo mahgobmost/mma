@@ -34,11 +34,29 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const sb = publicReader();
   // Two ways in: the page id, exactly as before, and the readable slug the merchant shares. A slug
   // is not a uuid, so which read to make is decided by the shape of the path, not by trying both.
-  const read = isPageId(id)
-    ? await sb.from("landing_pages").select("id,workspace_id,body").eq("id", id).maybeSingle()
-    : await sb.from("landing_pages").select("id,workspace_id,body").eq("body->>slug", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  // `archived_at` بيتقرا مع الصفحة: الصفحة المؤرشفة كان لسانها لسه بيرد 200 بالـHTML المحفوظ، فالتاجر
+  // بيفتكر إنه قفلها والزائر لسه بيوصلها. الفلتر في الاستعلام مش كفاية — الرد لازم يقول إنها اتأرشفت.
+  const columns = "id,workspace_id,body,archived_at";
+  const readOnce = async (withArchived: boolean) =>
+    isPageId(id)
+      ? await sb.from("landing_pages").select(withArchived ? columns : "id,workspace_id,body").eq("id", id).maybeSingle()
+      : await sb
+          .from("landing_pages")
+          .select(withArchived ? columns : "id,workspace_id,body")
+          .eq("body->>slug", id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+  let read = await readOnce(true);
+  // قاعدة لسه ما جالهاش الميجريشن: بنقرا من غير العمود بدل ما نرجّع 500 على كل صفحة.
+  if (read.error && /archived_at/.test(String(read.error.message ?? ""))) read = await readOnce(false);
   if (read.error) return new Response("الصفحة مش متاحة دلوقتي — جرّب تاني بعد شوية.", { status: 500 });
-  const row = read.data as { id?: string; workspace_id?: string | null; body?: { html?: string; slots?: unknown; facts?: unknown; options?: { pixels?: Pixels } } } | null;
+  const row = read.data as {
+    id?: string;
+    workspace_id?: string | null;
+    archived_at?: string | null;
+    body?: { html?: string; slots?: unknown; facts?: unknown; options?: { pixels?: Pixels } };
+  } | null;
   const body = row?.body;
   const pageId = row?.id ?? id;
   const html = body?.html;
@@ -49,6 +67,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       `مفيش صفحة بالمعرّف «${id}» — لو اللينك من شاشة الصفحات، اتأكد إن الصفحة اتنشرت.`,
       { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
+  }
+  // مؤرشف = مش منشور. 404 بنفس سببها، مش 200 بصفحة التاجر فاكر إنه قفلها.
+  if (row.archived_at) {
+    return new Response(`الصفحة «${pageId}» اتأرشفت — مش متاحة للزوار. لو محتاجها تاني، رجّعها من «الصفحات».`, {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
   }
   if (!html) {
     return new Response(
