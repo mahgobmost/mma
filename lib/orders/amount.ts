@@ -79,9 +79,16 @@ export function orderParts(row: {
   return { goods, shipping: row.shipping, discount, fee, total: row.total, addsUp };
 }
 
-/** The new total: the goods, the delivery that was recorded, the fee that was charged, less the discount. */
-export function orderAmount(input: { unitPrice: number; quantity: number; shipping: number | null; discount: number; fee: number }): number {
-  return round(input.unitPrice * input.quantity + (input.shipping ?? 0) + input.fee - input.discount);
+/**
+ * The new total: the goods, the delivery that was recorded, the fee that was charged, less the discount.
+ *
+ * `null` لما جزء من الإجمالي مش مسجّل. الشحن الغائب مش «شحن ببلاش»، والخصم الغائب مش «مفيش خصم» — الاتنين
+ * «مش معروف»، وإعادة الحساب بيهم كصفر بتغيّر فلوس العميل: الخصم بيروح فالإجمالي يزيد، أو الشحن بيروح
+ * فالإجمالي ينقص. اللي بيعيد الحساب لازم يقول للمستخدم إن الرقم مش مقاس، مش يكتب رقماً جديداً بثقة.
+ */
+export function orderAmount(input: { unitPrice: number; quantity: number; shipping: number | null; discount: number | null; fee: number }): number | null {
+  if (input.shipping === null || input.discount === null) return null;
+  return round(input.unitPrice * input.quantity + input.shipping + input.fee - input.discount);
 }
 
 /**

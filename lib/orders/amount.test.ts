@@ -38,8 +38,11 @@ describe("orderAmount", () => {
     expect(orderAmount({ unitPrice: 1000, quantity: 2, shipping: 50, discount: 100, fee: 10 })).toBe(1960);
   });
 
-  it("adds nothing for a delivery that was never recorded", () => {
-    expect(orderAmount({ unitPrice: 1000, quantity: 1, shipping: null, discount: 0, fee: 0 })).toBe(1000);
+  it("بيقف لما الشحن مش مسجّل — الغائب مش صفر", () => {
+    // الشحن الغائب كان بيتحسب صفر فالإجمالي ينقص، أو الخصم الغائب يتشال فالإجمالي يزيد. الاتنين بيغيّروا
+    // المبلغ اللي دفعه العميل، فالدالة بترجّع `null` واللي بيكتب بيقول للمستخدم إن الرقم مش مقاس.
+    expect(orderAmount({ unitPrice: 1000, quantity: 1, shipping: null, discount: 0, fee: 0 })).toBeNull();
+    expect(orderAmount({ unitPrice: 1000, quantity: 1, shipping: 50, discount: null, fee: 0 })).toBeNull();
   });
 });
 

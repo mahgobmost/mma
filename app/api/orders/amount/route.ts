@@ -121,7 +121,8 @@ export async function POST(request: Request) {
   // fee that was charged are money the customer and the shop already agreed on, and recomputing without
   // them changed the price of the order while the merchant was fixing a quantity.
   const shipping = current.shipping; // null = the delivery was never recorded, which is not «free»
-  const discount = current.discount ?? 0;
+  // الخصم الغائب «مش معروف» مش صفر: الكتابة بصفر بتشيل خصم موجود من الإجمالي.
+  const discount = current.discount;
 
   const wasQty = current.quantity ?? bundleQuantity(current.bundle);
   const wasUnit = current.unit_price;
@@ -129,7 +130,9 @@ export async function POST(request: Request) {
   // The fee has no column of its own — it lives inside the recorded total. `recordedFee` reads it back
   // from the numbers the row carries instead of assuming zero, so a quantity change does not quietly
   // refund the courier's cash fee.
-  const fee = recordedFee({ total: current.total === null ? null : Number(current.total), wasQuantity: wasQty, wasUnitPrice: wasUnit, shipping, discount });
+  // رسوم التحصيل بتتقرا من الفرق بين الإجمالي وأجزائه؛ الخصم الغائب هنا صفر **للقراءة بس** (بنتحقق من
+  // النتيجة بـ`fee === null`)، والكتابة نفسها بتوقف لو الخصم أو الشحن مش معروف.
+  const fee = recordedFee({ total: current.total === null ? null : Number(current.total), wasQuantity: wasQty, wasUnitPrice: wasUnit, shipping, discount: discount ?? 0 });
   // The fee could not be read off the row, so the total cannot be rebuilt without either inventing a fee
   // or dropping one. Neither is allowed: the edit stops here and says what is wrong with the row.
   if (fee === null) {
@@ -140,6 +143,13 @@ export async function POST(request: Request) {
     );
   }
   const total = orderAmount({ unitPrice, quantity, shipping, discount, fee });
+  if (total === null) {
+    return fail(
+      400,
+      "parts_unknown",
+      "الشحن أو الخصم مش مسجّل على الأوردر — من غيرهم الإجمالي مش معروف، والحساب بصفر بيغيّر المبلغ اللي دفعه العميل. سجّل الناقص الأول وبعدين عدّل الكمية.",
+    );
+  }
   const oldBundle = (current.bundle ?? "").trim();
   const product = oldBundle.replace(/\s*[×x]\s*\d+\s*$/u, "").trim();
   const bundle = product ? `${product} × ${quantity}` : `${quantity} عبوة`;
@@ -164,7 +174,7 @@ export async function POST(request: Request) {
   if (wasQty === null) changes.push(`الكمية اتسجلت ${quantity}`);
   else if (wasQty !== quantity) changes.push(`الكمية من ${wasQty} إلى ${quantity}`);
   if (shipping === null) changes.push("الشحن مش مسجّل، فالإجمالي من غير شحن");
-  if (discount > 0) changes.push(`الخصم المسجّل ${egp(discount)} فضل مطروح`);
+  if (discount !== null && discount > 0) changes.push(`الخصم المسجّل ${egp(discount)} فضل مطروح`);
   if (fee > 0) changes.push(`رسوم التحصيل ${egp(fee)} فضلت محسوبة`);
   changes.push(`الإجمالي من ${current.total === null ? "مش مسجل" : egp(current.total)} إلى ${egp(total)}`);
   if (hasLines) changes.push("بنود الأوردر زي ما هي — التعديل على الإجمالي والكمية بس");

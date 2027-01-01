@@ -273,7 +273,9 @@ export async function GET(request: Request) {
       lost,
       // A rate over nothing is not zero percent — it is nothing, and the screen says so.
       lostRate: rows.length ? lost / rows.length : null,
-      revenue: placed.value ?? 0,
+      // «مفيش أوردر» مش «صفر جنيه»: القيمة الغائبة تفضل `null` والشاشة تقول «مش مقاس». كان `?? 0` بيطبع
+      // 0 ج.م جنب `netCollected: null` في نفس الكارت — الشاشة كانت بتناقض نفسها.
+      revenue: placed.value,
       // An average of no orders has no value either.
       average: average.value,
       shipping: shipTotals.total,
@@ -281,9 +283,9 @@ export async function GET(request: Request) {
       // zero is a lie about money.
       shippingOrders: shipTotals.orders,
       shippingMissing: shipTotals.missing,
-      deliveredRevenue: collected.value ?? 0,
+      deliveredRevenue: collected.value,
       // What came in, what went back, and what stayed — the same three parts every other screen prints.
-      refunded: refunds?.value ?? 0,
+      refunded: refunds === null ? null : refunds.value,
       refundUnmeasured: refunds?.unmeasured ?? 0,
       netCollected: refunds === null ? null : netOfRefunds(collected.value, refunds.value),
       refundsUnknown: refunds === null,
