@@ -178,7 +178,7 @@ function BrandBrain() {
 
   return (
     <AuthGuard>
-      <Shell title={project ? `البراند برين — ${project.product_name}` : "البراند برين"}>
+      <Shell title="البراند برين">
         <PageHeader
           eyebrow="البراند"
           title={project ? project.product_name : "البراند برين"}
@@ -238,19 +238,6 @@ function BrandBrain() {
             </Card>
           ) : (
             <>
-              <Card title="الاكتمال" description="الرقم الكبير هو نسبة الحقول اللي حد يقدر يجاوبها النهارده — الباقي مستني نتايج حملات حقيقية.">
-                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
-                  <Metric label="الاكتمال (اللي يتعبّى دلوقتي)" value={`${toArabicDigits(String(stats.fillablePct))}%`} />
-                  <Metric label="مكتمل من القابل للتعبئة" value={ratioText(stats.fillableDone, stats.fillableTotal)} />
-                  <Metric label="بيستنى بيانات حملات" value={toArabicDigits(String(stats.waitsForCampaign))} />
-                  <Metric label="الاكتمال الكلي" value={ratioText(stats.done, stats.total)} />
-                </div>
-                <div style={{ marginTop: "var(--space-3)" }}>
-                  <Button kind="secondary" onClick={() => setOnlyMissing((v) => !v)}>
-                    {onlyMissing ? "اعرض كل الحقول" : `اعرض الناقص بس (${toArabicDigits(String(missingCount))})`}
-                  </Button>
-                </div>
-              </Card>
 
               {visibleSections.length === 0 ? (
                 <Card>
@@ -305,6 +292,22 @@ function BrandBrain() {
                   );
                 })
               )}
+
+              {/* الاكتمال بعد الحقول، مش قبلها: اللي فاتح الشاشة عايز يكتب مش يقرا ملخص.
+                  على الموبايل الكارت ده كان بياخد شاشتين قبل أول حقل. */}
+              <Card title="الاكتمال" description="الرقم الكبير هو نسبة الحقول اللي حد يقدر يجاوبها النهارده — الباقي مستني نتايج حملات حقيقية.">
+                <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", minWidth: 0 }}>
+                  <Metric label="الاكتمال (اللي يتعبّى دلوقتي)" value={`${toArabicDigits(String(stats.fillablePct))}%`} />
+                  <Metric label="مكتمل من القابل للتعبئة" value={ratioText(stats.fillableDone, stats.fillableTotal)} />
+                  <Metric label="بيستنى بيانات حملات" value={toArabicDigits(String(stats.waitsForCampaign))} />
+                  <Metric label="الاكتمال الكلي" value={ratioText(stats.done, stats.total)} />
+                </div>
+                <div style={{ marginTop: "var(--space-3)" }}>
+                  <Button kind="secondary" onClick={() => setOnlyMissing((v) => !v)}>
+                    {onlyMissing ? "اعرض كل الحقول" : `اعرض الناقص بس (${toArabicDigits(String(missingCount))})`}
+                  </Button>
+                </div>
+              </Card>
             </>
           )}
         </div>
