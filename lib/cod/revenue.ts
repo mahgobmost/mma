@@ -83,9 +83,45 @@ export function countsAsLost(order: { status: string | null | undefined; id?: st
 export type RevenueOrder = {
   status: string;
   total: number | null;
+  /** `landing_orders.payment_status` — الفلوس اتحصّلت ولا لأ. */
+  payment_status?: string | null;
   /** The cash written down when it was handed over, when someone wrote it down. */
   collected?: number | null;
 };
+
+/**
+ * هل فلوس الأوردر ده بقت في إيد التاجر؟
+ *
+ * **قاعدة واحدة:** `payment_status = 'paid'`. حالة الشحنة (`delivered`) مابتحددهاش: صف على الحي كان
+ * `delivered` و`unpaid`، والداشبورد كان بيقوله «متحصّل 414» وهو لسه في الشارع. وكل شغلنا دفع عند
+ * الاستلام — يعني كل أوردر متسلّم كان بيتحسب فلوس في الإيد وهو مع المندوب.
+ */
+export function isPaid(order: { payment_status?: string | null }): boolean {
+  return normalizePaymentState(String(order.payment_status ?? "")).trim().toLowerCase() === "paid";
+}
+
+/**
+ * الفلوس اللي **مع المندوب**: الأوردر اتسلّم واتحصّل من العميل، ولسه ماتسوّاش مع التاجر.
+ *
+ * رقم لوحده، مش «متحصّل» ومش صفر. التاجر لازم يعرف فين فلوسه: في إيده، ولا في شنطة المندوب.
+ */
+export function withCourierRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number } {
+  const rows = orders.filter((order) => isCollectedStatus(order.status) && !isPaid(order));
+  return { ...sumTotals(rows), orders: rows.length };
+}
+
+/** المبلغ المحصّل فعلًا: مدفوع بس. المبلغ المسجّل وقت التحصيل لو موجود، وإلا الإجمالي. */
+export function paidAmountOf(order: RevenueOrder): number | null {
+  if (!isPaid(order)) return null;
+  if (typeof order.collected === "number" && Number.isFinite(order.collected)) return order.collected;
+  return typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
+}
+
+/** إجمالي المحصّل فعلًا عبر الأوردرات — مدفوع بس، مفيش حالة شحنة بتدخل فيه. */
+export function paidRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number } {
+  const rows = orders.filter((order) => isPaid(order));
+  return { ...sumTotals(rows, paidAmountOf), orders: rows.length };
+}
 
 export type RevenueSum = {
   /** Null when no order carries a usable value — a sum of nothing is not zero. */

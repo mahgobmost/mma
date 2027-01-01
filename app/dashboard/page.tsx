@@ -12,7 +12,7 @@ import { EMPTY_STORE_PATH, nextStoreStep, readStorePath, storePathDone, storeSte
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
-import { collectedAmountOf, isCollectedStatus, isLostStatus, netCollected } from "@/lib/cod/revenue";
+import { collectedAmountOf, isCollectedStatus, isLostStatus, isPaid, netCollected, paidRevenue, withCourierRevenue } from "@/lib/cod/revenue";
 import { salesTotals } from "@/lib/dashboard/sales";
 
 /** A single number with its name above it and one line of context under it. */
@@ -58,6 +58,7 @@ type Order = {
   total?: number | null;
   /** What the courier actually handed over, when it was written down. */
   cod_collected?: number | null;
+  payment_status?: string | null;
 };
 
 const DASH = "—";
@@ -129,7 +130,7 @@ export default function DashboardPage() {
         const since = new Date(Date.now() - days * 86400000).toISOString();
         const { data, error: readError } = await client
           .from("landing_orders")
-          .select("id,landing_id,name,phone,governorate,bundle,status,created_at,total,cod_collected")
+          .select("id,landing_id,name,phone,governorate,bundle,status,payment_status,created_at,total,cod_collected")
           .eq("workspace_id", workspace.id)
           .gte("created_at", since)
           .order("created_at", { ascending: false })
@@ -180,11 +181,13 @@ export default function DashboardPage() {
     // counts here exactly as it counts on the reports.
     // The recorded collection when there is one, the order's total when there is not: the card and the
     // COD screen read the same number for the same order.
-    const collected = orders.reduce((sum, order) => {
-      if (!isCollectedStatus(order.status)) return sum;
-      return sum + (collectedAmountOf({ status: order.status, total: order.total ?? null, collected: order.cod_collected ?? null }) ?? 0);
-    }, 0);
-    const collectedCount = orders.filter((order) => isCollectedStatus(order.status)).length;
+    // «متحصّل» = مدفوع. التسليم بيقول إن الشحنة وصلت، مش إن الكوريير حصّل ولا إن الفلوس اتسوّت.
+    const paid = paidRevenue(orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })));
+    // وفلوس مع المندوب رقم لوحده: اتسلّم واتحصّل، ولسه ماتسوّاش.
+    const withCourier = withCourierRevenue(
+      orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })),
+    );
+    const collectedCount = paid.orders;
     const today = orders.filter((order) => new Date(order.created_at).toDateString() === new Date().toDateString()).length;
     // A manual order (taken on the phone, no landing page behind it) has a null landing_id. It used to
     // land in one bucket keyed «—», so the card counted 1 landing while /pages said 0 and the table
@@ -196,8 +199,10 @@ export default function DashboardPage() {
     return {
       count: orders.length,
       sales,
-      collected: money.net ?? collected,
-      collectedGross: money.collected ?? collected,
+      collected: paid.value,
+      collectedGross: paid.value,
+      withCourier: withCourier.value,
+      withCourierOrders: withCourier.orders,
       refunded: money.refunded,
       collectedCount,
       today,
@@ -414,7 +419,7 @@ export default function DashboardPage() {
               <Stat
                 label="متحصّل فعلًا"
                 value={stats ? money(stats.collected) : DASH}
-                note={stats ? `${stats.collectedCount} أوردر متسلّم · اتحصّل ${money(stats.collectedGross)} · مردود ${money(stats.refunded)}` : undefined}
+                note={stats ? `${money(stats.collectedGross)} محصّل من ${stats.collectedCount} أوردر · ${money(stats.withCourier)} مع المندوب (${stats.withCourierOrders} أوردر) · مردود ${money(stats.refunded)}` : undefined}
               />
               <Stat
                 label="متوسط الأوردر"
