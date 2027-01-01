@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { dueSchedules, jobFromSchedule, nextRunAfter, type Schedule } from "../../../../lib/jobs/schedule";
-import { authorized } from "../../../../lib/gateway/cron-auth";
+import { authorized, internalCron } from "../../../../lib/gateway/cron-auth";
 import { serviceKey } from "../../../../lib/exports/store";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   // The cron proves itself with the shared secret; a person proves it with a session. See the same
   // branch in /api/jobs/tick for why the cron path reads with the service key.
   const auth = request.headers.get("authorization") ?? "";
-  const cron = authorized(auth, process.env.CRON_SECRET);
+  const cron = internalCron(request) ? { ok: true, reason: null } : authorized(auth, process.env.CRON_SECRET);
   let sb;
   if (cron.ok) {
     const key = serviceKey();

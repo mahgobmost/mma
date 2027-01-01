@@ -6,7 +6,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { authorized } from "../../../../lib/gateway/cron-auth";
+import { authorized, internalCron } from "../../../../lib/gateway/cron-auth";
 import { serviceKey } from "../../../../lib/exports/store";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
 
   const auth = request.headers.get("authorization") ?? "";
-  if (!authorized(auth, process.env.CRON_SECRET).ok) {
+  if (!internalCron(request) && !authorized(auth, process.env.CRON_SECRET).ok) {
     return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
   }
   const key = serviceKey();

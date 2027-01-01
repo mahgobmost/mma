@@ -7,10 +7,13 @@
 // and a failed run sat in the queue until it was looked at. Cloudflare's cron trigger is the missing
 // driver; this file is the only place it can be attached, because the generated handler has no room
 // for a second export.
+//
+// The cron used to call back over HTTP with a shared secret. That made a clock need a network hop and a
+// secret to do work it was already inside the Worker to do — and when the secret was not set, the whole
+// queue stopped in silence while the screens said «بيتجهّز». The cron now calls the app's own handler
+// in the same isolate: no hostname, no subrequest, no secret. The routes still accept the secret when it
+// is set, for a person testing a tick by hand.
 import app from "./.open-next/worker.js";
-
-/** Where the cron calls back into. A Worker fetching its own hostname is an ordinary subrequest. */
-const ORIGIN = "https://mma.mahgobmost.workers.dev";
 
 /** The weekly trigger, matching `triggers.crons` in wrangler.jsonc. */
 const WEEKLY_CRON = "0 3 * * SUN";
@@ -21,12 +24,24 @@ const DAILY_CRON = "0 4 * * *";
 /** Jobs one cron may take off the queue. One tick runs one job, and a job can call a model. */
 const TICKS = 6;
 
-async function post(path, key) {
-  const response = await fetch(`${ORIGIN}${path}`, {
+/**
+ * The marker that says «this request is the Worker's own».
+ *
+ * It is not authentication: every request that arrives from the network has this header removed before
+ * the app sees it, so the only request carrying it is the one this file made.
+ */
+const INTERNAL = "x-mma-internal";
+
+/** A name that resolves to nothing: the call never leaves the isolate, so there is no host to reach. */
+const INTERNAL_ORIGIN = "https://internal.invalid";
+
+async function callInternal(path, env, ctx) {
+  const request = new Request(`${INTERNAL_ORIGIN}${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: { [INTERNAL]: "1", "content-type": "application/json" },
     body: "{}",
   });
+  const response = await app.fetch(request, env, ctx);
   const text = await response.text();
   try {
     return { status: response.status, body: JSON.parse(text) };
@@ -36,49 +51,46 @@ async function post(path, key) {
 }
 
 export default {
-  fetch: app.fetch,
+  async fetch(request, env, ctx) {
+    // A request from the network never carries the internal marker in: if it is there, it was sent by
+    // someone hoping to look like the cron, and it is dropped before the app can read it.
+    if (request.headers.has(INTERNAL)) {
+      const headers = new Headers(request.headers);
+      headers.delete(INTERNAL);
+      return app.fetch(new Request(request, { headers }), env, ctx);
+    }
+    return app.fetch(request, env, ctx);
+  },
 
   async scheduled(event, env, ctx) {
-    // The tick reads across every workspace, so it needs the key that is allowed to: the anon key
-    // sees one workspace's rows and would quietly do nothing. Without it the cron says so in the
-    // log rather than pretending it ran.
-    // The cron proves itself with a shared secret, not by claiming to be Cloudflare: a header anyone
-    // can set is not authentication. The route compares it in constant time and reads with the service
-    // key, so nothing secret is ever sent from here except this one value.
-    const key = (env.CRON_SECRET ?? "").trim();
-    if (key.length < 16) {
-      console.error("[cron] CRON_SECRET is not set (or shorter than 16 characters); nothing was ticked");
-      return;
-    }
-
     const run = (async () => {
       const started = new Date().toISOString();
 
-      // The weekly jobs run on their own trigger, not every five minutes: re-checking every stored
-      // copy is real work against the model-free guard, and doing it 288 times a day would spend the
-      // Worker's budget on the same rows. `event.cron` is what the trigger fired, so the branch is on
-      // the schedule itself and not on a guess about the clock.
+      // The weekly and daily jobs run on their own trigger, not every five minutes: re-checking every
+      // stored copy is real work against the model-free guard, and doing it 288 times a day would spend
+      // the Worker's budget on the same rows. `event.cron` is what the trigger fired, so the branch is
+      // on the schedule itself and not on a guess about the clock.
       if (event.cron === DAILY_CRON) {
-        const retention = await post("/api/jobs/retention", key);
+        const retention = await callInternal("/api/jobs/retention", env, ctx);
         const body = retention.body && typeof retention.body === "object" ? retention.body : {};
         console.log(`[cron] ${started} daily retention status=${retention.status} ok=${body.ok ?? "?"} ${body.message ?? ""}`);
         return;
       }
 
       if (event.cron === WEEKLY_CRON) {
-        const audit = await post("/api/copy/audit", key);
+        const audit = await callInternal("/api/copy/audit", env, ctx);
         const body = audit.body && typeof audit.body === "object" ? audit.body : {};
         console.log(`[cron] ${started} weekly copy audit status=${audit.status} ok=${body.ok ?? "?"} checked=${body.checked ?? "?"} message=${body.message ?? ""}`);
         return;
       }
 
-      const schedules = await post("/api/schedules/tick", key);
+      const schedules = await callInternal("/api/schedules/tick", env, ctx);
       const fired = schedules.body && typeof schedules.body === "object" ? schedules.body.fired?.length ?? 0 : 0;
 
       let ran = 0;
       let last = null;
       for (let i = 0; i < TICKS; i += 1) {
-        last = await post("/api/jobs/tick", key);
+        last = await callInternal("/api/jobs/tick", env, ctx);
         const body = last.body;
         if (!body || typeof body !== "object" || !body.ran) break;
         ran += 1;

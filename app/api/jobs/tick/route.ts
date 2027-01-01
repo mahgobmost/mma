@@ -13,7 +13,7 @@ import { dispatchPending } from "../../../../lib/push/dispatch";
 import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
 import { buildExport, serialise } from "../../../../lib/exports/pack";
 import { exportEnabled, exportKey, serviceKey, signExport, storeExport } from "../../../../lib/exports/store";
-import { authorized } from "../../../../lib/gateway/cron-auth";
+import { authorized, internalCron } from "../../../../lib/gateway/cron-auth";
 import { SALES_CSV_HEADER, salesCsvCell, salesCsvCells, type SalesCsvRow } from "../../../../lib/reports/sales-csv";
 import { loadSalesRefunds, type RefundReader } from "../../../../lib/reports/sales-refunds";
 import {
@@ -378,7 +378,8 @@ export async function POST(request: Request) {
   // reads with the service key, because a tick acts across every workspace and a user token only ever
   // sees one. A request that carries neither is refused.
   const auth = request.headers.get("authorization") ?? "";
-  const cron = authorized(auth, process.env.CRON_SECRET);
+  // الكرون بيوصل من نفس العملية بهيدر داخلي (مش من الشبكة)، أو من برّه بالسر لو السر متظبط.
+  const cron = internalCron(request) ? { ok: true, reason: null } : authorized(auth, process.env.CRON_SECRET);
   let sb: SupabaseClient;
   if (cron.ok) {
     const key = serviceKey();
