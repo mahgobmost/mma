@@ -20,6 +20,7 @@ import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { retryMessage } from "../../../lib/runs/retry-reason";
+import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
@@ -145,7 +146,7 @@ export async function POST(request: Request) {
 
   // The brain this run reads. A stage gets the fields the brain has; an empty brain is refused by name
   // rather than producing twenty stages of guesses.
-  const brain = await sb.from("brand_brain_fields").select("section_key,field_key,value,tag,source,confidence").eq("project_id", projectId).is("deleted_at", null).limit(500);
+  const brain = await sb.from("brand_brain_fields").select("section_key,field_key,value,tag,source,confidence,author").eq("project_id", projectId).is("deleted_at", null).limit(500);
   if (brain.error) {
     return NextResponse.json({ ok: false, code: "brain_read_failed", message: "مقدرناش نقرا البراند برين — جرّب تاني." }, { status: 500 });
   }
@@ -272,6 +273,16 @@ export async function POST(request: Request) {
   }
 
   const done: Array<{ stageNo: number; agentKey: string; status: string; score: number | null }> = [];
+  // البراند برين اللي المراحل بتكتب فيه: بيتقرا مرة، وبيتحدّث في الذاكرة بعد كل كتابة، فالمرحلة اللي
+  // بعدها بتشوف اللي قبلها. والاقتراحات بترجع في الرد بدل ما تتكتب فوق قيمة موجودة.
+  const brainRows: BrainRow[] = ((brain.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string | null; author: string | null }>).map((row) => ({
+    section_key: row.section_key,
+    field_key: row.field_key,
+    value: row.value,
+    tag: row.tag,
+    author: row.author,
+  }));
+  const brainSuggestions: BrainSuggestion[] = [];
   let failure: { agentKey: string; message: string } | null = null;
 
   for (const [index, agentKey] of order.entries()) {
@@ -350,6 +361,40 @@ export async function POST(request: Request) {
         failure = { agentKey, message: writeFailure("مخرجات المرحلة ماتسجلتش", stored.error) };
         break;
       }
+      // تطبيق `brand_brain_updates`: المخرج بيقول البراند برين المفروض يتحدّث بإيه، ومحدش كان بيطبّق —
+      // فالمعرفة بتتكتب على الأرض والتاجر بيدخل يكتب بإيده اللي النظام لقاه. الحقل الفاضي بيتكتب؛
+      // الحقل اللي فيه قيمة (أو مكتوب بإيد المستخدم) بيتسجل اقتراح، مش بيتكتب فوقه.
+      const plan = planBrainWrites(
+        (output.brand_brain_updates ?? []) as Array<{ field?: unknown; value?: unknown; tag?: unknown; source?: unknown }>,
+        brainRows,
+      );
+      for (const write of plan.writes) {
+        const applied = await sb.rpc("bb_write", {
+          p_project: projectId,
+          p_section: write.section,
+          p_field: write.key,
+          p_item: "default",
+          p_value: write.value,
+          p_tag: write.tag,
+          p_source: write.source,
+          p_confidence: null,
+          p_reason: `تشغيل المرحلة ${stageNo} (${agentKey})`,
+          p_author: "agent",
+        });
+        if (applied.error) {
+          // القاعدة رفضت (ترقية وسم محتاجة موافقة، أو صلاحية) — الاقتراح بيتسجل بدل ما المرحلة تفشل.
+          brainSuggestions.push({
+            field: `${write.section}.${write.key}`,
+            current: "",
+            proposed: String(write.value ?? "").slice(0, 120),
+            why: `القاعدة رفضت الكتابة: ${applied.error.message}`,
+          });
+          continue;
+        }
+        brainRows.push({ section_key: write.section, field_key: write.key, value: write.value, tag: write.tag, author: "agent" });
+      }
+      brainSuggestions.push(...plan.suggestions);
+
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
       done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent) });
       continue;
@@ -394,5 +439,5 @@ export async function POST(request: Request) {
   if (!(finished.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_closed", message: "التشغيل خلص مراحله بس حالته ماتكتبتش — جرّب تحديث الصفحة وكلّمنا لو فضل «شغال».", runId, stages: done }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, runId, stages: done, count: done.length, stagesPlanned: order.length });
+  return NextResponse.json({ ok: true, runId, stages: done, count: done.length, stagesPlanned: order.length, brainSuggestions });
 }
