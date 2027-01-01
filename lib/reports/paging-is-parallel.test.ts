@@ -37,6 +37,22 @@ describe("قراية الدفاتر بموجة", () => {
     expect(width!).toBeLessThanOrEqual(6);
   });
 
+  it("inventory بيقرا منتجاته وخياراته وحركته بموجة", () => {
+    const route = source("app/api/reports/inventory/route.ts");
+    const width = parallelValue(route, "PARALLEL_PAGES");
+    expect(width).not.toBeNull();
+    expect(width!).toBeGreaterThan(1);
+    expect(width!).toBeLessThanOrEqual(6);
+    // كل قراية بتمر على readAllRows — مفيش لوب صفحة بالتسلسل فاضل.
+    expect(route).toMatch(/readAllRows<Product>/);
+    expect(route).toMatch(/readAllRows<Variant>/);
+    expect(route).toMatch(/readAllRows<Move>/);
+    expect(route).not.toMatch(/for \(let page = 0; page < MAX_PAGES/);
+    const screen = source("app/inventory/page.tsx");
+    const waves = screen.match(/readAllRows<[A-Za-z]+>\([\s\S]{0,400}?1000,\s*100,\s*4,/g) ?? [];
+    expect(waves.length).toBe(2);
+  });
+
   it("readAllRows بيحفظ ترتيب الصفحات", () => {
     // الترتيب مش تفصيلة: تقرير بيتجمّع بترتيب مختلف بيدي صفوف صح ومجموع غلط لو الكود بيعتمد على
     // ترتيب الوصول. الاختبار هنا على المصدر نفسه، والاختبارات السلوكية في `lib/inventory/read-all.test.ts`.

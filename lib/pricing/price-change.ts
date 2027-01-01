@@ -22,6 +22,11 @@ export type PriceChangeInput = {
 
 export type PriceChangeDecision = {
   needsApproval: boolean;
+  /**
+   * الحد متظبط ولا لأ. `unset` مش «مسموح»: التغيير بينزل لأن مفيش حد، والشاشة بتقول إن الحد مش متظبط
+   * عشان اللي بيقرا يعرف إن المراجعة مش شغالة — بدل ما يفتكر إن التغيير عدّى مراجعة.
+   */
+  thresholdState: "set" | "unset";
   /** الفرق المطلق بين السعرين — الرقم اللي الحد بيتقارن بيه. */
   change: number;
   /** جملة الشاشة: ليه وقف، أو ليه عدّى. */
@@ -40,23 +45,30 @@ const round = (value: number) => Math.round(value * 100) / 100;
  */
 export function needsApproval(input: PriceChangeInput): PriceChangeDecision {
   const change = input.oldPrice === null ? 0 : round(Math.abs(input.newPrice - input.oldPrice));
+  const thresholdState = input.threshold === null ? ("unset" as const) : ("set" as const);
   if (input.oldPrice === null) {
-    return { needsApproval: false, change, reason: "منتج جديد — مفيش سعر قديم يتغيّر" };
+    return { needsApproval: false, thresholdState, change, reason: "منتج جديد — مفيش سعر قديم يتغيّر" };
   }
   if (change === 0) {
-    return { needsApproval: false, change, reason: "السعر زي ما هو" };
+    return { needsApproval: false, thresholdState, change, reason: "السعر زي ما هو" };
   }
   if (input.threshold === null) {
-    return { needsApproval: false, change, reason: "مفيش حد تغيير مسجّل للمساحة، فالتغيير بيعدّي" };
+    return {
+      needsApproval: false,
+      thresholdState,
+      change,
+      reason: "مفيش حد تغيير متظبط للمساحة — التغيير نزل من غير مراجعة. اضبط الحد لو عايز تغيير كبير يقف لحد تاني.",
+    };
   }
   if (change > input.threshold) {
     return {
       needsApproval: true,
+      thresholdState,
       change,
       reason: `التغيير ${change} أكبر من الحد المسجّل ${input.threshold} — محتاج اعتماد حد تاني قبل ما ينزل`,
     };
   }
-  return { needsApproval: false, change, reason: `التغيير ${change} في حدود ${input.threshold}` };
+  return { needsApproval: false, thresholdState, change, reason: `التغيير ${change} في حدود ${input.threshold}` };
 }
 
 export type DecideProblem = { ok: false; code: string; message: string } | { ok: true };

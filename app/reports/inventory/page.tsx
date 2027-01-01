@@ -5,6 +5,7 @@
 // الشاشة بتفصلهم في كارتين بدل ما تخلطهم، و«غير متتبَّع» مش صفر — بيعدّ لوحده ومش داخل في إجمالي القطع.
 // الأرقام لاتينية بفواصل، والقيمة بالتكلفة، والصنف اللي مالوش تكلفة بيتقال عليه إن قيمته ناقصة.
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { coverageParts } from "@/lib/reports/coverage";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -20,6 +21,8 @@ type ProductMove = { key: string; label: string; inQty: number; outQty: number }
 type StockRow = { key: string; label: string; total: number | null; threshold?: number };
 type Totals = {
   products: number;
+  /** الخيارات اللي اتقرت فعلًا — التغطية بتقارن ده بـ`db.variants`، مش بـ«متتبَّع». */
+  variants: number;
   tracked: number;
   untracked: number;
   pieces: number;
@@ -45,6 +48,8 @@ type Report = {
   capped: boolean;
   /** الكتالوج: اللي اتقرا من كام، وهل القراية وقفت عند السقف. */
   catalogue?: { read: number; total: number | null; capped: boolean };
+  /** مقامات الدفاتر التانية: كل خيار وكل حركة في القاعدة. Null = العدّ فشل. */
+  db?: { variants: number | null; moves: number | null };
   totals: Totals;
   reasons: Reason[];
   byProduct: ProductMove[];
@@ -199,6 +204,16 @@ function ReportView() {
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
         {downloaded ? <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{downloaded}</div> : null}
+        {report ? (
+          <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+            {coverageParts([
+              { label: "منتجات", scanned: report.catalogue?.read ?? report.totals.products, total: report.catalogue?.total ?? null },
+              // التغطية: المقروء مقابل الموجود. «متتبَّع» مش نقص في القراية، وخلطهم بيكدب على الشاشة.
+              { label: "خيارات", scanned: report.totals.variants, total: report.db?.variants ?? null },
+              { label: "حركة", scanned: report.totals.moves, total: report.db?.moves ?? null },
+            ]).text}
+          </div>
+        ) : null}
         {report?.catalogue?.capped ? (
           <Banner sticky tone="warning" title="الكتالوج مش كامل">
             قيمة المخزون اتحسبت على {report.catalogue.read.toLocaleString("en-US")} من{" "}

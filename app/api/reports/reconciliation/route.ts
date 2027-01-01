@@ -276,6 +276,28 @@ export async function GET(request: Request) {
     },
   ];
 
+  // على قد إيه من الداتا للدفترين التانيين: المرتجعات والكوبونات. الأوردرات مقامها فوق (`periodOrders`).
+  // الشاشة دي وظيفتها تكشف فرق — لو هي نفسها بتقرا جزء من الدفتر، بتبلّغ عن فرق مش موجود وتسكت عن
+  // فرق موجود. `null` = العدّ فشل، وده «مش عارفين» مش صفر.
+  const [returnCount, couponCount] = await Promise.all([
+    sb
+      .from("store_returns")
+      .select("id,landing_orders!inner(created_at)", { count: "exact", head: true })
+      .eq("workspace_id", workspace.id)
+      .gte("landing_orders.created_at", from.toISOString())
+      .lt("landing_orders.created_at", until.toISOString()),
+    sb
+      .from("coupon_redemptions")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspace.id)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString()),
+  ]);
+  const db = {
+    returns: returnCount.error ? null : (returnCount.count ?? null),
+    coupons: couponCount.error ? null : (couponCount.count ?? null),
+  };
+
   return NextResponse.json({
     ok: true,
     workspace: { id: workspace.id, source: resolved.source },
@@ -283,6 +305,8 @@ export async function GET(request: Request) {
     to: dayKey(toRaw),
     capped,
     periodOrders,
+    // مقامات المرتجعات والكوبونات. الأوردرات في `periodOrders`.
+    db,
     orders: {
       count: orders.length,
       total: allTotal,

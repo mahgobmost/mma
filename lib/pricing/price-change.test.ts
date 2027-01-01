@@ -65,4 +65,23 @@ describe("مين يعتمد", () => {
     expect(problem.ok).toBe(false);
     if (!problem.ok) expect(problem.code).toBe("no_user");
   });
+
+  it("الحد مش متظبط: التغيير بينزل، والحالة بتقول «مش متظبط» مش «مسموح»", () => {
+    // `null` مش صفر: الشاشة لازم تقول إن المراجعة مش شغالة، مش إن التغيير عدّى مراجعة.
+    const decision = needsApproval({ oldPrice: 100, newPrice: 900, threshold: null, requestedBy: "user-a" });
+    expect(decision.needsApproval).toBe(false);
+    expect(decision.thresholdState).toBe("unset");
+    expect(decision.reason).toContain("مفيش حد");
+  });
+
+  it("الحد متظبط: الحالة «set» في الحالتين (عدّى ولا وقف)", () => {
+    expect(needsApproval({ oldPrice: 100, newPrice: 150, threshold: 100, requestedBy: "u" }).thresholdState).toBe("set");
+    expect(needsApproval({ oldPrice: 100, newPrice: 400, threshold: 100, requestedBy: "u" }).thresholdState).toBe("set");
+  });
+
+  it("منتج جديد من غير سعر قديم: مفيش اعتماد حتى لو الحد متظبط", () => {
+    const decision = needsApproval({ oldPrice: null, newPrice: 5000, threshold: 10, requestedBy: "u" });
+    expect(decision.needsApproval).toBe(false);
+    expect(decision.thresholdState).toBe("set");
+  });
 });

@@ -68,11 +68,19 @@ export default function InventoryPage() {
       return;
     }
     const [p, v, m] = await Promise.all([
-      readAllRows<ProductRow>((from, to) =>
-        sb.from("store_products").select("id,name,stock,low_stock_at,active").is("deleted_at", null).eq("workspace_id", ws).order("name").range(from, to),
+      // بموجة: صفحة واحدة ورا التانية = رحلة كاملة للقاعدة لكل صفحة، والشاشة كانت بتاخد ١١.٥ ثانية.
+      readAllRows<ProductRow>(
+        (from, to) =>
+          sb.from("store_products").select("id,name,stock,low_stock_at,active").is("deleted_at", null).eq("workspace_id", ws).order("name").range(from, to),
+        1000,
+        100,
+        4,
       ),
-      readAllRows<VariantRow>((from, to) =>
-        sb.from("store_variants").select("id,product_id,label,stock").eq("workspace_id", ws).order("position").range(from, to),
+      readAllRows<VariantRow>(
+        (from, to) => sb.from("store_variants").select("id,product_id,label,stock").eq("workspace_id", ws).order("position").range(from, to),
+        1000,
+        100,
+        4,
       ),
       sb.from("stock_movements").select("id,variant_id,delta,reason,created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(60),
     ]);

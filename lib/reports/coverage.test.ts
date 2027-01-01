@@ -1,6 +1,6 @@
 // السطر اللي بيقول على قد إيه من الداتا اتحسب. الاختبارات دي بتمنع الرقم يبان كامل وهو مش كامل.
 import { describe, expect, it } from "vitest";
-import { coverageLine } from "./coverage";
+import { coverageLine, coverageParts } from "./coverage";
 
 describe("على قد إيه من الداتا", () => {
   it("قرا كل الصفوف: بيقول كله برقمه", () => {
@@ -39,5 +39,34 @@ describe("على قد إيه من الداتا", () => {
     const line = coverageLine(0, 0);
     expect(line.state).toBe("complete");
     expect(line.text).toContain("0");
+  });
+
+  it("أكتر من دفتر: كله لما التلاتة كاملين", () => {
+    const line = coverageParts([
+      { label: "منتجات", scanned: 600, total: 600 },
+      { label: "خيارات", scanned: 1500, total: 1500 },
+      { label: "حركة", scanned: 2400, total: 2400 },
+    ]);
+    expect(line.state).toBe("complete");
+    expect(line.text).toContain("1,500");
+  });
+
+  it("أكتر من دفتر: الجزئي بيتسمّى باسمه", () => {
+    const line = coverageParts([
+      { label: "منتجات", scanned: 600, total: 600 },
+      { label: "خيارات", scanned: 1000, total: 1500 },
+    ]);
+    expect(line.state).toBe("partial");
+    expect(line.text).toContain("خيارات 1,000 من 1,500");
+    expect(line.text).toContain("منتجات 600 من 600");
+  });
+
+  it("أكتر من دفتر: عدّ فشل بيتسمّى", () => {
+    const line = coverageParts([
+      { label: "منتجات", scanned: 600, total: null },
+      { label: "حركة", scanned: 100, total: 100 },
+    ]);
+    expect(line.state).toBe("unmeasured");
+    expect(line.text).toContain("منتجات");
   });
 });

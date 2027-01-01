@@ -38,3 +38,27 @@ export function coverageLine(scanned: number, dbOrders: number | null, unit = "�
     text: `على قد إيه من الداتا: القاعدة فيها ${n(dbOrders)} ${unit} في الفترة، والتقرير قرا ${n(scanned)} — الأرقام تحت على الجزء اللي اتقرا بس.`,
   };
 }
+
+export type CoveragePart = { label: string; scanned: number; total: number | null };
+
+/**
+ * نفس السطر لشاشة بتقرا أكتر من دفتر (المخزون: منتجات وخيارات وحركة). كل دفتر بيقول مقامه، والجزئي
+ * بيتسمّى باسمه — «خيارات 1,000 من 1,500» — عشان المستخدم يعرف أي رقم ناقص، مش إن فيه رقم ناقص وخلاص.
+ */
+export function coverageParts(parts: CoveragePart[]): Coverage {
+  const unknown = parts.filter((part) => part.total === null).map((part) => part.label);
+  const named = (part: CoveragePart) => `${part.label} ${n(part.scanned)} من ${n(part.total ?? 0)}`;
+  if (unknown.length) {
+    return {
+      state: "unmeasured",
+      text: `على قد إيه من الداتا: ${parts.map(named).join(" · ")}، ومقدرناش نعدّ ${unknown.join(" و")} في القاعدة — فمش عارفين دول كاملين ولا لأ.`,
+    };
+  }
+  if (parts.every((part) => part.scanned >= (part.total ?? 0))) {
+    return {
+      state: "complete",
+      text: `على قد إيه من الداتا: كله — ${parts.map((part) => `${part.label} ${n(part.total ?? 0)}`).join(" · ")}.`,
+    };
+  }
+  return { state: "partial", text: `على قد إيه من الداتا: ${parts.map(named).join(" · ")}.` };
+}

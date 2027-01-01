@@ -16,6 +16,7 @@
   "lib/landing/render-options.ts": 6,
   "lib/orders/amount.ts": 2,
   "lib/orders/customer-stats.ts": 2,
+  "lib/reports/coverage.ts": 3,
   "lib/reports/missing-not-zero.ts": 2,
   "lib/store/price.ts": 1
 }

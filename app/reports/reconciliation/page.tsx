@@ -4,6 +4,7 @@
 // مش تقرير مبيعات تاني: ده فحص إن الأوردرات والحسابات بيقولوا نفس الحكاية. الأرقام كلها من الخادم في
 // `/api/reports/reconciliation`، والفترة في الرابط زي باقي التقارير.
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { coverageParts } from "@/lib/reports/coverage";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
@@ -24,6 +25,8 @@ type Report = {
   capped: boolean;
   /** أوردرات الفترة كلها. null = العدد نفسه مش معروف. */
   periodOrders?: number | null;
+  /** مقامات الدفترين التانيين. Null = العدّ فشل. */
+  db?: { returns: number | null; coupons: number | null };
   orders: {
     count: number;
     total: number;
@@ -154,6 +157,15 @@ function ReconcileView() {
         </div>
 
         {state === "error" ? <Banner tone="error" title="المطابقة مقدرتش تتحسب">{error}</Banner> : null}
+        {report ? (
+          <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
+            {coverageParts([
+              { label: "أوردرات", scanned: report.orders.count, total: report.periodOrders ?? null },
+              { label: "مرتجعات", scanned: report.returns.count, total: report.db?.returns ?? null },
+              { label: "كوبونات", scanned: report.coupons.count, total: report.db?.coupons ?? null },
+            ]).text}
+          </div>
+        ) : null}
         {report?.capped ? (
           <Banner sticky tone="warning" title="مش كاملة">
             الأوردرات في الفترة أكتر من اللي المطابقة بتقراه في مرة — المطابقة على {report.orders.count.toLocaleString("en-US")} من{" "}

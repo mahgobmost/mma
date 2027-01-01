@@ -75,12 +75,17 @@ describe("الكشف", () => {
 
 // --- الأرقام المرجعية من وكيل القاعدة ------------------------------------------------------
 //
-// متجر `qa.store.complete`، العمولة صفر لأن 0328 مش متطبقة. المصدر:
-// `landing_orders.cod_collected` − `shipping_rates.price` (مساحة + محافظة).
-// الاختبار ده هو المطابقة: أي فرق = عيب، مش تقريب.
+// متجر `qa.store.complete`. المصدر: `landing_orders.cod_collected` − `shipping_rates.price`
+// (مساحة + محافظة). الاختبار ده هو المطابقة: أي فرق = عيب، مش تقريب.
+//
+// **العمولة هنا صفر لأنها مدخل اختبار، مش قراية من القاعدة.** الأرقام المرجعية دي بتعزل الشحن
+// والمرتجع، فبتفترض إن الشركة مش واخدة عمولة. العمولة الحقيقية بتيجي من `report_finance_settings`
+// (`0345`) وبتتكتب على الأوردر وقت التحصيل — ولو مش متظبطة الكشف بيقول «مش مقاس»، والاختبار اللي
+// تحت ده اللي بيحرس الحالة دي.
 describe("مطابقة الكشف بالأرقام المرجعية", () => {
   const rates = new Map<string, number | null>([["القاهرة", 50]]);
-  const zeroCommission = { cod_fee_percent: 0, cod_fee_fixed: 0 };
+  // صفر = «الشركة مش واخدة عمولة» في السيناريو المرجعي، مش «الإعداد مش متظبط».
+  const noCommission = { cod_fee_percent: 0, cod_fee_fixed: 0 };
   const reference: CarrierOrder[] = [
     { order_id: "36", status: "delivered", governorate: "القاهرة", collected: 100.49, recordedFee: 0 },
     { order_id: "46", status: "delivered", governorate: "القاهرة", collected: 643, recordedFee: 0 },
@@ -90,7 +95,7 @@ describe("مطابقة الكشف بالأرقام المرجعية", () => {
 
   it("المرتجع بيتشال من الصافي: ٧٤٣.٤٩ محصّل · ١٠٠ أجرة · ٦٤٣.٤٩ صافي، وأجرة المرتجعين ١٠٠ على التاجر", () => {
     // قرار صاحب النظام: الأوردر المرتجع مش من حق الشركة تتحاسب عليه، لكن شحنه اتدفع.
-    const statement = carrierStatement(reference, rates, zeroCommission);
+    const statement = carrierStatement(reference, rates, noCommission);
     expect(statement.totals.collected).toBe(743.49);
     expect(statement.totals.deliveryFee).toBe(100);
     expect(statement.totals.commission).toBe(0);
@@ -102,7 +107,7 @@ describe("مطابقة الكشف بالأرقام المرجعية", () => {
   });
 
   it("المتسلّم بالحرف زي المرجع، والمرتجع «مش مقاس» ومسجّل إنه رجع", () => {
-    const statement = carrierStatement(reference, rates, zeroCommission);
+    const statement = carrierStatement(reference, rates, noCommission);
     const row = (id: string) => statement.lines.find((line) => line.order_id === id);
     expect(row("36")?.netToShop).toBe(50.49);
     expect(row("46")?.netToShop).toBe(593);
@@ -114,7 +119,7 @@ describe("مطابقة الكشف بالأرقام المرجعية", () => {
   });
 
   it("بيسمّي التحصيل المتسجل على أوردر رجع بدل ما يخفيه", () => {
-    const statement = carrierStatement(reference, rates, zeroCommission);
+    const statement = carrierStatement(reference, rates, noCommission);
     expect(statement.totals.collectedOnReturn).toBe(2);
     expect(statement.totals.collectedOnReturnAmount).toBe(828);
   });

@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { dayStart } from "../../../../lib/reports/day-window";
 import { liveRows } from "@/lib/api/live-rows";
+import { readAllRows } from "@/lib/inventory/read-all";
 import { stockValue } from "@/lib/reports/missing-not-zero";
 import { roundMoney } from "@/lib/money/round";
 import { stockLevels } from "@/lib/inventory/levels";
@@ -25,6 +26,8 @@ export const dynamic = "force-dynamic";
 
 const PAGE = 500;
 const MAX_PAGES = 40;
+/** الصفحات اللي بتتقرا مع بعض. كل صفحة رحلة كاملة للقاعدة، والـWorker بيقطع الطلب بعد ثواني. */
+const PARALLEL_PAGES = 4;
 const MOVE_PAGE = 1000;
 const MOVE_MAX_PAGES = 20;
 
@@ -49,6 +52,18 @@ function fail(status: number, code: string, message: string) {
  * عن عمود مش موجود مش بيقول للتاجر حاجة، وبيبان كأنه هو اللي غلط. النص الخام بيروح للوج، والشاشة تقرا
  * جملة عربية، والكود بيفضل في الرد عشان اللي بيصلّح يلاقيه.
  */
+/**
+ * الصفحات **بموجة**: الصفحة الواحدة رحلة كاملة للقاعدة، و٤٠ صفحة بالتسلسل = ٤٠ رحلة — والـWorker
+ * بيقطع الطلب بعد ثواني (المقاس: ١١.٥ ثانية). readAllRows بيبعت الموجة مع بعض ويحفظ ترتيب الصفحة.
+ */
+function waveReader<T>(read: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message?: string } | null }>) {
+  return (from: number, to: number) =>
+    Promise.resolve(read(from, to)).then((result) => ({
+      data: result.data,
+      error: result.error ? { message: result.error.message ?? "" } : null,
+    }));
+}
+
 function refused(code: string, error: { message?: string } | null, message: string) {
   if (typeof console !== "undefined") console.error(`[inventory report] ${code}`, error?.message ?? "");
   return fail(400, code, message);
@@ -111,36 +126,37 @@ export async function GET(request: Request) {
   if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
   const workspaceId = resolved.id;
 
-  const products: Product[] = [];
+  // A deleted product is not part of the catalogue the report values. Its stock is still on the shelf,
+  // though, so it is counted on its own below rather than dropped in silence.
+  const productsRead = await readAllRows<Product>(
+    waveReader((from, to) =>
+      liveRows(
+        () =>
+          sb
+            .from("store_products")
+            .select("id,name,stock,low_stock_at,active")
+            .eq("workspace_id", workspaceId)
+            .is("deleted_at", null)
+            .order("name")
+            .range(from, to),
+        () =>
+          sb
+            .from("store_products")
+            .select("id,name,stock,low_stock_at,active")
+            .eq("workspace_id", workspaceId)
+            .order("name")
+            .range(from, to),
+      ),
+    ),
+    PAGE,
+    MAX_PAGES,
+    PARALLEL_PAGES,
+  );
+  if (productsRead.error) return refused("products_read_failed", { message: productsRead.error }, "مقدرناش نقرا منتجات المتجر.");
+  const products: Product[] = productsRead.rows;
   // Whether the catalogue stopped at the read ceiling. It matters for the export and nothing else: the
   // screen says «مش كاملة», but a file built on the same partial read said nothing at all.
-  let productsCapped = false;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    // A deleted product is not part of the catalogue the report values. Its stock is still on the shelf,
-    // though, so it is counted on its own below rather than dropped in silence.
-    const read = await liveRows(
-      () =>
-        sb
-          .from("store_products")
-          .select("id,name,stock,low_stock_at,active")
-          .eq("workspace_id", workspaceId)
-          .is("deleted_at", null)
-          .order("name")
-          .range(page * PAGE, page * PAGE + PAGE - 1),
-      () =>
-        sb
-          .from("store_products")
-          .select("id,name,stock,low_stock_at,active")
-          .eq("workspace_id", workspaceId)
-          .order("name")
-          .range(page * PAGE, page * PAGE + PAGE - 1),
-    );
-    if (read.error) return refused("products_read_failed", read.error, "مقدرناش نقرا منتجات المتجر.");
-    const batch = (read.data ?? []) as Product[];
-    products.push(...batch);
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) productsCapped = true;
-  }
+  const productsCapped = !productsRead.complete;
 
   // What left the catalogue but is still counted on the shelf. A number the merchant cannot see is a
   // number she cannot act on: deleted products with stock are counted, with how many pieces they hold.
@@ -157,31 +173,35 @@ export async function GET(request: Request) {
   const deletedWithStock = { products: 0, pieces: 0, capped: false };
   // سبب فشل قراءة الممسوح، لو فشلت — بيتقال في الرد بدل ما الرقم يبان كامل وهو مش كامل.
   let goneError: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const gone = await liveRows(
-      () =>
-        sb
-          .from("store_products")
-          .select("id,stock")
-          .eq("workspace_id", workspaceId)
-          .not("deleted_at", "is", null)
-          .order("name")
-          .range(page * PAGE, page * PAGE + PAGE - 1),
-      // No column yet means no deleted product to count — not a failed report.
-      () => sb.from("store_products").select("id,stock").limit(0),
-    );
-    // فشل قراءة المنتجات الممسوحة معناه «مفيش قطع متشالة» في السكوت — وهو رقم مخزون. بيتقال مع الرد.
-    if (gone.error) { goneError = gone.error.message; break; }
-    const batch = (gone.data ?? []) as Array<{ stock: number | null }>;
-    for (const row of batch) {
-      const count = typeof row.stock === "number" && row.stock > 0 ? row.stock : 0;
-      if (!count) continue;
-      deletedWithStock.products += 1;
-      deletedWithStock.pieces += count;
-    }
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) deletedWithStock.capped = true;
+  const goneRead = await readAllRows<{ stock: number | null }>(
+    waveReader((from, to) =>
+      liveRows(
+        () =>
+          sb
+            .from("store_products")
+            .select("id,stock")
+            .eq("workspace_id", workspaceId)
+            .not("deleted_at", "is", null)
+            .order("name")
+            .range(from, to),
+        // No column yet means no deleted product to count — not a failed report.
+        () => sb.from("store_products").select("id,stock").limit(0),
+      ),
+    ),
+    PAGE,
+    MAX_PAGES,
+    PARALLEL_PAGES,
+  );
+  // فشل قراءة المنتجات الممسوحة معناه «مفيش قطع متشالة» في السكوت — وهو رقم مخزون. بيتقال مع الرد.
+  if (goneRead.error) goneError = goneRead.error;
+  // اللي رجع بيتحسب، والباقي بيتقال إنه مش مقروء — مش صفر.
+  for (const row of goneRead.rows) {
+    const count = typeof row.stock === "number" && row.stock > 0 ? row.stock : 0;
+    if (!count) continue;
+    deletedWithStock.products += 1;
+    deletedWithStock.pieces += count;
   }
+  if (!goneRead.error && !goneRead.complete) deletedWithStock.capped = true;
 
   // الخيارات بتتقرا **بالمنتج** مش بالمساحة: خيار قديم من غير `workspace_id` كان بيتشال من القراية،
   // فالمنتج اللي ليه خيار متتبَّع (رصيد ٤) كان بيتحسب «٠ قطعة» و«مفيش أصناف متتبَّعة» — والتقرير
@@ -191,18 +211,21 @@ export async function GET(request: Request) {
   const CHUNK = 100;
   for (let at = 0; at < productIds.length; at += CHUNK) {
     const slice = productIds.slice(at, at + CHUNK);
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const read = await sb
-        .from("store_variants")
-        .select("id,product_id,label,stock")
-        .in("product_id", slice)
-        .order("position")
-        .range(page * PAGE, page * PAGE + PAGE - 1);
-      if (read.error) return refused("variants_read_failed", read.error, "مقدرناش نقرا خيارات المنتجات.");
-      const batch = (read.data ?? []) as Variant[];
-      variants.push(...batch);
-      if (batch.length < PAGE) break;
-    }
+    const chunkRead = await readAllRows<Variant>(
+      waveReader((from, to) =>
+        sb
+          .from("store_variants")
+          .select("id,product_id,label,stock")
+          .in("product_id", slice)
+          .order("position")
+          .range(from, to),
+      ),
+      PAGE,
+      MAX_PAGES,
+      PARALLEL_PAGES,
+    );
+    if (chunkRead.error) return refused("variants_read_failed", { message: chunkRead.error }, "مقدرناش نقرا خيارات المنتجات.");
+    variants.push(...chunkRead.rows);
   }
 
   // A movement now names its product as well as its option, so a product with no options can move stock
@@ -211,23 +234,24 @@ export async function GET(request: Request) {
   const probe = await sb.from("stock_movements").select("product_id,variant_id").limit(1);
   const moveColumns = probe.error ? "variant_id,delta,reason" : "product_id,variant_id,delta,reason";
 
-  const moves: Move[] = [];
-  let capped = false;
-  for (let page = 0; page < MOVE_MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("stock_movements")
-      .select(moveColumns)
-      .eq("workspace_id", workspaceId)
-      .gte("created_at", from.toISOString())
-      .lt("created_at", until.toISOString())
-      .order("created_at", { ascending: true })
-      .range(page * MOVE_PAGE, page * MOVE_PAGE + MOVE_PAGE - 1);
-    if (read.error) return refused("moves_read_failed", read.error, "مقدرناش نقرا حركة المخزون.");
-    const batch = (read.data ?? []) as unknown as Move[];
-    moves.push(...batch);
-    if (batch.length < MOVE_PAGE) break;
-    if (page === MOVE_MAX_PAGES - 1) capped = true;
-  }
+  const movesRead = await readAllRows<Move>(
+    waveReader((from_, to) =>
+      sb
+        .from("stock_movements")
+        .select(moveColumns)
+        .eq("workspace_id", workspaceId)
+        .gte("created_at", from.toISOString())
+        .lt("created_at", until.toISOString())
+        .order("created_at", { ascending: true })
+        .range(from_, to),
+    ),
+    MOVE_PAGE,
+    MOVE_MAX_PAGES,
+    PARALLEL_PAGES,
+  );
+  if (movesRead.error) return refused("moves_read_failed", { message: movesRead.error }, "مقدرناش نقرا حركة المخزون.");
+  const moves: Move[] = movesRead.rows;
+  const capped = !movesRead.complete;
 
   const productOf = new Map(products.map((product) => [product.id, product]));
   const variantOf = new Map(variants.map((variant) => [variant.id, variant]));
@@ -384,6 +408,22 @@ export async function GET(request: Request) {
     });
   }
 
+  // على قد إيه من الداتا للدفاتر التانية: الخيارات والحركة. المنتجات مقامها فوق في `catalogue` —
+  // مش بنعدّها تاني ولا بنعمل حقل موازي. `null` = العدّ فشل، وده «مش عارفين» مش صفر.
+  const [variantCount, moveCount] = await Promise.all([
+    sb.from("store_variants").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    sb
+      .from("stock_movements")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString()),
+  ]);
+  const db = {
+    variants: variantCount.error ? null : (variantCount.count ?? null),
+    moves: moveCount.error ? null : (moveCount.count ?? null),
+  };
+
   return NextResponse.json({
     ok: true,
     // نفس شكل باقي التقارير: الأرقام دي لمين، ومنين جت المساحة (مطلوبة ولا افتراضية).
@@ -393,8 +433,12 @@ export async function GET(request: Request) {
     capped,
     // الكتالوج: اللي اتقرا، والمقام، وهل القراية وقفت عند السقف.
     catalogue: { read: products.length, total: catalogueTotal, capped: productsCapped },
+    // مقامات الدفاتر التانية (التغطية). المنتجات في `catalogue` فوق.
+    db,
     totals: {
       products: products.length,
+      // الخيارات اللي اتقرت فعلًا — التغطية بتقارن ده بـ`db.variants`. «متتبَّع» رقم تاني له معنى تاني.
+      variants: variants.length,
       tracked: tracked.length,
       untracked: products.length - tracked.length,
       pieces,
