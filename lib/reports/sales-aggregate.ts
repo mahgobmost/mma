@@ -41,14 +41,17 @@ export type AggregateContext = {
 };
 
 /** نفس مفاتيح الرد اللي الشاشة بتقراها من المسار القديم — حرف بحرف. */
+/** رقم من نتيجة JSON، والصفر بديل آمن للعدّادات بس — مش للفلوس. */
+const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+
 export function reportFromAggregate(data: AggregateReport, context: AggregateContext) {
   const t = data.totals;
-  const orders = Number(t.orders ?? 0);
-  const lost = Number(t.lost ?? 0);
+  const orders = num(t.orders);
+  const lost = num(t.lost);
   const revenue = t.revenue === null || t.revenue === undefined ? null : Number(t.revenue);
   const collected = t.collected === null || t.collected === undefined ? null : Number(t.collected);
   const shipping = t.shipping === null || t.shipping === undefined ? null : Number(t.shipping);
-  const priced = orders - lost - Number(t.unpriced ?? 0);
+  const priced = orders - lost - num(t.unpriced);
 
   const withLabels = (buckets: AggregateBucket[], label: (key: string) => string) =>
     (buckets ?? []).map((bucket) => ({ ...bucket, label: label(bucket.key) || bucket.label }));
@@ -66,20 +69,20 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
     capped: false,
     totals: {
       orders,
-      counted: Number(t.counted ?? 0),
+      counted: num(t.counted),
       lost,
       // ملغي ومرتجع بأسمائهم: جمعهم في رقم واحد كان بيسمّي ٩١ مرتجع «ملغي».
-      cancelled: Number(t.cancelled ?? 0),
-      returned: Number(t.returned ?? 0),
+      cancelled: num(t.cancelled),
+      returned: num(t.returned),
       lostRate: orders ? lost / orders : null,
       revenue,
       average: revenue !== null && priced > 0 ? Math.round((revenue / priced) * 100) / 100 : null,
       shipping,
-      shippingOrders: Number(t.shippingKnown ?? 0),
-      shippingMissing: Number(t.counted ?? 0) - Number(t.shippingKnown ?? 0),
+      shippingOrders: num(t.shippingKnown),
+      shippingMissing: num(t.counted) - num(t.shippingKnown),
       deliveredRevenue: collected,
       refunded: context.refunds === null ? null : context.refunds.value,
-      refundUnmeasured: context.refunds?.unmeasured ?? 0,
+      refundUnmeasured: num(context.refunds?.unmeasured),
       // `netOfRefunds` بتاخد مردود رقمي؛ مردود مجهول (`null`) بيخلّي الصافي مجهول زي المسار القديم.
       netCollected: context.refunds === null || context.refunds.value === null ? null : netOfRefunds(collected, context.refunds.value),
       refundsUnknown: context.refunds === null,
