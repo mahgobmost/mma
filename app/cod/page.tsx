@@ -12,6 +12,7 @@ import { orderUnitCosts, type UnitLine } from "@/lib/cod/unit-cost";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { COD_STATUSES, STATUS_LABELS } from "@/lib/cod/lifecycle";
 import { REVENUE_LABELS } from "@/lib/cod/revenue";
+import { coverageLine } from "@/lib/reports/coverage";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money as moneyOf } from "@/lib/money/format";
@@ -81,6 +82,8 @@ function CodPage() {
   const [projectId, setProjectId] = useState("");
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
+  // كام أوردر في الفترة فعلًا — العدّ من القاعدة، مش عدد الصفوف اللي السقف سمح بيها.
+  const [dbOrders, setDbOrders] = useState<number | null>(null);
   const [numbers, setNumbers] = useState<CodUnitNumbers>({ price: null, cost: null, shipping: null, return_cost: null });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -103,7 +106,7 @@ function CodPage() {
       return;
     }
     const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const [orderRows, brain, refundRows, lineRows] = await Promise.all([
+    const [orderRows, brain, refundRows, lineRows, orderCount] = await Promise.all([
       sb
         .from("landing_orders")
         .select("id,status,total,governorate,created_at,ship_attempts,cod_collected,payment_status")
@@ -129,6 +132,13 @@ function CodPage() {
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(LINES_MAX),
+      // العدّ الحقيقي لصفوف الفترة: السقف (`ORDERS_MAX`) بيقصّ القراية، والرقم لازم يقول «كام من كام» —
+      // مش «أول ١٠٠٠» على تاجر عنده ٥٠ ألف. نفس `coverageLine` اللي في `/reports/sales` و`/bi`.
+      sb
+        .from("landing_orders")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspace.id)
+        .gte("created_at", since),
     ]);
     const firstError = orderRows.error ?? (brain as { error: { message: string } | null }).error;
     if (firstError) setError(humanError(firstError));
@@ -142,6 +152,8 @@ function CodPage() {
     setRefunds(((refundRows.data ?? []) as Array<{ amount: number | null }>) ?? []);
     // A failed line read is not a page error: the cost card then says the average was used, and names
     // how many parcels it covered.
+    const counted = orderCount as { count?: number | null; error?: { message: string } | null };
+    setDbOrders(counted.error ? null : (counted.count ?? null));
     const lineData = (lineRows.data ?? []) as UnitLine[];
     setLines(lineData);
     setLinesCapped(lineData.length >= LINES_MAX);
@@ -174,9 +186,13 @@ function CodPage() {
           title="الدفع عند الاستلام"
           description="الأوردر مشي إزاي، وتكلفة الباكدج المتسلّم، والمحافظة اللي بتاكل الفلوس. كل رقم من الصفوف أو من البراند برين، والرقم اللي الداتا مش بتدعمه بيتقال سببه — مش صفر."
           actions={
-            <Badge tone="neutral">{orders.length >= ORDERS_MAX ? `آخر 90 يوم · أول ${ORDERS_MAX} أوردر` : "آخر 90 يوم"}</Badge>
+            <Badge tone="neutral">آخر 90 يوم</Badge>
           }
         />
+
+        {/* على قد إيه من الداتا: نفس السطر ونفس التعريف اللي في `/reports/sales` و`/bi` — «أول 1000»
+            كانت صادقة وسهلة تتفوّت على تاجر عنده 50 ألف. */}
+        <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{coverageLine(orders.length, dbOrders, "أوردر").text}</p>
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
