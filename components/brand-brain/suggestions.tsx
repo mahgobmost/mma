@@ -74,20 +74,33 @@ export function BrainSuggestions({ projectId, onApplied }: { projectId: string; 
         setError("الجلسة انتهت — سجّل دخول تاني.");
         return;
       }
+      let userTag: string | null = null;
       if (accept) {
         const at = row.field_key.indexOf(".");
         const section = row.field_key.slice(0, at);
         const key = row.field_key.slice(at + 1);
+        // قبول اقتراح بيغيّر النص، مش بيغيّر حقيقة المستخدم: لو الحقل مكتوب بإيده، الوسم بتاعه هو اللي
+        // بيفضل — الاقتراح مايخفّضش تصنيف حقل التاجر. وسم الاقتراح بيتعرض جنبه، والقرار قراره.
+        const existing = await supabase()
+          .from("brand_brain_fields")
+          .select("tag,author")
+          .eq("project_id", projectId)
+          .eq("section_key", section)
+          .eq("field_key", key)
+          .is("deleted_at", null)
+          .maybeSingle();
+        const kept = existing.data as { tag?: string | null; author?: string | null } | null;
+        userTag = kept?.author === "user" && kept?.tag ? String(kept.tag) : null;
         const { error: writeError } = await supabase().rpc("bb_write", {
           p_project: projectId,
           p_section: section,
           p_field: key,
           p_item: "default",
           p_value: row.suggested_value,
-          p_tag: (row.tag ?? "inference").toUpperCase(),
+          p_tag: userTag ?? (row.tag ?? "inference").toUpperCase(),
           p_source: row.source_note,
           p_confidence: row.confidence,
-          p_reason: "موافقة على اقتراح من تشغيل",
+          p_reason: userTag ? "موافقة على اقتراح — الوسم بتاع المستخدم زي ما هو" : "موافقة على اقتراح من تشغيل",
           p_author: "user",
         });
         if (writeError) {
@@ -106,7 +119,12 @@ export function BrainSuggestions({ projectId, onApplied }: { projectId: string; 
         return;
       }
       setRows((current) => current.filter((item) => item.id !== row.id));
-      setDone(accept ? `«${row.field_label_ar ?? row.field_key}» اتكتب في البراند برين` : `«${row.field_label_ar ?? row.field_key}» اترفض`);
+      // القيمة بتتغير في صمت من غير السطر ده — والتاجر بيدوس ومش عارف إذا حصل حاجة.
+      setDone(
+        accept
+          ? `اتحفظ: «${row.field_label_ar ?? row.field_key}» اتكتب في البراند برين${userTag ? "، ووسمك زي ما هو" : ""}`
+          : `اترفض: «${row.field_label_ar ?? row.field_key}» فضل زي ما هو`,
+      );
       if (accept) onApplied?.();
     } finally {
       setBusy(null);

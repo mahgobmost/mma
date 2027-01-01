@@ -48,3 +48,14 @@ describe("الاقتراحات معروضة للمراجعة", () => {
     expect(ui).toContain('.select("id")');
   });
 });
+
+describe("قبول الاقتراح مايخفّضش تصنيف المستخدم", () => {
+  it("القيمة الجديدة تاخد وسم المستخدم لو الحقل مكتوب بإيده", () => {
+    expect(ui).toContain('kept?.author === "user"');
+    expect(ui).toContain("userTag ??");
+  });
+
+  it("والقبول بيقول إنه حصل", () => {
+    expect(ui).toContain("اتحفظ:");
+  });
+});
