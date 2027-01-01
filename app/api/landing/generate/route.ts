@@ -26,7 +26,23 @@ import { readAllowance } from "@/lib/org/quota";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
+  // الشبكة والمنطقة الحرجة: أي استثناء جوه البناء كان بيطلع 500 بجسم فاضي، والشاشة مابتقولش حاجة
+  // — الزر شغال والريكوست بيتبعت ومفيش لا بانر ولا كلمة. الرد هنا دايمًا فيه جملة، والسبب الحقيقي
+  // بيتكتب في السجل مرة واحدة.
+  try {
+    return await handlePost(request);
+  } catch (thrown) {
+    const reason = thrown instanceof Error ? thrown.message : String(thrown);
+    console.error("[landing/generate] البناء وقع:", reason);
+    return NextResponse.json(
+      { ok: false, code: "generate_failed", message: `البناء وقع عندنا — جرّب تاني، ولو اتكرر ابعتلنا الوقت ده: ${reason.slice(0, 120)}` },
+      { status: 500 },
+    );
+  }
+}
+
+async function handlePost(request: Request) {
+  if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured", message: "السيرفر مش متظبط دلوقتي (إعدادات قاعدة البيانات ناقصة) — البناء ماحصلش. كلّمنا وابعتلنا الوقت ده." }, { status: 500 });
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
@@ -35,7 +51,7 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "bad_body", message: "الطلب اللي وصل السيرفر مش مفهوم — البناء ماحصلش. جرّب من الأول، ولو اتكرر قولّي." }, { status: 400 });
   }
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -53,11 +69,11 @@ export async function POST(request: Request) {
   }
 
   const projectId = String(body.projectId ?? "").trim();
-  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project" }, { status: 400 });
+  if (!projectId) return NextResponse.json({ ok: false, code: "missing_project", message: "مفيش مشروع متحدد — افتح مشروع الأول وبعدها ابني اللاندنج." }, { status: 400 });
 
   const project = await sb.from("projects").select("id,product_name,workspace_id,organization_id").eq("id", projectId).is("deleted_at", null).maybeSingle();
   if (project.error) return NextResponse.json({ ok: false, code: "project_read_failed", message: project.error.message }, { status: 400 });
-  if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found" }, { status: 404 });
+  if (!project.data) return NextResponse.json({ ok: false, code: "project_not_found", message: "المشروع ده مش موجود (يمكن اتمسح أو مش من حقك) — افتح المشاريع واختار مشروع تاني." }, { status: 404 });
   const row = project.data as { product_name: string | null; workspace_id: string; organization_id: string };
 
   const [brainRead, copiesRead, conflictsRead] = await Promise.all([
@@ -81,7 +97,19 @@ export async function POST(request: Request) {
   const promiseRow = brain.find((b) => `${b.section_key}.${b.field_key}` === "messaging.core_message") ?? brain.find((b) => `${b.section_key}.${b.field_key}` === "offers.offers");
   const promise = asText(promiseRow?.value).trim();
   if (!promise) {
-    return NextResponse.json({ ok: false, code: "no_promise", message: "مفيش وعد كامبين في البرين — الصفحة لازم تقول نفس الوعد، فمفيش حاجة أبنيه عليها." }, { status: 409 });
+    // البرين الفاضي حالة متوقعة، مش 500: الرد بيقول الحالة بالأرقام وبيدّي الخطوة اللي بعدها، والشاشة
+    // بتفتح بانر «إيه الناقص؟» عليه. `96` هو عدد الحقول اللي الكتالوج بيعرّفه.
+    const filled = brain.filter((field) => asText(field.value).trim() !== "").length;
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "brain_incomplete",
+        message: `البرين لسه ناقص — ${filled} من 96 حقل مليان. املأ وعد الكامبين واسم المنتج والسعر الأول، وبعدها الصفحة تتبني من كلامك مش من اختراع.`,
+        filled,
+        fields_total: 96,
+      },
+      { status: 422 },
+    );
   }
 
   const hooks = ((copiesRead.data ?? []) as Array<{ hook: string }>).map((c) => c.hook).filter(Boolean).slice(0, 8);

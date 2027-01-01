@@ -14,7 +14,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { SLOTS } from "@/lib/landing/render";
 import { Badge, Banner, Button, Card, EmptyState, PageHeader } from "@/components/ui/kit";
 import { ProjectPicker } from "@/components/project-picker";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { projectInMyShop } from "@/lib/projects/in-my-shop";
 
@@ -70,10 +70,23 @@ function Landing() {
       const token = data.session?.access_token;
       if (!token) { setError("لازم تسجل دخول الأول."); return; }
       const res = await fetch("/api/landing/generate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId }) });
-      const body = (await res.json()) as { ok?: boolean; code?: string; message?: string; filled?: number; slots_total?: number; promise_match?: boolean; violations?: string[]; conflicts?: string[]; omitted?: string[] };
-      if (!res.ok || !body.ok) { setError(humanError(body.message, "البناء فشل — السبب مش واضح.")); setNeedsBrain(body.code === "brain_incomplete"); return; }
+      // الرد ممكن مايكونش JSON أصلًا (500 بجسم فاضي، أو صفحة خطأ من الشبكة)، و`res.json()` وقتها بيرمي —
+      // والرمية كانت بتخرج من غير `catch`، فالزر يفضل شغال والشاشة ساكتة تمامًا. الرد المقروء هنا
+      // بيتقرأ كنص الأول، ولو مش JSON بنقول للمستخدم إن السيرفر رد برد مش مفهوم بدل ما نسكت.
+      const raw = await res.text();
+      let body: { ok?: boolean; code?: string; message?: string; filled?: number; slots_total?: number; promise_match?: boolean; violations?: string[]; conflicts?: string[]; omitted?: string[] } = {};
+      try { body = raw ? (JSON.parse(raw) as typeof body) : {}; } catch { body = {}; }
+      if (!res.ok || !body.ok) {
+        setError(humanError(body.message, res.ok ? "البناء فشل — السبب مش واضح." : `السيرفر رد رد مش مفهوم (${res.status}) — البناء ماحصلش. جرّب تاني، ولو اتكرر قولّي الكود ${res.status}.`));
+        setNeedsBrain(body.code === "brain_incomplete");
+        return;
+      }
       setNote(`اتبنى ${body.filled} من ${body.slots_total} خانة · وعد الكامبين ${body.promise_match ? "موجود على الصفحة" : "مش موجود"} · ${(body.violations ?? []).length} مخالفة · ${(body.conflicts ?? []).length} تعارض`);
       await load();
+    } catch (thrown) {
+      // الشبكة قطعت أو الريكوست نفسه وقع: ده مش «جلسة انتهت» ومش سكوت — جملة تقول إيه اللي فشل.
+      setError(humanWriteError(thrown, "البناء ماحصلش — الشبكة قطعت قبل ما السيرفر يرد. جرّب تاني."));
+      setNeedsBrain(false);
     } finally {
       setBusy(false);
     }
@@ -129,7 +142,7 @@ function Landing() {
             {needsBrain ? (
               <div style={{ marginTop: 8 }}>
                 <Link href={`/project/?id=${projectId}`} style={{ color: "var(--accent-text)", fontWeight: 700 }}>
-                  افتح البراند برين
+                  إيه الناقص؟
                 </Link>
               </div>
             ) : null}

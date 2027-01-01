@@ -1302,36 +1302,52 @@ export default function StudioPage() {
   // The preview is fetched by an iframe and by a plain link, neither of which can carry a header, so the
   // session token rides in the query. It is the merchant's own short-lived token and it is what stops one
   // account's editor from opening another account's page.
-  const [previewToken, setPreviewToken] = useState("");
-  useEffect(() => {
-    void (async () => {
-      const { data } = await supabase().auth.getSession();
-      setPreviewToken(data.session?.access_token ?? "");
-    })();
-  }, []);
+  // الجلسة بتعيش ١٠ دقايق. التوكن كان بيتقرا مرة واحدة عند فتح المحرر ويتخزن في الحالة، فبعد ١٠ دقايق
+  // كل معاينة كانت بتروح بتوكن منتهي، والرد 401 بيتحط في الـblob كأنه صفحة — فالمحرر يعرض فrame فاضي
+  // ومابيقولش ولا كلمة. التوكن بيتقرا وقت الاستخدام، والرد اللي مش 200 مابيتحولش لصفحة.
+  const [previewNote, setPreviewNote] = useState("");
   // One authorised fetch per preview, and the blob is what the iframe and the new tab point at.
   useEffect(() => {
     if (!target) return;
     let alive = true;
-    let made = "";
     void (async () => {
       try {
-        const res = await fetch(`/api/landing/preview?${target}`, { headers: previewToken ? { authorization: `Bearer ${previewToken}` } : {} });
+        const { data } = await supabase().auth.getSession();
+        const token = data.session?.access_token ?? "";
+        const res = await fetch(`/api/landing/preview?${target}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+        if (!alive) return;
+        if (!res.ok) {
+          // 401/403 هي الجلسة؛ أي كود تاني مش جلسة، والاتنين بيتقالوا بالاسم بدل شاشة فاضية.
+          setPreviewUrl((was) => {
+            if (was) URL.revokeObjectURL(was);
+            return "";
+          });
+          setPreviewNote(
+            res.status === 401 || res.status === 403
+              ? "المعاينة مافتحتش — الجلسة انتهت. سجّل دخول تاني وهترجع."
+              : `المعاينة مافتحتش — السيرفر رد ${res.status}. جرّب تاني، ولو اتكرر قولّي الكود ${res.status}.`,
+          );
+          return;
+        }
         const html = await res.text();
         if (!alive) return;
-        made = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-        setPreviewUrl((old) => {
-          if (old) URL.revokeObjectURL(old);
+        const made = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        setPreviewNote("");
+        setPreviewUrl((was) => {
+          if (was) URL.revokeObjectURL(was);
           return made;
         });
       } catch {
-        if (alive) setPreviewUrl("");
+        if (alive) {
+          setPreviewUrl("");
+          setPreviewNote("المعاينة مافتحتش — الشبكة قطعت. جرّب تاني.");
+        }
       }
     })();
     return () => {
       alive = false;
     };
-  }, [target, previewToken]);
+  }, [target]);
 
   useEffect(() => {
     // The first page is asked for at once; after that she gets to stop typing first. Until the next
@@ -2653,7 +2669,7 @@ export default function StudioPage() {
                 {shownSrc ? (
                   <iframe src={shownUrl} title="معاينة" aria-hidden="true" tabIndex={-1} style={frame} />
                 ) : (
-                  <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--text-secondary)", fontSize: 12 }}>بنجهّز المعاينة…</div>
+                  <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 16, textAlign: "center", color: previewNote ? "var(--danger-text, #B42318)" : "var(--text-secondary)", fontSize: 12 }}>{previewNote || "بنجهّز المعاينة…"}</div>
                 )}
                 {target ? (
                   <iframe
