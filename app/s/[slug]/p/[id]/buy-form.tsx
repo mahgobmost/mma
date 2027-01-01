@@ -24,6 +24,8 @@ export default function BuyForm({
   shippingFrom,
   variants = [],
   stock = null,
+  minQty = 1,
+  maxQty = 999,
   theme,
 }: {
   slug: string;
@@ -39,6 +41,9 @@ export default function BuyForm({
   variants?: BuyVariant[];
   /** What the shop has counted for the product itself. Null means it does not count stock. */
   stock?: number | null;
+  /** The page's own limits. The server reads the same two numbers from the published row. */
+  minQty?: number;
+  maxQty?: number;
   /** The store's own look: the form is part of the page, not a widget dropped onto it. */
   theme: StoreTheme;
 }) {
@@ -174,6 +179,10 @@ export default function BuyForm({
     }
     if (!accepted) {
       setNote("لازم توافق على الشروط وسياسة الاسترجاع قبل ما نبعت الأوردر.");
+      return;
+    }
+    if (quantity < minQty || quantity > maxQty) {
+      setNote(`الكمية المتاحة للطلب من ${minQty} لـ${maxQty} — عدّلها وجرّب تاني.`);
       return;
     }
     placing.current = true;

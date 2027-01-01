@@ -20,11 +20,12 @@ import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
 import { termsProblem, termsRequired } from "@/lib/store/terms";
+import { qtyLimitsFrom, qtyProblem } from "@/lib/store/qty-limits";
 
 export const dynamic = "force-dynamic";
 
 type PageFacts = { price?: number; bundles?: Array<{ price?: number }> };
-type PageOptions = { shipping?: Record<string, number>; shippingRules?: unknown; requireTerms?: boolean };
+type PageOptions = { shipping?: Record<string, number>; shippingRules?: unknown; requireTerms?: boolean; minQty?: number; maxQty?: number };
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -95,6 +96,10 @@ export async function POST(request: Request) {
   // that never carried a box keeps taking orders — refusing them would close a shop that never asked.
   const terms = termsProblem({ accepted: body.termsAccepted, required: termsRequired(row?.body?.options) });
   if (terms) return NextResponse.json({ ok: false, code: terms.code, message: terms.message }, { status: 422 });
+  // The quantity limits are the page's, read from the row that was published — the request only carries
+  // how many the buyer wants.
+  const limitProblem = qtyProblem(quantityRaw, qtyLimitsFrom(row?.body?.options));
+  if (limitProblem) return NextResponse.json({ ok: false, code: limitProblem.code, message: limitProblem.message }, { status: 422 });
   const facts = row?.body?.facts ?? null;
   if (!facts) {
     return NextResponse.json(

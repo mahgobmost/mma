@@ -27,6 +27,7 @@ import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { closedStoreRefusal, cookieValue } from "../../../../lib/storefront/maintenance";
 import { STORE_KEY_COOKIE } from "../../../../lib/storefront/maintenance-cookie";
 import { termsProblem } from "@/lib/store/terms";
+import { qtyLimitsFrom, qtyProblem } from "@/lib/store/qty-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +84,10 @@ export async function POST(request: Request) {
   // الكاشير بيسأل نفس سؤال الصفحة: متجر مقفول للصيانة ماياخدش أوردر، حتى لو العميل عنده سلة جاهزة.
   const closed = closedStoreRefusal(store.body?.options, cookieValue(request.headers.get("cookie"), STORE_KEY_COOKIE));
   if (closed) return fail(409, closed.code, closed.message);
+
+  // The page's own numbers. Reading `body.maxQty` here would make the limit the buyer's to raise.
+  const limitProblem = qtyProblem(quantity, qtyLimitsFrom(store.body?.options));
+  if (!preview && limitProblem) return fail(400, limitProblem.code, limitProblem.message);
 
   const product = await liveRows(
     () =>

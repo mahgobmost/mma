@@ -53,6 +53,9 @@ export function toLatinDigits(text: string): string {
 export type RenderOptions = {
   /** False when the shop has no working coupon: the field is left out of the page entirely. */
   hasActiveCoupon?: boolean;
+  /** The page's own order limits, published with it so the form and the server agree. */
+  minQty?: number;
+  maxQty?: number;
   theme: "a" | "b" | "c";
   /** The merchant's own CSS for the whole page, and per section (`{ hero: ".price{…}" }`). Scoped and
    *  sanitised by lib/landing/custom-code before it reaches the page. */
@@ -481,6 +484,12 @@ export function renderLanding(
     )
     .join("");
 
+  // The quantity box opens on the page's own floor and stops at its own ceiling, and the stock count,
+  // when there is one, is still the tighter of the two.
+  const qtyMin = Math.max(1, Math.floor(Number(o.minQty ?? 1)) || 1);
+  const qtyMax = o.maxQty !== undefined && Number.isFinite(Number(o.maxQty))
+    ? Math.min(Math.floor(Number(o.maxQty)), stockLeft === null ? Number.POSITIVE_INFINITY : stockLeft)
+    : stockLeft;
   const fields = {
     name: `<label>${esc(T("form.name"))}<input name="name" required autocomplete="name" aria-describedby="err-name"><small class="err" id="err-name" data-err="name" hidden></small></label>`,
     phone: `<label>${esc(T("form.phone"))}<input name="phone" type="tel" required inputmode="numeric" pattern="[0-9]*" autocomplete="tel" placeholder="01xxxxxxxxx" aria-describedby="err-phone"><small class="err" id="err-phone" data-err="phone" hidden></small></label>`,
@@ -491,7 +500,7 @@ export function renderLanding(
     // loud instead of being discovered at checkout.
     qty: soldOut
       ? `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1" value="1" disabled aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty">${esc(T("form.sold_out") || "مش متاح دلوقتي")}</small></label>`
-      : `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="1"${stockLeft === null ? "" : ` max="${stockLeft}"`} step="1" value="1" inputmode="numeric" required aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty" hidden></small></label>`,
+      : `<label>${esc(T("form.qty"))}<input name="qty" type="number" min="${qtyMin}"${qtyMax === null ? "" : ` max="${qtyMax}"`} step="1" value="${qtyMin}" inputmode="numeric" required aria-describedby="err-qty"><small class="err" id="err-qty" data-err="qty" hidden></small></label>`,
     notes: `<label>${esc(T("form.notes"))}<textarea name="notes" rows="2"></textarea></label>`,
     address: o.askAddress === false ? "" : `<label>${esc(T("form.address"))}<textarea name="address" rows="2" required aria-describedby="err-address"></textarea><small class="err" id="err-address" data-err="address" hidden></small></label>`,
   };

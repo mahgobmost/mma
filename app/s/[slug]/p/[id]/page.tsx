@@ -27,6 +27,7 @@ import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
 import { readSlugPage } from "@/lib/store/live-page";
+import { qtyLimitsFrom } from "@/lib/store/qty-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,7 @@ export default async function ProductPage({
     id: string;
     workspace_id: string;
     headline: string | null;
-    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown; warranty?: string; returnsDays?: number } };
+    body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown; warranty?: string; returnsDays?: number; minQty?: number; maxQty?: number } };
   } | null;
   if (!store) return notFound();
   // A product in a shop that is not published is not for sale yet, whatever its own `active` says.
@@ -211,6 +212,9 @@ export default async function ProductPage({
   // cannot disagree about it.
   const returnsDaysRaw = store.body?.options?.returnsDays ?? null;
   const returnsDays = typeof returnsDaysRaw === "number" && Number.isFinite(returnsDaysRaw) && returnsDaysRaw > 0 ? Math.round(returnsDaysRaw) : null;
+  // The same rule the order route applies, drawn from the page so the form cannot offer what the shop
+  // will refuse. One source, two places it is read.
+  const qtyLimits = qtyLimitsFrom(store.body?.options);
   // The two rules the merchant sets once: when delivery becomes free, and what the courier's cash
   // costs. They belong here, because a shopper decides on this page and not at the last step.
   const rules = shippingRules(store.body?.options?.shippingRules);
@@ -376,6 +380,8 @@ export default async function ProductPage({
                 shippingFrom={shipping}
                 variants={variants}
                 stock={row.stock}
+                minQty={qtyLimits.min}
+                maxQty={qtyLimits.max}
                 theme={theme}
               />
             </div>
