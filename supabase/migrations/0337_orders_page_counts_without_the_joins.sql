@@ -128,7 +128,15 @@ AS $function$
     left join blocked_keys bk on bk.k = public.normalized_phone(p.phone)
   )
   select json_build_object(
-    'total', (select count(*) from searched),
+    -- العدّ من مصدره، مش من `searched`: `searched` اتحاد بيوسّع ٤٧ عمود لكل صف عشان `count(*)`،
+    -- وده اللي خلّى النسخة دي أبطأ من القديمة على ١٠٠ ألف. العدّ محتاج عدد، مش صفوف.
+    'total', (
+      select case
+        when a.tab like 'risk:%' then (select count(*) from risk_rows r where r.risk = split_part(a.tab, ':', 2))
+        else (select count(*) from light l where true)
+      end
+      from args a
+    ),
     'rows', (
       select coalesce(json_agg(t), '[]'::json) from (
         select id, workspace_id, order_no, name, phone, governorate, address, bundle,
@@ -141,6 +149,12 @@ AS $function$
           session_seconds, sessions, first_seen_at,
           risk_final as risk, blocked
         from shaped
+        -- الترتيب لازم يتكرر هنا: `json_agg` على نتيجة مش مرتبة بيرجّع الصفوف اللي في الـCTE بترتيب
+        -- عشوائي بعد الوصلات. (اتقاس: نفس الـ١٠ صفوف بترتيب مختلف عن القديمة.)
+        order by
+          (case when p_sort = 'asc' then created_at end) asc nulls last,
+          (case when p_sort = 'asc' then null else created_at end) desc nulls last,
+          id
       ) t
     )
   );
