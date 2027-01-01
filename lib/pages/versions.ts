@@ -79,3 +79,21 @@ export function clockOf(iso: string): string {
   if (Number.isNaN(at.getTime())) return "قديمة";
   return new Intl.DateTimeFormat("ar-EG", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo", hour12: false }).format(at);
 }
+
+/**
+ * نفس الجسم؟ مقارنة مستقرة على ترتيب المفاتيح.
+ *
+ * الرجوع لازم يتأكد من الصفحة بعد النداء: الدالة على الحي بترجّع `ok: true` والصف ما بيتغيّرش،
+ * فالشاشة كانت بتقول «رجعت لنسخة ٠٤:٠٧» والتاجر بيعمل reload ويلاقي المحتوى زي ما هو. الرد بتاع الدالة
+ * مش دليل — الصف هو الدليل.
+ */
+export function sameBody(a: unknown, b: unknown): boolean {
+  return stable(a) === stable(b);
+}
+
+function stable(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value ?? null) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+  return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${stable(inner)}`).join(",")}}`;
+}

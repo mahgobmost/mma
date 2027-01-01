@@ -33,7 +33,7 @@ import OutputsPanel from "./outputs-panel";
 import { applyTheme, parseTheme, pickTheme, themeLabel } from "@/lib/landing/theme-copy";
 import { ELEMENT_SLOTS, cleanElementStyles, describeElementStyle, normalizeElementStylesOption, setElementStyle, type ElementStyle } from "@/lib/landing/element-styles";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
-import { clockOf, latestVersion, restoreVersion, type PageVersion } from "@/lib/pages/versions";
+import { clockOf, latestVersion, restoreVersion, sameBody, type PageVersion } from "@/lib/pages/versions";
 import { money } from "@/lib/money/format";
 import { ErrorLine } from "@/components/ui/kit";
 
@@ -534,9 +534,18 @@ export default function StudioPage() {
     if (!sourceId || restoring) return;
     setRestoring(true);
     try {
-      const out = await restoreVersion(supabase() as never, sourceId, version.id);
+      const sb = supabase();
+      const out = await restoreVersion(sb as never, sourceId, version.id);
       if (!out.ok) {
         setVersionNote(out.message);
+        return;
+      }
+      // الرد مش دليل: بنقرا الصفحة بعد النداء وبنقارنها بالنسخة. الدالة على الحي بترجّع `ok` والصف
+      // ما بيتغيّرش، فالبانر كان بيقول «تم» والصفحة زي ما هي.
+      const after = await sb.from("landing_pages").select("body").eq("id", sourceId).maybeSingle();
+      const stored = (after.data as { body?: unknown } | null)?.body ?? null;
+      if (!sameBody(stored, version.body)) {
+        setVersionNote("الرجوع مامشيش — القاعدة ردت إنه تم، والصفحة لسه على محتواها. محتاج يتصلّح في القاعدة (`restore_landing_page`).");
         return;
       }
       try {
@@ -1729,7 +1738,7 @@ export default function StudioPage() {
         }}
       >
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: dirty ? "var(--warning)" : "var(--success)", flexShrink: 0 }} />
-        <span>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
+        <span>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : versionNote ?? saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
       </div>
       {signedIn === false ? (
         <div

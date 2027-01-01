@@ -3,7 +3,9 @@
 // فالحارس بيثبت إن القراية بتجيب آخر نسخة، والرجوع بيكتب الجسم والعنوان بس، وبيقول الساعة، وبيعرف
 // يفرّق بين «الصف اتغير» و«RLS رفضت بصفر صفوف».
 import { describe, expect, it } from "vitest";
-import { clockOf, latestVersion, restoreVersion } from "./versions";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { clockOf, latestVersion, restoreVersion, sameBody } from "./versions";
 
 type Call = { table: string; columns?: string; eq?: [string, string]; order?: [string, boolean]; limit?: number; update?: Record<string, unknown> };
 
@@ -107,5 +109,24 @@ describe("رجّع اللي قبلها", () => {
     expect(out.ok).toBe(false);
     expect(out.message).toContain("restore_landing_page");
     expect(out.message).toContain("لسه ماتطبقش");
+  });
+});
+
+// «رجعت لنسخة ٠٤:٠٧ — تم» والصفحة زي ما هي: الدالة على الحي بترجّع `ok: true` والصف ما بيتغيّرش.
+// الرد مش دليل، فالشاشة بتقرا الصفحة بعد النداء وتقارنها بالنسخة.
+describe("الرجوع بيتأكد من الصفحة", () => {
+  it("مقارنة الجسم مستقرة على ترتيب المفاتيح", () => {
+    expect(sameBody({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 })).toBe(true);
+    expect(sameBody({ a: 1 }, { a: 2 })).toBe(false);
+    expect(sameBody(null, { a: 1 })).toBe(false);
+  });
+
+  it("والمحرر بيقارن بعد النداء، ومابيقولش «تم» قبل المقارنة", () => {
+    const page = readFileSync(join(process.cwd(), "app/pages/edit/page.tsx"), "utf8");
+    const at = page.indexOf("await restoreVersion(");
+    const after = page.slice(at, at + 1200);
+    expect(after).toContain('from("landing_pages").select("body")');
+    expect(after).toContain("sameBody(stored, version.body)");
+    expect(after).toContain("الرجوع مامشيش");
   });
 });
