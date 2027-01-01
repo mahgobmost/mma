@@ -135,6 +135,54 @@ function ArrangedSection({
     );
   }
 
+  if (section.kind === "trust") {
+    // أربع خلايا مسطّرة بحدود: الدفع عند الاستلام · توصيل لكل المحافظات · الاسترجاع · من غير حساب.
+    // الأرقام من المتجر نفسه (`returnsDays`)، ومفيش رقم مخترع ولا عدد عملاء.
+    const days = section.body ? Number(section.body) : null;
+    const cells = [
+      { title: "الدفع عند الاستلام", body: "تدفع لما الأوردر يوصلك — من غير كارت." },
+      { title: "توصيل لكل المحافظات", body: "27 محافظة، والشحن بيتحدد بالمحافظة." },
+      { title: "الاسترجاع", body: Number.isFinite(days) && (days as number) > 0 ? `${days} يوم من الاستلام.` : "استرجاع حسب سياسة المتجر." },
+      { title: "من غير حساب", body: "اكتب اسمك ورقمك وخلاص — مفيش تسجيل." },
+    ];
+    return (
+      <section style={{ padding: sectionPad(), borderBottom: `1px solid ${theme.line}` }}>
+        <div style={container(theme)}>
+          {section.title ? <Eyebrow theme={theme}>{section.title}</Eyebrow> : null}
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: section.title ? `${TITLE_GAP} 0 0` : 0,
+              display: "grid",
+              gap: 0,
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+              border: `1px solid ${theme.line}`,
+              borderRadius: theme.radius,
+              overflow: "hidden",
+            }}
+          >
+            {cells.map((cell, index) => (
+              <li
+                key={cell.title}
+                style={{
+                  padding: "16px 18px",
+                  borderInlineStart: index === 0 ? "none" : `1px solid ${theme.line}`,
+                  borderTop: `1px solid ${theme.line}`,
+                  background: theme.paper,
+                  minWidth: 0,
+                }}
+              >
+                <strong className="st-display" style={{ display: "block", fontSize: 16, fontWeight: 600, lineHeight: 1.5 }}>{cell.title}</strong>
+                <span style={{ display: "block", marginTop: 6, fontSize: 14, lineHeight: 1.7, color: theme.muted }}>{cell.body}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
+
   // `rich`: the merchant's own words, and a picture if they gave one.
   if (!section.title && !section.body && !section.image) return null;
   return (

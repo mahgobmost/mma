@@ -7,7 +7,7 @@
 //
 // An empty or missing array means «the shop as it always was»: the caller falls back to the standing
 // sections, so no published store changes shape the day this ships.
-export type SectionKind = "offer" | "features" | "faq" | "rich";
+export type SectionKind = "offer" | "features" | "faq" | "rich" | "trust";
 
 export type StorePageSection = {
   /** Stable inside one page; the editor keys its rows on it. */
@@ -23,7 +23,7 @@ export type StorePageSection = {
   visible?: boolean;
 };
 
-export const SECTION_KINDS: SectionKind[] = ["offer", "features", "faq", "rich"];
+export const SECTION_KINDS: SectionKind[] = ["offer", "features", "faq", "rich", "trust"];
 
 export function isSectionKind(value: string): value is SectionKind {
   return (SECTION_KINDS as string[]).includes(value);
@@ -35,10 +35,12 @@ export const SECTION_LABELS: Record<SectionKind, string> = {
   features: "ليه تشتري من هنا",
   faq: "أسئلة بتتكرر",
   rich: "نص وصورة",
+  // شريط الثقة: أربع خلايا مسطّرة بأرقام المتجر نفسه (الدفع عند الاستلام · المحافظات · الاسترجاع · من غير حساب).
+  trust: "شريط الثقة",
 };
 
 /** A section the merchant can add more than once, and how many of each is sensible. */
-export const SECTION_LIMITS: Record<SectionKind, number> = { offer: 1, features: 1, faq: 1, rich: 8 };
+export const SECTION_LIMITS: Record<SectionKind, number> = { offer: 1, features: 1, faq: 1, rich: 8, trust: 1 };
 
 const MAX_SECTIONS = 16;
 const MAX_TEXT = 2000;
