@@ -20,7 +20,7 @@ export type RawOrder = {
   payment_status?: string | null;
   cod_collected?: number | null;
   shipping: number | null;
-  /** العمولة المسجّلة على الأوردر وقت التحصيل، لو اتسجلت. */
+  /** العمولة المسجّلة على الأوردر وقت التحصيل (`landing_orders.fee`)، لو اتسجلت. */
   cod_fee?: number | null;
   /** تكلفة الشحن الفعلية (0336). مش موجودة على أوردرات قبل الميجريشن، وساعتها `undefined`. */
   shipping_cost?: number | null;

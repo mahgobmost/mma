@@ -15,6 +15,7 @@ import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { buildProfitOrders, type CostBook, type RawLine, type RawOrder, type RawRefund } from "@/lib/reports/profit-data";
 import { profitReport, type FinanceSettings } from "@/lib/reports/profit";
+import { orderColumns } from "@/lib/reports/order-columns";
 import { costMapWithError } from "@/lib/products/cost";
 
 /** How many rows one read takes, and how many reads before the report says it stopped. */
@@ -81,16 +82,17 @@ export async function GET(request: Request) {
   // ---------- the orders ----------
   // `shipping_cost` (0336) مش على القاعدة لحد ما الوكيل يطبّقها. الكود بيشتغل على الحالتين: بيجرّب
   // العمود، ولو القاعدة رفضته بيرجع للأعمدة القديمة — مش بيسقط التقرير كله عشان ميجريشن لسه.
-  const ORDER_COLUMNS = "id,status,payment_status,total,cod_collected,shipping,cod_fee,created_at";
-  const probe = await sb.from("landing_orders").select(`${ORDER_COLUMNS},shipping_cost`).eq("workspace_id", workspaceId).limit(1);
+  // أسماء الأعمدة في `lib/reports/order-columns.ts`: العمولة على الجدول اسمها `fee`، و`cod_fee` هو
+  // الـalias اللي الشاشة بتقراه. طلب اسم مش موجود كان بيرجّع 400 للتقرير كله.
+  const probe = await sb.from("landing_orders").select(orderColumns(true)).eq("workspace_id", workspaceId).limit(1);
   const hasShippingCost = !probe.error;
-  const orderColumns = hasShippingCost ? `${ORDER_COLUMNS},shipping_cost` : ORDER_COLUMNS;
+  const columns = orderColumns(hasShippingCost);
   const orders: RawOrder[] = [];
   let capped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const read = await sb
       .from("landing_orders")
-      .select(orderColumns)
+      .select(columns)
       .eq("workspace_id", workspaceId)
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
