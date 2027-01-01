@@ -287,6 +287,7 @@ export function Textarea({
   rows = 4,
   help,
   error,
+  invalid,
   required,
   placeholder,
 }: {
@@ -296,13 +297,25 @@ export function Textarea({
   rows?: number;
   help?: string;
   error?: string | null;
+  /** الحقل غلط والرسالة معروضة في مكان تاني — نفس معنى `invalid` في `Input`. */
+  invalid?: boolean;
   required?: boolean;
   placeholder?: string;
 }) {
   const id = useId();
+  const wrong = Boolean(error) || Boolean(invalid);
   return (
     <Field label={label} help={help} error={error} required={required} htmlFor={id}>
-      <textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} style={{ ...fieldSkin(Boolean(error)), resize: "vertical", lineHeight: 1.6 }} />
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={wrong ? true : undefined}
+        aria-errormessage={error ? `${id}-error` : undefined}
+        style={{ ...fieldSkin(wrong), resize: "vertical", lineHeight: 1.6 }}
+      />
     </Field>
   );
 }

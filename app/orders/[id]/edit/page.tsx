@@ -42,6 +42,8 @@ function EditOrder() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // الحقول الناقصة بأسمائها: الرسالة بتقول «مطلوبين» والحقل نفسه لازم يقول إنه هو الناقص.
+  const [bad, setBad] = useState<string[]>([]);
   const [done, setDone] = useState("");
 
   const load = useCallback(async () => {
@@ -90,10 +92,23 @@ function EditOrder() {
     setAmountError(null);
     setDone("");
     try {
-      if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
+      const missing = [
+        !form.name.trim() ? "name" : "",
+        !form.phone.trim() ? "phone" : "",
+        !form.address.trim() ? "address" : "",
+      ].filter(Boolean);
+      if (missing.length) {
+        setBad(missing);
         setError("الاسم والموبايل والعنوان مطلوبين.");
+        // الفوكس على أول حقل ناقص: الرسالة فوق والحقل تحت، والمستخدم بيدوّر بنفسه.
+        requestAnimationFrame(() => {
+          const first = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('[aria-invalid="true"]');
+          first?.focus();
+          first?.scrollIntoView({ block: "center", behavior: "smooth" });
+        });
         return;
       }
+      setBad([]);
       const { supabase } = await import("@/lib/supabase");
       const { data: wroteRows, error: writeError } = await supabase()
         .from("landing_orders")
@@ -200,15 +215,15 @@ function EditOrder() {
               description={order.name}
             >
               <div style={{ display: "grid", gap: "var(--space-3)", minWidth: 0 }}>
-                <Input label="الاسم" value={form.name} onChange={(next) => setForm({ ...form, name: next })} />
-                <Input label="الموبايل" value={form.phone} onChange={(next) => setForm({ ...form, phone: next })} placeholder="01xxxxxxxxx" />
+                <Input label="الاسم" value={form.name} onChange={(next) => setForm({ ...form, name: next })} invalid={bad.includes("name")} />
+                <Input label="الموبايل" value={form.phone} onChange={(next) => setForm({ ...form, phone: next })} placeholder="01xxxxxxxxx" invalid={bad.includes("phone")} />
                 <Select
                   label="المحافظة"
                   value={form.governorate}
                   onChange={(next) => setForm({ ...form, governorate: next })}
                   options={[{ value: "", label: "اختر المحافظة" }, ...GOVERNORATES.map((name) => ({ value: name, label: name }))]}
                 />
-                <Textarea label="العنوان" rows={2} value={form.address} onChange={(next) => setForm({ ...form, address: next })} />
+                <Textarea label="العنوان" rows={2} value={form.address} onChange={(next) => setForm({ ...form, address: next })} invalid={bad.includes("address")} />
                 <Input label="العرض" value={form.bundle} onChange={(next) => setForm({ ...form, bundle: next })} />
                 <Textarea label="ملاحظات" rows={2} value={form.notes} onChange={(next) => setForm({ ...form, notes: next })} />
 
