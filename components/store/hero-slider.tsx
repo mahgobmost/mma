@@ -59,7 +59,7 @@ export function HeroSlider({ banners, theme, brand }: Props) {
    where the one button that sells was hidden behind them. */
 .st-slide-body{position:absolute;inset:auto 0 0 0;padding:clamp(16px,3vw,40px);padding-bottom:calc(clamp(16px,3vw,40px) + 26px);display:grid;gap:10px;max-width:${theme.maxWidth}px;margin:0 auto;color:#fff}
 /* The scale the title never had: 26px on a phone, 52 on a wide screen. */
-.st-slide-title{font-size:clamp(26px,3.6vw,52px);line-height:1.12;font-weight:${theme.h1.weight};letter-spacing:${theme.h1.letter};margin:0;text-shadow:0 2px 18px rgba(0,0,0,.45)}
+.st-slide-title{font-size:clamp(26px,3.6vw,52px);line-height:1.12;font-family:var(--st-display);font-weight:${theme.h1.weight};letter-spacing:${theme.h1.letter};margin:0;text-shadow:0 2px 18px rgba(0,0,0,.45)}
 .st-slide-line{font-size:clamp(15px,1.3vw,18px);line-height:1.55;margin:0;max-width:52ch;text-shadow:0 1px 10px rgba(0,0,0,.4)}
 .st-slide-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 22px;border-radius:${theme.button.radius}px;background:${theme.accent};color:${theme.accentInk};font-size:15px;font-weight:${theme.button.weight};text-decoration:none;width:max-content}
 .st-dots{position:absolute;inset:auto 0 10px 0;display:flex;align-items:center;gap:36px;justify-content:center;margin:0;padding:0;list-style:none}
