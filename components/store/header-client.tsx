@@ -117,7 +117,10 @@ export default function StoreHeaderBar({
 .st-side.end{justify-content:flex-end}
 /* The wordmark sits in the middle of the bar, the way the theme's own shop does it: the shop's name is
    the anchor, and the links read as one quiet line rather than a menu button. */
-.st-brand{display:inline-flex;align-items:center;min-height:44px;font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;text-align:center}
+/* الشعار في النص، والسلة في الطرف: على الموبايل اسم طويل كان بيزنق الشارة على اللوجو نفسه.
+   السقف بقى أصغر على الموبايل، والقص بـellipsis، وفيه مسافة مضمونة بين اللوجو والأيقونات. */
+.st-brand{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-family:var(--st-display);font-size:17px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--st-ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(46vw,240px);text-align:center;padding-inline:6px}
+.st-side{min-width:0}
 .st-nav{display:none}
 .st-nav a{color:var(--st-ink);text-decoration:none;font-family:var(--st-display);font-size:14px;font-weight:600;letter-spacing:0;padding:6px 0;white-space:nowrap}
 .st-nav a:hover{color:var(--st-accent)}
@@ -190,7 +193,7 @@ export default function StoreHeaderBar({
 .st-footer-note{grid-column:1/-1;font-size:12px;color:var(--st-muted);border-top:1px solid var(--st-line);padding-top:14px}
 @media(min-width:768px){
 .st-bar{height:68px;gap:16px}
-.st-brand{font-size:20px;letter-spacing:4px}
+.st-brand{font-size:20px;letter-spacing:4px;max-width:min(52vw,420px)}
 .st-nav{display:flex;align-items:center;gap:18px;flex-wrap:nowrap;white-space:nowrap}
 .st-menu-btn{display:none}
 .st-hero{display:grid;grid-template-columns:1.12fr .88fr;align-items:center;gap:44px;max-width:var(--st-max);margin:0 auto;padding:0 var(--st-gutter)}

@@ -10,6 +10,7 @@
 // typo, and it would make the drawer hold more money than the shop ever asked for.
 
 import { isCollectedStatus } from "./revenue";
+import { orderStateOf } from "../orders/parity";
 import { roundMoney } from "../money/round";
 
 export type CollectedCheck = { ok: true; amount: number } | { ok: false; code: string; message: string };
@@ -40,10 +41,13 @@ export function collectedInput(
   // «متسلّم» is the same state as `delivered`, and it is the same answer here: the definition of a
   // collected order lives in `revenue.ts` and this rule must not hold a second one.
   if (!isCollectedStatus(status)) {
+    // الحالة بتتقال باسمها العربي اللي على الشاشة، مش بمفتاحها الإنجليزي: «حالته «shipped»» نص تقني
+    // في وش التاجر، والرسالة كمان بتقول الخطوة اللي بعدها.
+    const label = status ? orderStateOf(status).label : "مش معروفة";
     return {
       ok: false,
       code: "not_delivered",
-      message: `المبلغ المحصّل بيتسجّل على أوردر متسلّم بس — الأوردر ده حالته «${status || "مش معروفة"}».`,
+      message: `المبلغ المحصّل بيتسجّل على أوردر متسلّم بس — الأوردر ده حالته «${label}». سجّل التحصيل بعد ما تحوّله لـ«تم التوصيل».`,
     };
   }
 

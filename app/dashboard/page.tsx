@@ -436,7 +436,16 @@ export default function DashboardPage() {
             <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))" }}>
               {/* One number, one period. «النهاردة: 30» beside a count for the whole window read as a
                   second, unexplained total in the same card. */}
-              <Stat label="أوردرات الفترة" value={stats ? String(stats.count) : DASH} note="من أول الشهر لحد دلوقتي" />
+              {/* العدد لوحده بيقرا «59 أوردر» جنب قيمة 19 أوردر بسعر، والتاجر مش هيفهم الفرق. */}
+              <Stat
+                label="أوردرات الفترة"
+                value={stats ? String(stats.count) : DASH}
+                note={
+                  stats
+                    ? `من أول الشهر لحد دلوقتي — منهم ${stats.sales.priced} بسعر، و${stats.sales.lostOrders} ملغي/مرتجع، و${Math.max(0, stats.count - stats.sales.priced - stats.sales.lostOrders)} لسه مفتوحين`
+                    : undefined
+                }
+              />
               <Stat
                 label={moneyLabel("ordersValue")}
                 value={stats ? money(stats.sales.revenue) : DASH}

@@ -35,7 +35,9 @@ describe("أزرار المتجر", () => {
   });
 
   it("وعناصر اللمس الصغيرة ليها مساحة ٤٤", () => {
-    expect(header).toContain(".st-brand{display:inline-flex;align-items:center;min-height:44px;");
+    // اللوجو نفسه مساحة لمس 44، والسقف على الموبايل بقى أصغر عشان مايزنقش شارة السلة عليه.
+    expect(header).toMatch(/\.st-brand\{display:inline-flex;align-items:center;justify-content:center;min-height:44px;/);
+    expect(header).toContain("max-width:min(46vw,240px)");
     expect(header).toMatch(/\.st-tile-add \.st-quickadd\{width:44px;height:44px;min-height:44px;/);
     // النقطة تفضل ٨، اللي بيكبر مساحة اللمس حواليها ٤٤×٤٤ (٨ + ١٨ من كل ناحية).
     expect(slider).toContain(".st-dot::after{content:\"\";position:absolute;inset:-18px}");
