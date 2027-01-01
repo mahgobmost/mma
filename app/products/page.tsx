@@ -311,6 +311,9 @@ function ProductsPage() {
           // بيدوس على حاجة ممنوعة على القاعدة. الإخفاء مش التعطيل — والسبب مكتوب في البانر تحت.
           roleLoading || !canManage ? undefined : (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {/* الاستيراد بيضيف منتجات كتير مرة واحدة، فمكانه جنب «منتج جديد» — وإلا التاجر بيدوّر
+                  عليه ومابيلاقيهوش ويفضل يضيف 120 منتج بإيده. */}
+              <Button href="/products/import" kind="secondary" size="sm">استيراد CSV</Button>
               <Button
                 size="sm"
                 onClick={() => {
