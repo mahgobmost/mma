@@ -5,6 +5,7 @@
 // التقرير اللي على الشاشة. الفترة بتتقرا من الـURL (من/إلى) عشان «مبيعات آخر 30 يوم» يبقى لينك يتبعت،
 // والأرقام لاتينية بفواصل زي باقي الشاشات. اليوم اللي مفيش فيه أوردرات مش بيتحسب صفر — مش موجود خالص.
 import { moneyLabel, moneyNote } from "@/lib/reports/money-labels";
+import { METRIC_CARD_MIN_WIDTH } from "@/lib/reports/metric-card";
 import { coverageLine } from "@/lib/reports/coverage";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -251,17 +252,21 @@ function ReportView() {
 
         {state === "ready" && report && totals && !empty ? (
           <>
-            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))" }}>
+            {/* الكارت لازم يشيل رقم من 7–9 خانات مع «ج.م»: الرقم والوحدة مربوطين بمسافة غير فاصلة (عشان
+                ما يتقسموش على سطرين على الموبايل)، فالكارت اللي عرضه 120px كان الرقم بيطلع برّه —
+                اتقاس: «18,129,711 ج.م» عرضه 173px جوه 120px. العرض بيوسّع الكارت، والخط بيصغّر شوية،
+                ومفيش قص: الرقم هو المعلومة. */}
+            <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${METRIC_CARD_MIN_WIDTH}px), 1fr))` }}>
               <Card title={moneyLabel("ordersValue")}>
-                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.revenue === null ? "مش مقاس" : money(totals.revenue)}</div>
+                <div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totals.revenue === null ? "مش مقاس" : money(totals.revenue)}</div>
                 {/* قيمة الطلبات مش فلوس: 11 أوردر غير مدفوعين بيعملوا 7,078 جنيه، والمقبوض صفر. */}
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>{moneyNote("ordersValue")}</div>
               </Card>
-              <Card title={moneyLabel("collected")}><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.deliveredRevenue)}</div></Card>
-              <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
-              <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
+              <Card title={moneyLabel("collected")}><div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(totals.deliveredRevenue)}</div></Card>
+              <Card title="أوردرات محسوبة"><div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totals.counted.toLocaleString("en-US")}</div></Card>
+              <Card title="متوسط الأوردر"><div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{totals.average === null ? NOT_RECORDED : money(totals.average)}</div></Card>
               <Card title="الشحن المحصّل">
-                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(totals.shipping)}</div>
+                <div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(totals.shipping)}</div>
                 {/* The sum covers the orders that recorded shipping. When some did not, the card says so
                     instead of letting a partial total read as the whole of what was collected. */}
                 {totals.shippingMissing > 0 ? (
@@ -271,7 +276,7 @@ function ReportView() {
                 ) : null}
               </Card>
               <Card title={moneyLabel("net")}>
-                <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                <div style={{ fontSize: "var(--text-lg)", fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                   {totals.netCollected === null ? NOT_RECORDED : money(totals.netCollected)}
                 </div>
                 {/* The gross alone was the number that only grows: a returned order stayed revenue. The
