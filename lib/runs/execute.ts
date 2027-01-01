@@ -741,6 +741,28 @@ export const LIST_QUOTAS: Record<string, Array<{ field: string; min: number; uni
   ],
 };
 
+/**
+ * حقول مفردة البوابة بتطلبها والموديل بيسيبها.
+ *
+ * الشعار بالذات اتجرّب عليه تلات حاجات: طلبه في البرومبت (الموديل سابه)، و«صلّح الناقص» (رجّع ٤٣٥ حرف
+ * كلام عن اللي عمله)، والحد الأدنى (رجّع نثر تاني). اللي بيشتغل هو اللي بيشتغل في القوايم: **نداء واحد
+ * بيسأل عن الحقل ده بس، بحدوده وبشكله**. لو رجع كلام مش حقل، بنقف بسبب مكتوب بدل ما نعيد.
+ */
+export const SCALAR_TOP_UPS: Record<string, Array<{ field: string; ask: string; maxWords?: number }>> = {
+  agent_11: [
+    {
+      field: "messaging.tagline",
+      ask: [
+        "اكتب شعار واحد بس للمنتج اللي في البراند برين.",
+        "سطر واحد، ٨ كلمات أو أقل.",
+        "من غير شرح، ومن غير ترقيم، ومن غير علامات تنصيص، ومن غير أي كلام قبله أو بعده.",
+        "وممنوع أي رقم مش مكتوب في البراند برين.",
+      ].join("\n"),
+      maxWords: 8,
+    },
+  ],
+};
+
 /** سطور قيمة حقل ليستة داخل `brand_brain_updates`. */
 export function listValueOf(output: unknown, field: string): string[] {
   const updates = (output as { brand_brain_updates?: Array<{ field?: unknown; value?: unknown }> } | null)?.brand_brain_updates ?? [];
@@ -748,6 +770,26 @@ export function listValueOf(output: unknown, field: string): string[] {
   const value = row?.value;
   if (Array.isArray(value)) return value.map((line) => String(line ?? "").trim()).filter(Boolean);
   return String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+/** قيمة حقل مفرد جوه `brand_brain_updates` — الشعار مثلًا. */
+export function scalarValueOf(output: unknown, field: string): string {
+  const updates = (output as { brand_brain_updates?: Array<{ field?: unknown; value?: unknown }> } | null)?.brand_brain_updates ?? [];
+  const row = updates.find((update) => String(update?.field ?? "") === field);
+  const value = row?.value;
+  return Array.isArray(value) ? value.map((line) => String(line ?? "")).join(" ").trim() : String(value ?? "").trim();
+}
+
+/** بيكتب قيمة مفردة في نفس الحقل، وبيضيف الحقل لو الموديل ماكتبهوش خالص. */
+export function withScalarValue(output: unknown, field: string, value: string): unknown {
+  const object = output as { brand_brain_updates?: Array<{ field?: unknown; value?: unknown }> } | null;
+  if (!object || typeof object !== "object") return output;
+  const updates = Array.isArray(object.brand_brain_updates) ? [...object.brand_brain_updates] : [];
+  const at = updates.findIndex((update) => String(update?.field ?? "") === field);
+  const row = { field, value, tag: "INFERENCE", source: "المرحلة اللي بتبني الحقل ده" };
+  if (at >= 0) updates[at] = { ...updates[at], value };
+  else updates.push(row);
+  return { ...object, brand_brain_updates: updates };
 }
 
 /** بيكتب السطور في نفس الحقل، وبيضيف الحقل لو الموديل ماكتبهوش خالص. */
@@ -1309,6 +1351,42 @@ export async function executeStage(
       }
     }
     if (quotas.length) {
+      const v = validateOutput(parsed);
+      const t = selfTest(parsed);
+      if (!v.ok || !t.passed) errors = [...v.errors, ...t.failures];
+      else errors = stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+    }
+  }
+
+  // الحقول المفردة اللي البوابة بتطلبها: نداء واحد للحقل الناقص، بحدوده وبشكله. مش «صلّح»، ومش جولة
+  // تانية — الحقل بيتطلب لوحده، ولو رجع كلام مش حقل بنقف بسبب مكتوب.
+  if (parsed !== null && input.agentKey) {
+    const scalars = SCALAR_TOP_UPS[input.agentKey] ?? [];
+    const quotaRounds = (LIST_QUOTAS[input.agentKey]?.length ?? 0) * 2;
+    let changed = false;
+    for (const [scalarIndex, scalar] of scalars.entries()) {
+      if (scalarValueOf(parsed, scalar.field)) continue;
+      const started = Date.now();
+      try {
+        const one = await deps.provider.generate({ system: scalar.ask, prompt: buildUserPrompt(input), maxTokens: 300 }, permit.permit);
+        tokensIn += one.tokensIn;
+        tokensOut += one.tokensOut;
+        const line = linesFromText(one.text)[0] ?? "";
+        const words = line.split(/\s+/).filter(Boolean);
+        const usable = line.length > 1 && (!scalar.maxWords || words.length <= scalar.maxWords);
+        calls.push({ kind: "repair", round: 5 + quotaRounds + scalarIndex, model: one.provider ?? null, promptTokens: tokenOrNull(one.tokensIn), completionTokens: tokenOrNull(one.tokensOut), durationMs: Date.now() - started, outcome: usable ? "ok" : "parse_error", errorText: usable ? null : `single_field_unusable:${scalar.field}`, ...rawOf(one.text) });
+        if (usable) {
+          parsed = withScalarValue(parsed, scalar.field, line);
+          changed = true;
+        } else if (typeof console !== "undefined") {
+          console.error("[single] answer is not a field", { agentKey: input.agentKey, field: scalar.field, chars: line.length, words: words.length });
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        calls.push({ kind: "repair", round: 5 + quotaRounds + scalarIndex, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - started, outcome: "http_error", errorText: message.slice(0, 300), ...rawOf(null) });
+      }
+    }
+    if (changed) {
       const v = validateOutput(parsed);
       const t = selfTest(parsed);
       if (!v.ok || !t.passed) errors = [...v.errors, ...t.failures];

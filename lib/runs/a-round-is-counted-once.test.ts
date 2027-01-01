@@ -22,13 +22,22 @@ describe("رقم الجولة بيتعدّ مرة واحدة", () => {
     expect(source).toContain("`list_top_up_empty:${quota.field}`");
   });
 
-  it("والـrepair مقفول على محاولتين: تحليل، وبعدها محاولة أخيرة", () => {
-    const repairs = source.match(/kind: "repair", round: (\d)/g) ?? [];
-    expect(repairs.length).toBeGreaterThan(0);
-    // مفيش جولة إصلاح رقمها فوق ٤ — يعني مفيش حلقة إصلاح مفتوحة.
-    for (const match of repairs) {
-      const round = Number(match.split("round: ")[1]);
-      expect(round).toBeLessThanOrEqual(4);
+  it("والـrepair مفيش فيه حلقة مفتوحة: كل نداء ليه حد معلن", () => {
+    const repairLines = source.split("\n").filter((line) => line.includes('kind: "repair"'));
+    expect(repairLines.length).toBeGreaterThan(0);
+    for (const line of repairLines) {
+      const literal = /round: (\d+),/.exec(line);
+      if (literal) {
+        // تحليل، محاولة أخيرة، وتعبئة حقول معروفة — مفيش رقم أعلى من ٤ بمصدر ثابت.
+        expect(Number(literal[1])).toBeLessThanOrEqual(4);
+      } else {
+        // الترقيم المحسوب مسموح للحقول بس (قوايم ومفرد)، ومحدود بعددهم المعلن.
+        expect(line).toMatch(/round: 5 \+ quotaIndex \* 2 \+ round|round: 5 \+ quotaRounds \+ scalarIndex/);
+      }
     }
+    // مفيش حلقة إصلاح حرّة: الحلقتين الموجودتين معلنتين بدورتين وبتوقف.
+    expect(source).toContain("for (let round = 0; round < 2 && lines.length < quota.min");
+    // وحلقة الدفعات (recommendations) حدها ٥ معلن، وبتقف لما العدد يكمل.
+    expect(source).toContain("for (let round = 0; round < 5");
   });
 });
