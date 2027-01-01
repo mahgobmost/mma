@@ -128,6 +128,9 @@ function OrderPage() {
   // The cash the courier handed over. Empty until somebody writes it: an empty box is «not recorded»,
   // never a zero, and the reports fall back to the order's total until it is filled.
   const [collectedDraft, setCollectedDraft] = useState("");
+  // المبلغ اللي مستني تأكيد. «سجّل التحصيل» مش بتكتب: بتفتح تأكيد بالرقم بالحرف. دوسة واحدة على
+  // رقم متعبّي بتسجّل فلوس — والفرق بين رقم صح ورقم غلط هو الفرق بين «كسب كام» و«كسب كام فعلًا».
+  const [collectAsk, setCollectAsk] = useState<number | null>(null);
   // التعديل على الأوردر (حالة، تحصيل، ملاحظة) للمالك والمحرر — و«مشاهد» بيشوف الإجراء مقفول بسبب مكتوب.
   // زر مقفول من غير سبب = المستخدم بيدوس ومفيش حاجة بتحصل.
   // المساحة بتتقري الأول، مش من صف الأوردر: الدور لازم يكون معروف قبل أي قراية للصف. المشاهد كان
@@ -340,16 +343,25 @@ function OrderPage() {
 
   // The collected amount, written on its own: the parcel does not move, only the number the money
   // screens read. The limit is the order's total, checked by the same rule the route applies.
-  async function saveCollected() {
+  // الخطوة الأولى: تحقق من الرقم، وبعدها اسأل. مفيش كتابة هنا.
+  function saveCollected() {
     if (!order) return;
+    const check = collectedInput(collectedDraft, { total: order.total, status: order.status });
+    if (!check.ok) {
+      setNote(check.message);
+      return;
+    }
+    setCollectAsk(check.amount);
+  }
+
+  // الخطوة التانية: الكتابة، بعد ما الرقم اتقال في نص التأكيد وبس.
+  async function writeCollected() {
+    if (!order || collectAsk === null) return;
+    setCollectAsk(null);
     setBusy(true);
     setNote("");
     try {
-      const check = collectedInput(collectedDraft, { total: order.total, status: order.status });
-      if (!check.ok) {
-        setNote(check.message);
-        return;
-      }
+      const check = { ok: true as const, amount: collectAsk };
       const res = await fetch("/api/orders/status", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
@@ -390,7 +402,9 @@ function OrderPage() {
         return;
       }
       setOrder({ ...order, cod_collected: null, payment_status: "unpaid", paid_at: null });
-      setCollectedDraft("");
+      // الرجوع بيرجّع الحالة اللي قبل التحصيل: الحقل بيتعبّى بالإجمالي تاني، مش بيفضل فاضي —
+      // اللي رجّع بالغلط لازم يقدر يسجّل تاني بنفس السهولة.
+      setCollectedDraft(order.total === null || order.total === undefined ? "" : String(order.total));
       setNote("التحصيل اترجع — الأوردر بقى مستحق تاني.");
     } catch (caught) {
       setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
@@ -1136,6 +1150,21 @@ function OrderPage() {
             />
           </div>
         </Modal>
+        <Confirm
+          open={collectAsk !== null}
+          title="تسجيل التحصيل"
+          body={
+            collectAsk === null || !order
+              ? ""
+              : `تسجيل تحصيل ${amountCell(collectAsk)} على الأوردر #${order.order_no ?? NOT_RECORDED}؟ ده هيزوّد «متحصّل» ويقلّل «مع المندوب».`
+          }
+          confirmLabel="أيوه سجّل"
+          cancelLabel="لأ"
+          tone="primary"
+          busy={busy}
+          onCancel={() => setCollectAsk(null)}
+          onConfirm={() => void writeCollected()}
+        />
         <Confirm
           open={confirmArchive}
           title="أرشفة الأوردر"
