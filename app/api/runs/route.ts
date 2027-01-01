@@ -343,6 +343,14 @@ export async function POST(request: Request) {
   }
 
   const done: Array<{ stageNo: number; agentKey: string; status: string; score: number | null }> = [];
+  // مرحلة واحدة في الاستدعاء الواحد.
+  //
+  // تشغيلة ٢٠ مرحلة في استدعاء Worker واحد بتخبط سقف الـsubrequests («Too many subrequests by single Worker
+  // invocation») في النص، والقاعدة مابتتقفلش — فالرن بيفضل «شغال» والمستخدم قدام شاشة معلّقة. التقسيم
+  // بيمنع السقف من الأصل: كل استدعاء بيسجّل مرحلته ويخرج، والشاشة بتنده اللي بعده، والقاعدة هي مصدر
+  // الحقيقة للتقدّم — فاللي بعده بيكمّل من آخر مرحلة متسجّلة، مش من الأول.
+  const stagesPerCall = 1;
+  let ran = 0;
   // البراند برين اللي المراحل بتكتب فيه: بيتقرا مرة، وبيتحدّث في الذاكرة بعد كل كتابة، فالمرحلة اللي
   // بعدها بتشوف اللي قبلها. والاقتراحات بترجع في الرد بدل ما تتكتب فوق قيمة موجودة.
   const brainRows: BrainRow[] = ((brain.data ?? []) as Array<{ section_key: string; field_key: string; value: unknown; tag: string | null; author: string | null }>).map((row) => ({
@@ -529,6 +537,20 @@ export async function POST(request: Request) {
 
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
       done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent, output) });
+      // المرحلة اتسجلت خلاص، فمفيش خطر إن الاستدعاء الجاي يعيدها: بيكمّل من اللي بعدها.
+      ran += 1;
+      if (ran >= stagesPerCall && stageNo < order.length) {
+        return NextResponse.json({
+          ok: true,
+          more: true,
+          runId,
+          done,
+          count: done.length,
+          stagesPlanned: order.length,
+          nextStageNo: stageNo + 1,
+          message: `المرحلة ${stageNo} من ${order.length} خلصت — بيكمّل.`,
+        });
+      }
       continue;
     }
 

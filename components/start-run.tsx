@@ -56,12 +56,19 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         setNote({ tone: "error", text: "الجلسة انتهت — سجّل دخول تاني." });
         return;
       }
+      // مرحلة واحدة في الاستدعاء: السيرفر بيرجّع `more` لحد ما السلسلة تخلص، والواجهة بتنده اللي بعده.
+      // كل استدعاء بيسجّل مرحلته في القاعدة قبل ما يرجّع، فاللي بعده بيكمّل من آخر مرحلة متسجّلة.
+      let more = true;
+      let last: { count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number } = {};
+      let rounds = 0;
+      while (more && rounds < 40) {
+      rounds += 1;
       const res = await fetch("/api/runs", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ projectId }),
       });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; count?: number; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
       if (!res.ok || body.ok !== true) {
         setNote({ tone: "error", text: body.message ?? "التشغيل مابدأش — جرّب تاني." });
         // البوابة بترجّع الحقول في نفس الرد: الشاشة بتعرضها فورًا بدل ما تحتاج تحديث.
@@ -75,7 +82,13 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         }
         return;
       }
-      setNote({ tone: "ok", text: `التشغيل خلص ${body.count ?? 0} مرحلة — المخرجات بقت على «المخرجات».` });
+      last = body;
+      more = body.more === true;
+      if (more) {
+        setNote({ tone: "ok", text: `شغال — المرحلة ${body.nextStageNo ?? 0} من ${body.stagesPlanned ?? 0}.` });
+      }
+      }
+      setNote({ tone: "ok", text: `التشغيل خلص ${last.count ?? 0} مرحلة — المخرجات بقت على «المخرجات».` });
       onDone?.();
     } catch (caught) {
       setNote({ tone: "error", text: humanWriteError(caught, "التشغيل مابدأش — جرّب تاني.") });
