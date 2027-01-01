@@ -18,7 +18,10 @@ describe("القراءة على المساحة النشطة", () => {
     expect(load).toContain("if (!workspaceId) return;");
     // The workspace is resolved once, from the memberships — not from the rows on screen.
     expect(products).toContain("pickActive(workspaces, chosenWorkspace())");
-    expect(products).toContain("}, [workspaceId, query, status, min, max, collection]);");
+    // The list follows every filter in the link, so a new one belongs in this array: `tag` was added
+    // with the product tags (migration 0190) and the read had to follow it, or the screen would show a
+    // filter that changes nothing.
+    expect(products).toContain("}, [workspaceId, query, status, min, max, collection, tag]);");
   });
 
   it("الفريق بياخد المساحة المفتوحة، مش أول صف عضوية", () => {

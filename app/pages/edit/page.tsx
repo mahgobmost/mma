@@ -14,6 +14,7 @@ import { importedCatalogue, importedStats } from "@/lib/landing/imported";
 import { TEMPLATES } from "@/lib/landing/templates";
 import { sentence } from "@/lib/ui/messages";
 import { supabase } from "@/lib/supabase";
+import { pushHistory, stepBack, stepForward } from "@/lib/editor/history";
 import { auditFor, describe as say } from "@/lib/landing/a11y";
 import { toIsoDate } from "@/lib/landing/datetime";
 import PageTree from "@/components/studio/PageTree";
@@ -1067,8 +1068,11 @@ export default function StudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
 
+  // The stacks are plain arrays moved by one tested rule (`lib/editor/history.ts`). They used to be
+  // pushed from inside a state updater — a function React may run twice — which is how «تراجع» ends up
+  // with the same step in it twice and walks back past the change it was supposed to stop at.
   const commit = (next: Values) => {
-    setHistory((h) => [...h.slice(-49), values]);
+    setHistory((h) => pushHistory(h, values));
     setFuture([]);
     setValues(next);
     setDirty(true);
@@ -1101,25 +1105,21 @@ export default function StudioPage() {
   };
 
   const undo = () => {
+    const step = stepBack(history, values, future);
+    if (!step) return;
     setDirty(true);
-    setHistory((h) => {
-      if (!h.length) return h;
-      const previous = h[h.length - 1]!;
-      setFuture((f) => [values, ...f].slice(0, 50));
-      setValues(previous);
-      return h.slice(0, -1);
-    });
+    setHistory(step.past);
+    setFuture(step.future);
+    setValues(step.present);
   };
 
   const redo = () => {
+    const step = stepForward(history, values, future);
+    if (!step) return;
     setDirty(true);
-    setFuture((f) => {
-      if (!f.length) return f;
-      const [next, ...rest] = f;
-      setHistory((h) => [...h.slice(-49), values]);
-      setValues(next!);
-      return rest;
-    });
+    setHistory(step.past);
+    setFuture(step.future);
+    setValues(step.present);
   };
 
   // A control belongs to the page, unless the section open in the drawer is a copy: then it belongs

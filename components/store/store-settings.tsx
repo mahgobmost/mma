@@ -12,6 +12,7 @@ import { Card, Input, Select } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { readReturnsDays } from "./promises";
+import { maintenanceKey, readMaintenance } from "@/lib/storefront/maintenance";
 import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
 
 /** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
@@ -32,6 +33,10 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   // The returns window, in the merchant's hands: the storefront used to promise fourteen days for every
   // shop. Empty means the shop promises nothing about returns.
   const [returnsDays, setReturnsDays] = useState("");
+  // وضع الصيانة: the shop closes to shoppers and the owner keeps a key that opens it on her browser.
+  const [maintenanceOn, setMaintenanceOn] = useState(false);
+  const [maintenanceCode, setMaintenanceCode] = useState("");
+  const [maintenanceNote, setMaintenanceNote] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "none" | "error">("loading");
   const [note, setNote] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
@@ -46,6 +51,10 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     setGtm(options.pixels.gtm ?? "");
     setCurrency(options.currency);
     setReturnsDays(readReturnsDays((row.body as { options?: unknown } | undefined)?.options));
+    const maintenance = readMaintenance((row.body as { options?: unknown } | undefined)?.options);
+    setMaintenanceOn(maintenance.on === true);
+    setMaintenanceCode(maintenance.key ?? "");
+    setMaintenanceNote(maintenance.message ?? "");
     setState("ready");
   }, []);
 
@@ -138,6 +147,20 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       // What the database holds, not what was typed: the route reads the row back and answers with it.
       const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency }).options;
       setBody({ ...(body ?? {}), options: saved });
+
+      // The maintenance flag has its own small route: the screen's own save knows the pixels, and this
+      // flag is a different fact about the shop. The route answers with what the row holds, so «اتقفل» is
+      // only said after a row came back.
+      const wantedOn = maintenanceOn;
+      const replyFlag = await fetch("/api/storefront/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ pageId, on: wantedOn, key: maintenanceCode || null, message: maintenanceNote.trim() || null }),
+      });
+      const flagAnswer = (await replyFlag.json().catch(() => ({}))) as { ok?: boolean; message?: string; maintenance?: { on?: boolean; key?: string | null } };
+      if (!replyFlag.ok || flagAnswer.ok !== true) return flagAnswer.message ?? "وضع المتجر ماتحفظش — جرّب تاني.";
+      if (flagAnswer.maintenance?.key) setMaintenanceCode(flagAnswer.maintenance.key);
+      setMaintenanceOn(flagAnswer.maintenance?.on === true);
       return null;
     } catch (caught) {
       return humanError(caught, "إعدادات المتجر ماتحفظتش — جرّب تاني.");
@@ -206,6 +229,36 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
             placeholder="14"
             help="المدة اللي متجرك بيقبل بيها الاسترجاع، بالأيام. سيبها فاضية لو مش عايز توعد بحاجة — الشريط وشارة الثقة مش هيقولوا حاجة عن الاسترجاع."
           />
+          <Select
+            label="وضع المتجر"
+            value={maintenanceOn ? "closed" : "open"}
+            onChange={(value) => {
+              const closing = value === "closed";
+              setMaintenanceOn(closing);
+              // Closing a shop without a key locks the owner out of it: the key is made the moment she
+              // closes it, and it is the only way back in.
+              if (closing && !maintenanceCode) setMaintenanceCode(maintenanceKey());
+            }}
+            options={[
+              { value: "open", label: "مفتوح للزوار" },
+              { value: "closed", label: "مقفول — وضع الصيانة" },
+            ]}
+            help="وانت مقفول، الزوار بيشوفوا رسالة، وإنت بتدخل بلينك فيه المفتاح."
+          />
+          {maintenanceOn ? (
+            <div style={{ display: "grid", gap: 8, border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: 10 }}>
+              <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-secondary)", lineHeight: 1.8 }}>
+                لينك الدخول وقت الصيانة (افتحيه على المتصفح اللي بتشتغلي عليه):
+              </p>
+              <code dir="ltr" style={{ fontSize: 11, overflowX: "auto", whiteSpace: "nowrap" }}>
+                /api/storefront/maintenance/preview?slug={String((body as { slug?: string } | null)?.slug ?? "")}&key={maintenanceCode}
+              </code>
+              <Input label="رسالة الصيانة" value={maintenanceNote} onChange={setMaintenanceNote} placeholder="بنجهّز حاجة وبنرجع حالًا" help="اختيارية — لو سيبتها فاضية بيظهر النص الافتراضي." />
+              <button type="button" onClick={() => setMaintenanceCode(maintenanceKey())} style={{ justifySelf: "start", background: "none", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                جدّد المفتاح
+              </button>
+            </div>
+          ) : null}
           <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
             الحقول دي بتتحفظ مع زرار «حفظ الإعدادات» اللي فوق — مفيش زرار تاني للسطور دي.
           </p>

@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { chosenWorkspace } from "@/lib/workspaces/active";
+import { PrintOnlyLine, PrintReportButton } from "../print-report";
 
 type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
 type ProductMove = { key: string; label: string; inQty: number; outQty: number };
@@ -158,17 +159,29 @@ function ReportView() {
 
   return (
     <Shell title="تقرير المخزون">
-      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+      <div data-report-print style={{ display: "grid", gap: "var(--space-4)" }}>
         <PageHeader
           title="تقرير المخزون"
           description="الرصيد اللي عندك دلوقتي، والحركة اللي حصلت في الفترة المختارة. الرصيد مش بيتأثر بالفترة — الحركة بس."
           actions={
-            <Button kind="secondary" loading={downloading} onClick={() => void download()} disabled={state !== "ready"}>
-              نزّل CSV
-            </Button>
+            <div data-report-no-print style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button
+                kind="secondary"
+                loading={downloading}
+                onClick={() => void download()}
+                disabled={state !== "ready"}
+                data-why={state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل — استنى الأرقام تظهر." : undefined}
+              >
+                نزّل CSV
+              </Button>
+              <PrintReportButton disabled={state !== "ready"} />
+            </div>
           }
         />
 
+        <PrintOnlyLine period={`${readDay(from)} — ${readDay(to)}`} />
+
+        <div data-report-no-print>
         <Card title="الفترة">
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))" }}>
             <Input label="من" type="date" value={from} onChange={(next) => setRange(next, to)} />
@@ -180,6 +193,7 @@ function ReportView() {
             <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر 90 يوم</Button>
           </div>
         </Card>
+        </div>
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
         {downloaded ? <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{downloaded}</div> : null}

@@ -7,10 +7,11 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { advance, type Cadence } from "@/lib/jobs/schedule";
-import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Table } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { tickSummary } from "@/lib/jobs/tick-summary";
+import { filterSchedules, statusCounts, type Status } from "@/lib/jobs/schedule-filter";
 import { Confirm } from "@/components/ui/confirm";
 
 type Row = {
@@ -68,6 +69,11 @@ function SchedulesPage() {
   const [pending, setPending] = useState<Row | null>(null);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<{ kind: string; cadence: Cadence }>({ kind: KINDS[0]!, cadence: "weekly" });
+  // Shopify's list shape: status tabs with their counts, a search box above them, and the list filtered by
+  // both. A merchant with twenty schedules looks for one by name; without the tabs she reads the whole
+  // list to find the paused ones.
+  const [status, setStatus] = useState<Status>("all");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -172,6 +178,13 @@ function SchedulesPage() {
   };
 
   const enabled = rows.filter((row) => row.enabled).length;
+  const counts = statusCounts(rows);
+  const shown = filterSchedules(rows, status, query, (kind) => KIND_LABEL[kind] ?? kind);
+  const TABS: { key: Status; label: string; count: number }[] = [
+    { key: "all", label: "الكل", count: counts.all },
+    { key: "on", label: "شغّال", count: counts.on },
+    { key: "off", label: "موقوف", count: counts.off },
+  ];
 
   return (
     <AuthGuard>
@@ -219,14 +232,41 @@ function SchedulesPage() {
               <Skeleton height={52} />
             </div>
           ) : (
+            <Card
+              title="الجداول"
+              description="كل جدول بيقول إيه اللي بيتنفّذ، وإمتى الجاي. الأزرار على السطر بتوقّف الجدول أو تشيله."
+            >
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+                {TABS.map((tab) => (
+                  <Button
+                    key={tab.key}
+                    kind={status === tab.key ? "primary" : "tertiary"}
+                    size="sm"
+                    onClick={() => setStatus(tab.key)}
+                  >
+                    {tab.label} ({toArabicDigits(String(tab.count))})
+                  </Button>
+                ))}
+                <div style={{ minWidth: 200, flex: "1 1 200px" }}>
+                  <Input label="بحث" value={query} onChange={setQuery} placeholder="اسم الشغلانة" />
+                </div>
+              </div>
             <Table<Row>
-              rows={rows}
+              rows={shown}
               empty={
+                rows.length && !shown.length ? (
+                  <EmptyState
+                    art="generic"
+                    title="مفيش جدول مطابق"
+                    description="مفيش جدول بالاسم ده في التاب اللي مختار. جرّب تاب «الكل» أو امسح البحث."
+                  />
+                ) : (
                 <EmptyState
                   art="generic"
                   title="مفيش جداول لسه"
                   description="ضيف جدول من فوق: اختار الشغلانة وكل قد إيه، وهو هيدخل الطابور لوحده في وقته."
                 />
+                )
               }
               columns={[
                 {
@@ -280,6 +320,7 @@ function SchedulesPage() {
                 },
               ]}
             />
+            </Card>
           )}
 
           <Card title="التشغيل التلقائي" description="إيه اللي لسه ناقص عشان الجداول تنفّذ نفسها من غير ضغطة.">

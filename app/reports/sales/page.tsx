@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { chosenWorkspace } from "@/lib/workspaces/active";
+import { PrintOnlyLine, PrintReportButton } from "../print-report";
 
 type Bucket = { key: string; label: string; orders: number; revenue: number };
 type Totals = {
@@ -170,17 +171,30 @@ function ReportView() {
 
   return (
     <Shell title="تقرير المبيعات">
-      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+      <div data-report-print style={{ display: "grid", gap: "var(--space-4)" }}>
         <PageHeader
           title="تقرير المبيعات"
           description="اختاري الفترة، والأرقام بتتحسب من الأوردرات اللي في الفترة دي. المبيعات = الأوردرات اللي لسه محسوبة، من غير الملغية والمرتجعة."
           actions={
-            <Button kind="secondary" loading={downloading} onClick={() => void download()} disabled={state !== "ready" || empty}>
-              نزّل CSV
-            </Button>
+            <div data-report-no-print style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button
+                kind="secondary"
+                loading={downloading}
+                onClick={() => void download()}
+                disabled={state !== "ready" || empty}
+                data-why={empty ? "مفيش أوردرات في الفترة دي — مفيش ملف يتنزّل." : state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل." : undefined}
+              >
+                نزّل CSV
+              </Button>
+              <span data-why={empty ? "مفيش أوردرات — مفيش ورقة تتطبع." : state !== "ready" ? "الطباعة بتفتح بعد ما التقرير يتحمّل." : undefined} />
+              <PrintReportButton disabled={state !== "ready" || empty} />
+            </div>
           }
         />
 
+        <PrintOnlyLine period={`${readDay(from)} — ${readDay(to)}`} />
+
+        <div data-report-no-print>
         <Card title="الفترة">
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))" }}>
             <Input label="من" type="date" value={from} onChange={(next) => setRange(next, to)} />
@@ -193,6 +207,7 @@ function ReportView() {
             <Button kind="tertiary" size="sm" onClick={() => setRange(`${new Date().getFullYear()}-01-01`, today)}>من أول السنة</Button>
           </div>
         </Card>
+        </div>
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
         {downloaded ? <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{downloaded}</div> : null}

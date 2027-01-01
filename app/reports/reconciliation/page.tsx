@@ -12,6 +12,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton, T
 import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
+import { PrintOnlyLine, PrintReportButton } from "../print-report";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Check = { key: string; label: string; left: number; right: number; ok: boolean; note: string };
@@ -120,18 +121,23 @@ function ReconcileView() {
 
   return (
     <Shell title="أوردرات vs حسابات">
-      <div style={{ display: "grid", gap: "var(--space-4)" }}>
+      <div data-report-print style={{ display: "grid", gap: "var(--space-4)" }}>
         <PageHeader
           title="أوردرات vs حسابات"
           description="فحص إن اللي الأوردرات بتقوله هو اللي الحسابات بتقوله: كل أوردر في صندوق واحد، وكل مرتجع له سجل، والفرق بيظهر بالرقم."
           actions={
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div data-report-no-print style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <Button size="sm" kind="secondary" href="/reports/sales/" prefetch={false}>المبيعات</Button>
               <Button size="sm" kind="secondary" href="/reports/inventory/" prefetch={false}>المخزون</Button>
+              <span data-why={state !== "ready" ? "الطباعة بتفتح بعد ما التقرير يتحمّل." : undefined} />
+              <PrintReportButton disabled={state !== "ready"} />
             </div>
           }
         />
 
+        <PrintOnlyLine period={`${readDay(from)} — ${readDay(to)}`} />
+
+        <div data-report-no-print>
         <Card title="الفترة">
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))" }}>
             <Input label="من" type="date" value={from} onChange={(next) => setRange(next, to)} />
@@ -143,6 +149,7 @@ function ReconcileView() {
             <Button kind="tertiary" size="sm" onClick={() => setRange(daysAgo(89), today)}>آخر 90 يوم</Button>
           </div>
         </Card>
+        </div>
 
         {state === "error" ? <Banner tone="error" title="المطابقة مقدرتش تتحسب">{error}</Banner> : null}
         {report?.capped ? <Banner sticky tone="warning" title="مش كاملة">الأوردرات في الفترة أكتر من اللي المطابقة بتقراه في مرة — قصّري الفترة.</Banner> : null}

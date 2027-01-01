@@ -15,6 +15,7 @@ import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
+import { ProductTags } from "./product-tags";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { egp } from "../../lib/store/money";
 import { parseMoney } from "@/lib/store/price";
@@ -41,6 +42,8 @@ type Row = {
   images: string[] | null;
   low_stock_at: number | null;
   stock: number | null;
+  /** The merchant's own filing on the product (migration 0190). Not shown on the storefront. */
+  tags: string[] | null;
 };
 
 const asForm = (row: Row): FormProduct => ({
@@ -68,7 +71,10 @@ function ProductsPage() {
   const min = params.get("min") ?? "";
   const max = params.get("max") ?? "";
   const collection = params.get("collection") ?? "";
-  const filtered = Boolean(query || status || min || max || collection);
+  // A tag is the second way to cut the catalogue: a product keeps its collection and still shows up
+  // under «هدايا». Same rule as the other filters — the choice rides in the link.
+  const tag = params.get("tag") ?? "";
+  const filtered = Boolean(query || status || min || max || collection || tag);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
@@ -126,7 +132,7 @@ function ProductsPage() {
     // search only the first 60 it happened to load.
     let request = supabase()
       .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at")
+      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at,tags")
       .eq("workspace_id", workspaceId);
     // An archived product is out of the catalogue but still in the database, because orders, movements and
     // reviews name it. The list leaves it out unless the merchant asks for it: «المؤرشف» is the one filter
@@ -136,6 +142,9 @@ function ProductsPage() {
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);
     if (collection) request = request.eq("collection", collection);
+    // `contains` and not `eq`: the column is the list of tags the product carries, and the question is
+    // «is this tag one of them».
+    if (tag) request = request.contains("tags", [tag]);
     // The filter boxes take the same spellings as the price field: «1,200» is 1200.
     const minValue = min.trim() ? parseMoney(min) : null;
     const maxValue = max.trim() ? parseMoney(max) : null;
@@ -175,7 +184,7 @@ function ProductsPage() {
       setWithOptions(new Set());
     }
     setState("ready");
-  }, [workspaceId, query, status, min, max, collection]);
+  }, [workspaceId, query, status, min, max, collection, tag]);
 
   // The active workspace, read once from the memberships — the same source /settings and /team use. Both the
   // read above and the role hang off it, so a workspace switch changes the catalogue, not only the writes.
@@ -266,6 +275,9 @@ function ProductsPage() {
   };
 
   const collections = [...new Set(rows.map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
+  // The tags that are on the products this read returned. Same shape as the collections above, so the
+  // two filters behave the same way when a filter is already on.
+  const allTags = [...new Set(rows.flatMap((row) => (Array.isArray(row.tags) ? row.tags : [])))].sort();
   const withPrice = rows.filter((row) => row.price !== null).length;
   return (
     <Shell title="المنتجات">
@@ -319,6 +331,12 @@ function ProductsPage() {
               value={collection}
               onChange={(next) => setParam("collection", next)}
               options={[{ value: "", label: "الكل" }, ...collections.map((name) => ({ value: name, label: name }))]}
+            />
+            <Select
+              label="الوسم"
+              value={tag}
+              onChange={(next) => setParam("tag", next)}
+              options={[{ value: "", label: "الكل" }, ...allTags.map((name) => ({ value: name, label: name }))]}
             />
             <Button kind="secondary" onClick={clearFilters} disabled={!filtered}>امسحي الفلتر</Button>
           </div>
@@ -401,6 +419,19 @@ function ProductsPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                 {product.collection ? <Badge tone="info">في «{product.collection}»</Badge> : <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>من غير مجموعة</span>}
               </div>
+
+              <ProductTags
+                productId={product.id}
+                tags={Array.isArray(product.tags) ? product.tags : []}
+                canEdit={canManage}
+                onSaved={(next, message) => {
+                  setNote(message);
+                  // A saved tag is read back from the database rather than patched into the row: with a
+                  // tag filter on, removing the tag that the list was filtered by has to take the row
+                  // out of the list, and only a fresh read knows that.
+                  if (next) void load();
+                }}
+              />
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                 {/* الصف المؤرشف مالوش غير «رجّعه» — حالة المنتج بتحدد الإجراء، والصلاحية بتقفله. */}

@@ -35,7 +35,7 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/pages": ["/pages", "/pages/edit", "/themes", "/landing", "/store-pages", "/blog"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation", "/reports/profit"],
   "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs", "/peers"],
 };
 
@@ -48,7 +48,7 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/pages": ["/pages", "/landing", "/store-pages"],
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
-  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
+  "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation", "/reports/profit"],
   // «مكتبة الوكلاء» على صف التابات: رسالة التشغيل بتقول «ضيفه من مكتبة الوكلاء»، ورسالة بتودّي على
   // شاشة مش في التنقل بتسيب المستخدم يدوّر على حاجة مش موجودة.
   "/settings": ["/settings", "/team", "/security", "/agents"],
@@ -59,6 +59,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/reports/sales": "تقرير المبيعات",
   "/reports/inventory": "تقرير المخزون",
   "/reports/reconciliation": "أوردرات vs حسابات",
+  "/reports/profit": "الأرباح والهامش",
   "/projects": "المشاريع",
   "/dashboard": "نظرة عامة",
   "/onboarding": "البداية",

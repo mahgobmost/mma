@@ -1,0 +1,199 @@
+// تقرير الأرباح والهامش: كل أوردر، وكل رقم فيه مقاس أو مسمّى سببه.
+//
+// الراوت ده بيقرا وبيجمّع، ومابيحسبش. الحسبة في `lib/reports/profit.ts` والتجميع في
+// `lib/reports/profit-data.ts` — عشان الشاشة والتقرير والاختبار يقروا نفس الأرقام.
+//
+// ثلاثة أرقام بتدخل في كل سطر: المحصّل الصافي (من `lib/cod/revenue.ts`)، تكلفة المنتجات (من سطور
+// الأوردر × تكلفة منتجها أو خيارها)، والشحن، وعمولة التحصيل (المسجّلة على الأوردر، أو إعداد المساحة).
+// أي واحد منهم مش معروف → هامش السطر «مش مقاس» بسببه، والمجاميع بتجمع المقاس بس وبتقول كام اتشال.
+import { humanError } from "@/lib/ui/error-text";
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { callerOf } from "../../../../lib/api/workspace-guard";
+import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
+import { activeWorkspaceId } from "../../../../lib/workspaces/active";
+import { buildProfitOrders, type CostBook, type RawLine, type RawOrder, type RawRefund } from "@/lib/reports/profit-data";
+import { profitReport, type FinanceSettings } from "@/lib/reports/profit";
+
+/** How many rows one read takes, and how many reads before the report says it stopped. */
+const PAGE = 1000;
+const MAX_PAGES = 5;
+/** The rows the screen draws. The totals are over every order in the window, not over these. */
+const LINES_ON_SCREEN = 200;
+
+function fail(status: number, code: string, message: string) {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}
+
+function dayStart(raw: string | null): Date | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const at = new Date(`${raw}T00:00:00`);
+  return Number.isFinite(at.getTime()) ? at : null;
+}
+
+function addDays(at: Date, days: number): Date {
+  const next = new Date(at.getTime());
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function dayKey(at: Date): string {
+  const month = String(at.getMonth() + 1).padStart(2, "0");
+  const day = String(at.getDate()).padStart(2, "0");
+  return `${at.getFullYear()}-${month}-${day}`;
+}
+
+export async function GET(request: Request) {
+  if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
+
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
+
+  const url = new URL(request.url);
+  const from = dayStart(url.searchParams.get("from"));
+  const toRaw = dayStart(url.searchParams.get("to"));
+  if (!from || !toRaw) return fail(400, "missing_range", "التقرير محتاج تاريخ بداية وتاريخ نهاية.");
+  const until = addDays(toRaw, 1);
+  if (until <= from) return fail(400, "bad_range", "تاريخ النهاية قبل تاريخ البداية.");
+
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const fallback = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const resolved = resolveReportWorkspace({
+    asked: url.searchParams.get("workspace"),
+    memberships: guard.caller.workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
+    })),
+    fallbackId: fallback.id,
+  });
+  if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
+  const workspaceId = resolved.id;
+
+  // ---------- the orders ----------
+  const orders: RawOrder[] = [];
+  let capped = false;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("landing_orders")
+      .select("id,status,payment_status,total,cod_collected,shipping,cod_fee,created_at")
+      .eq("workspace_id", workspaceId)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString())
+      .order("created_at", { ascending: true })
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) return fail(400, "orders_read_failed", humanError(read.error, "مقدرناش نقرا الأوردرات — جرّب تاني."));
+    const batch = (read.data ?? []) as unknown as RawOrder[];
+    orders.push(...batch);
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+
+  // ---------- the lines behind the cost ----------
+  const lines: RawLine[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("landing_order_items")
+      .select("order_id,product_id,variant_id,qty")
+      .eq("workspace_id", workspaceId)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", until.toISOString())
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    // A database without the lines table is not a page error: every order is then «من غير سطور», which
+    // is what the report says out loud instead of pricing the products at zero.
+    if (read.error) break;
+    const batch = (read.data ?? []) as unknown as RawLine[];
+    lines.push(...batch);
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+
+  // ---------- what was paid back ----------
+  const refunds: RawRefund[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("store_returns")
+      .select("order_id,amount")
+      .eq("workspace_id", workspaceId)
+      .eq("status", "refunded")
+      .gte("refunded_at", from.toISOString())
+      .lt("refunded_at", until.toISOString())
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) return fail(400, "refunds_read_failed", humanError(read.error, "مقدرناش نقرا المرتجعات — جرّب تاني."));
+    const batch = (read.data ?? []) as unknown as RawRefund[];
+    refunds.push(...batch);
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+
+  // ---------- the costs ----------
+  const costs: CostBook = { products: new Map(), variants: new Map() };
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("store_products")
+      .select("id,cost")
+      .eq("workspace_id", workspaceId)
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) break;
+    const batch = (read.data ?? []) as Array<{ id: string; cost: number | null }>;
+    for (const row of batch) costs.products.set(row.id, row.cost === null ? null : Number(row.cost));
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const read = await sb
+      .from("store_variants")
+      .select("id,cost")
+      .eq("workspace_id", workspaceId)
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (read.error) break;
+    const batch = (read.data ?? []) as Array<{ id: string; cost: number | null }>;
+    for (const row of batch) costs.variants.set(row.id, row.cost === null ? null : Number(row.cost));
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) capped = true;
+  }
+
+  // ---------- the fee the shop charges ----------
+  // A missing settings row is «مش متظبط», not a fee of zero: the report then leaves the fee unknown and
+  // says which setting is missing, instead of printing a margin that never paid the courier.
+  const settingsRead = await sb
+    .from("report_finance_settings")
+    .select("cod_fee_percent,cod_fee_fixed")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  const settingsRow = (settingsRead.data ?? null) as { cod_fee_percent: number | null; cod_fee_fixed: number | null } | null;
+  const settings: FinanceSettings = {
+    cod_fee_percent: settingsRow?.cod_fee_percent === null || settingsRow?.cod_fee_percent === undefined ? null : Number(settingsRow.cod_fee_percent),
+    cod_fee_fixed: settingsRow?.cod_fee_fixed === null || settingsRow?.cod_fee_fixed === undefined ? null : Number(settingsRow.cod_fee_fixed),
+  };
+  const settingsKnown = !settingsRead.error && settingsRow !== null;
+
+  const data = buildProfitOrders(orders, lines, refunds, costs);
+  const report = profitReport(data.orders, settings);
+
+  return NextResponse.json({
+    ok: true,
+    from: dayKey(from),
+    to: dayKey(toRaw),
+    workspace: workspaceId,
+    capped,
+    scanned: orders.length,
+    settings: {
+      ...settings,
+      /** الإعداد متسجل ولا لأ — مش «صفر». */
+      configured: settingsKnown,
+      error: settingsRead.error ? settingsRead.error.message : null,
+    },
+    coverage: data.coverage,
+    totals: report.totals,
+    lines: report.lines.slice(0, LINES_ON_SCREEN),
+    linesShown: Math.min(report.lines.length, LINES_ON_SCREEN),
+  });
+}

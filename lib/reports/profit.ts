@@ -1,0 +1,133 @@
+// ربح الأوردر: اللي فضل في جيب التاجر بعد التكلفة والشحن وعمولة التحصيل.
+//
+// الرقم اللي التاجر بياخد عليه قراره مش «الإيراد» — الإيراد بيكبر مع كل أوردر، والربح هو اللي
+// بيقوله إذا كان الأوردر ده كسبان ولا لأ. عشان كده الحساب هنا صريح: الإيراد الصافي (المحصّل ناقص
+// المردود، من `lib/cod/revenue.ts`) − تكلفة المنتجات اللي اتباعت − الشحن − عمولة التحصيل.
+//
+// وكل مكوّن ناقص مش بيبقى صفر: الأوردر اللي تكلفته مش مسجّلة هامشه «مش مقاس» وبيتسمى السبب، لأن
+// صفر معناه «الأوردر كسب كل فلوسه» — وده كلام مش حقيقي. المجاميع بتجمع المقاس بس، وبتقول كام أوردر
+// اتشال من المجموع.
+//
+// الملف ده حسبة نقية: مفيش قاعدة بيانات ولا شاشة. الراوت بيقرا الصفوف، والشاشة بترسم الناتج.
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/** إعدادات المال للمساحة: نسبة عمولة التحصيل والمبلغ الثابت. `null` معناه «مش متظبط»، مش صفر. */
+export type FinanceSettings = {
+  cod_fee_percent: number | null;
+  cod_fee_fixed: number | null;
+};
+
+/** أوردر واحد بالمدخلات اللي الحساب محتاجها. */
+export type ProfitOrder = {
+  order_id: string;
+  /** صافي المحصّل للأوردر: المحصّل ناقص المردود. Null لما الأوردر لسه ماتحصّلش. */
+  collected: number | null;
+  /** تكلفة المنتجات اللي اتباعت: مجموع كمية × تكلفة منتجها. Null لما منتج مش مسعّر. */
+  cost: number | null;
+  /** الشحن اللي اتحمّله التاجر. Null لما مش مسجّل. */
+  shipping: number | null;
+  /**
+   * العمولة اللي اتسجلت على الأوردر وقت التحصيل (`landing_orders.cod_fee`). دي النسخة الصح: العمولة
+   * اتفاق بيتغير، وحساب أوردر قديم بإعداد النهاردة رقم غلط بثقة. Null على الأوردرات اللي اتصلت قبل
+   * ما العمولة تتسجل، والتقرير ساعتها بيستخدم الإعداد الحالي **وبيقول إنه عمل كده**.
+   */
+  recordedFee?: number | null;
+};
+
+export type ProfitLine = ProfitOrder & {
+  /** عمولة التحصيل: المسجّلة على الأوردر، أو المحسوبة بإعداد النهاردة. Null لما مفيش ولا واحدة. */
+  codFee: number | null;
+  /** من فين جت العمولة: الأوردر نفسه، أو إعداد المساحة الحالي. */
+  feeSource: "order" | "settings" | null;
+  /** جملة الشاشة عن مصدر العمولة، أو سبب غيابها. */
+  feeNote: string;
+  /** اللي فضل، أو null لو أي مكوّن مش معروف. */
+  margin: number | null;
+  /** أسماء المكوّنات الناقصة، بالعربي، للشاشة. */
+  missing: string[];
+};
+
+export type ProfitReport = {
+  lines: ProfitLine[];
+  totals: {
+    /** المجاميع على الأوردرات المقاسة بس. */
+    collected: number;
+    cost: number;
+    shipping: number;
+    codFee: number;
+    margin: number;
+    /** عدد الأوردرات اللي دخلت المجموع، واللي اتشالت ولِيه. */
+    measured: number;
+    unmeasured: number;
+  };
+};
+
+/**
+ * عمولة التحصيل لأوردر.
+ *
+ * نسبة ٠ ومبلغ ثابت ٠ إعداد صحيح (شركة الشحن مش بتاخد عمولة) وبيرجّع ٠. الإعداد الغايب
+ * (`null`) بيرجّع `null` بسبب مسمّى — لأن «مش متظبط» و«مجانًا» مش نفس الحكاية.
+ */
+export function codFee(collected: number | null, settings: FinanceSettings): { value: number | null; reason: string | null } {
+  if (collected === null || !Number.isFinite(collected)) {
+    return { value: null, reason: "الأوردر لسه ماتحصّلش" };
+  }
+  const percent = settings.cod_fee_percent;
+  const fixed = settings.cod_fee_fixed;
+  if (percent === null && fixed === null) {
+    return { value: null, reason: "عمولة التحصيل مش متظبطة (نسبة أو مبلغ ثابت)" };
+  }
+  const fromPercent = percent === null ? 0 : (collected * percent) / 100;
+  const fromFixed = fixed ?? 0;
+  return { value: round(fromPercent + fromFixed), reason: null };
+}
+
+/** أوردر واحد: الهامش وأسباب نقصه. */
+export function orderProfit(order: ProfitOrder, settings: FinanceSettings): ProfitLine {
+  const missing: string[] = [];
+  if (order.collected === null) missing.push("المحصّل");
+  if (order.cost === null) missing.push("تكلفة المنتجات");
+  if (order.shipping === null) missing.push("الشحن");
+
+  // العمولة المسجّلة على الأوردر أولًا. الإعداد الحالي بديل، ومكتوب إنه بديل.
+  const recorded = typeof order.recordedFee === "number" && Number.isFinite(order.recordedFee) ? order.recordedFee : null;
+  const fromSettings = codFee(order.collected, settings);
+  const feeValue = recorded ?? fromSettings.value;
+  const feeSource: ProfitLine["feeSource"] = recorded !== null ? "order" : fromSettings.value !== null ? "settings" : null;
+  const feeNote =
+    recorded !== null
+      ? "العمولة المسجّلة على الأوردر وقت التحصيل"
+      : fromSettings.value !== null
+        ? "العمولة محسوبة بإعداد المساحة النهاردة — الأوردر اتصل قبل ما العمولة تتسجل على الأوردر"
+        : (fromSettings.reason ?? "عمولة التحصيل مش معروفة");
+  if (feeValue === null) missing.push("عمولة التحصيل");
+
+  const margin =
+    order.collected !== null && order.cost !== null && order.shipping !== null && feeValue !== null
+      ? round(order.collected - order.cost - order.shipping - feeValue)
+      : null;
+
+  return { ...order, codFee: feeValue, feeSource, feeNote, margin, missing };
+}
+
+/** التقرير: كل أوردر بسطوره، ومجاميع على المقاس بس. */
+export function profitReport(orders: ProfitOrder[], settings: FinanceSettings): ProfitReport {
+  const lines = orders.map((order) => orderProfit(order, settings));
+  const measured = lines.filter((line) => line.margin !== null);
+  const sum = (pick: (line: ProfitLine) => number | null) =>
+    round(measured.reduce((total, line) => total + (pick(line) ?? 0), 0));
+
+  return {
+    lines,
+    totals: {
+      collected: sum((line) => line.collected),
+      cost: sum((line) => line.cost),
+      shipping: sum((line) => line.shipping),
+      codFee: sum((line) => line.codFee),
+      margin: sum((line) => line.margin),
+      measured: measured.length,
+      unmeasured: lines.length - measured.length,
+    },
+  };
+}

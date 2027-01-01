@@ -15,7 +15,7 @@ const baseline = JSON.parse(readFileSync(join(root, "lib/api/workspace-scope-bas
 
 const TABLES = ["store_returns", "landing_orders", "store_products", "landing_pages", "product_costs", "carts", "order_contacts", "store_reviews", "store_variants", "stock_movements", "landing_order_items", "store_customers", "purchase_orders", "coupons"];
 const SCOPED = /\.eq\("workspace_id"/;
-const GUARD = /callerOf|resolveReportWorkspace|projectInMyShop|workspace-guard|activeWorkspaceId/;
+const GUARD = /callerOf|resolveReportWorkspace|resolveWorkspace|projectInMyShop|workspace-guard|activeWorkspaceId/;
 const PUBLIC = new Set([
   "app/api/store/order/route.ts",
   "app/api/store/cart-order/route.ts",
@@ -24,6 +24,10 @@ const PUBLIC = new Set([
   "app/api/store/track/route.ts",
   "app/api/store/page-content/route.ts",
   "app/api/landing/order/route.ts",
+  // مفتاح وضع الصيانة: مساحته جاية من الـslug نفسه، والرد مابيكشفش غير «المفتاح صح ولا لأ».
+  "app/api/storefront/maintenance/preview/route.ts",
+  // قايمة أسماء المتاجر الشغّالة: أسماء بس، مفيش أي بيانات مساحة، والبوابة هي اللي بتقراها.
+  "app/api/store/live-slugs/route.ts",
 ]);
 
 function files(dir: string): string[] {
