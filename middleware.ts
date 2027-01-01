@@ -11,7 +11,9 @@ import { closedAccount } from "./lib/auth/closed-account";
 
 /** كل مسار حقيقي تحت متجر: اللي بعده بيبقى معرّف أو صفحة. أي أول مقطع مش هنا = لينك ميت. */
 const STORE_SEGMENTS = new Set([
-  "p", "cart", "checkout", "collection", "pages", "policies", "search", "thanks", "track", "orders", "__not_found",
+  // كل مجلد جوه `app/s/[slug]/` لازم يبقى هنا: القايمة دي هي البوابة، ومجلد مش فيها بياخد 404 قبل ما
+  // الصفحة تتفتح أصلًا — ده اللي خلّى `/products` يرجع «الصفحة مش موجودة» وهو راوت شغّال.
+  "p", "cart", "checkout", "collection", "pages", "policies", "products", "search", "thanks", "track", "orders", "__not_found",
 ]);
 
 export const config = { matcher: ["/api/:path*", "/s/:path*"] };
