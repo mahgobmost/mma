@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { latinDigits, planImport, problemCounts, readCsvLines, remainingAfter, splitCsvLine, summaryLine, validateImportRows } from "./csv-import";
+import { latinDigits, planImport, problemCounts, readCsvLines, remainingAfter, skuKey, splitCsvLine, summaryLine, validateImportRows } from "./csv-import";
 
 const root = process.cwd();
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -141,12 +141,32 @@ describe("قواعد الصف", () => {
 });
 
 describe("الدفعات: ملف كبير بيتوقف برقم، مش في صمت", () => {
-  it("remaining = المطلوب ناقص اللي اتشال واللي دخل", () => {
+  it("remaining = المطلوب ناقص اللي اتشال واللي دخل ورفض الدفعة", () => {
     expect(remainingAfter({ total: 100000, done: 0, imported: 500 })).toBe(99500);
     expect(remainingAfter({ total: 120, done: 5, imported: 115 })).toBe(0);
-    expect(remainingAfter({ total: 120, done: 5, imported: 115, })).toBe(0);
+    // مرفوضين الدفعة بيتحسبوا كمان، وإلا «فاضل» مايوصلش صفر أبداً
+    expect(remainingAfter({ total: 120, done: 5, imported: 113, rejected: 2 })).toBe(0);
+    expect(remainingAfter({ total: 100, done: 5, imported: 8, rejected: 2 })).toBe(85);
     // مابينزلش تحت الصفر لو الرد اتكرر
-    expect(remainingAfter({ total: 10, done: 10, imported: 10 })).toBe(0);
+    expect(remainingAfter({ total: 10, done: 10, imported: 10, rejected: 3 })).toBe(0);
+  });
+
+  it("الاستيراد بيكمّل من آخر صف، مش من أول الملف", () => {
+    const page = readFileSync(join(root, "app/products/import/page.tsx"), "utf8");
+    // المؤشر بره الدالة، والدفعة بتتقري منه، وبيتقدم بعد كل دفعة.
+    expect(page).toContain("const run = useRef({ cursor: 0");
+    expect(page).toContain("accepted.slice(run.current.cursor, run.current.cursor + WINDOW)");
+    expect(page).toContain("run.current.cursor += window.length");
+    expect(page).toContain("run.current.windowRejected + run.current.cursor");
+  });
+
+  it("الحالة ظاهرة بعد الرفع: آخر دفعة · دخل · اترفض · فاضل", () => {
+    const page = readFileSync(join(root, "app/products/import/page.tsx"), "utf8");
+    expect(page).toContain('role="status"');
+    expect(page).toContain("آخر دفعة ${progress.batches}");
+    expect(page).toContain("فاضل ${progress.remaining} من ${progress.total}");
+    expect(page).toContain("خلص — كل صف في الملف اتغطى.");
+    expect(page).toContain("كمّل الاستيراد");
   });
 
   it("ملف 100 ألف صف: 200 دفعة، وكل دفعة بتقول فاضل كام", () => {
@@ -203,7 +223,7 @@ describe("الراوت والشاشة", () => {
 
   it("الشاشة بتقسّم لدفعات وبتوقف برقم لما تحصل مشكلة", () => {
     expect(page).toContain("const WINDOW = 500");
-    expect(page).toContain("while (sent < accepted.length)");
+    expect(page).toContain("while (run.current.cursor < accepted.length)");
     expect(page).toContain("remaining");
     expect(page).toContain("فاضل");
     expect(page).toContain("كمّل الاستيراد");
@@ -211,7 +231,8 @@ describe("الراوت والشاشة", () => {
 
   it("المعاينة الأول وبعدين الكتابة", () => {
     expect(page).toContain('form.append("file", picked)');
-    expect(page).toContain("JSON.stringify({ workspace: pickedWorkspace, total: from.total");
+    expect(page).toContain("JSON.stringify({");
+    expect(page).toContain("rejectedBefore: rejectedBase");
     expect(page).toContain("هيدخل");
     expect(page).toContain("سطر ${problem.line}");
   });
@@ -223,5 +244,106 @@ describe("الراوت والشاشة", () => {
   it("الاستيراد متوصل من شاشة المنتجات", () => {
     expect(products).toContain('href="/products/import"');
     expect(products).toContain("استيراد CSV");
+  });
+});
+
+describe("العيوب اللي طلعت من القياس الحي", () => {
+  const plan = (csv: string, existing: string[] = [], existingSkus: string[] = []) =>
+    planImport({ bytes: new TextEncoder().encode(csv), existing, existingSkus });
+
+  it("سعر صفر بيترفض — «بلا سعر» خانة فاضية، والصفر منتج بيتوزّع ببلاش", () => {
+    const zero = plan("الاسم,السعر\nسيرم,0");
+    expect(zero.accepted.length).toBe(0);
+    expect(zero.problems[0]?.column).toBe("السعر");
+    expect(zero.problems[0]?.message).toContain("أكبر من صفر");
+
+    const empty = plan("الاسم,السعر\nسيرم,");
+    expect(empty.accepted.length).toBe(1);
+    expect(empty.accepted[0]?.price).toBeNull();
+  });
+
+  it("سعر سالب بيترفض", () => {
+    const negative = plan("الاسم,السعر\nسيرم,-40");
+    expect(negative.accepted.length).toBe(0);
+    expect(negative.problems[0]?.column).toBe("السعر");
+  });
+
+  it("كود الصنف المكرر في الملف بيترفض، وبيقول السطر الأول", () => {
+    const dup = plan("الاسم,السعر,SKU\nسيرم,349,A-1\nكريم,120,a-1");
+    expect(dup.accepted.length).toBe(1);
+    expect(dup.problems[0]?.column).toBe("الكود");
+    expect(dup.problems[0]?.message).toContain("مكرر");
+    expect(dup.problems[0]?.message).toContain("2");
+  });
+
+  it("كود الصنف الموجود في المتجر بيترفض", () => {
+    const dup = plan("الاسم,السعر,كود\nسيرم,349,A-1", [], ["a-1"]);
+    expect(dup.accepted.length).toBe(0);
+    expect(dup.problems[0]?.message).toContain("مستخدم بالفعل");
+  });
+
+  it("الكود بيتخزن على الصف، والفاضي بيفضل فاضي", () => {
+    const rows = plan("الاسم,السعر,SKU\nسيرم,349,A-7\nكريم,120,");
+    expect(rows.accepted[0]?.sku).toBe("A-7");
+    expect(rows.accepted[1]?.sku).toBeNull();
+    expect(skuKey("  A-7 ")).toBe("a-7");
+  });
+});
+
+describe("الرد متناقض — الإصلاح", () => {
+  const route = readFileSync(join(root, "app/api/products/import/route.ts"), "utf8");
+  const page = readFileSync(join(root, "app/products/import/page.tsx"), "utf8");
+
+  it("المرفوض الكلي = مرفوض المعاينة + مرفوض الدفعة، والملخص بيتولد من نفس العدّادات", () => {
+    expect(route).toContain("rejectedBefore");
+    expect(route).toContain("const rejectedTotal = rejectedBefore + problems.length");
+    expect(route).toContain("summary: summaryLine({ accepted: importedTotal, rejected: rejectedTotal, total })");
+    expect(page).toContain("rejectedBefore: rejectedBase");
+  });
+
+  it("الشاشة بتعرض ملخص السيرفر مش ملخص من عندها", () => {
+    expect(page).toContain("setServerSummary(body.summary)");
+    expect(page).toContain("serverSummary ?? summaryLine(");
+  });
+
+  it("الكود بيتكتب في الصف، والقراية بتقول لو العمود مش موجود", () => {
+    // الكود بيتقص قبل الكتابة: `'   '` مش كود، وبيتخزن `null` — والفهرس الفريد في القاعدة بيقص كمان
+    // (`btrim`) كحارس أخير، فالاتنين مش بديل عن التاني.
+    expect(route).toContain('sku: String(row.sku ?? "").trim() || null');
+    expect(route).not.toContain("sku: row.sku,");
+    expect(route).toContain("skuUnavailable");
+  });
+});
+
+describe("قايمة المنتجات: الرقم اللي بيتصدّق", () => {
+  const route = readFileSync(join(root, "app/api/products/list/route.ts"), "utf8");
+
+  it("قراية مقيّدة بالمساحة في الاستعلام وبحارس عضوية", () => {
+    expect(route).toContain("callerOf(request)");
+    expect(route).toContain('.eq("workspace_id", workspaceId)');
+    expect(route).toContain('select(COLUMNS, { count: "exact" })');
+  });
+
+  it("بيرجّع المجموع كله مش طول الصفحة", () => {
+    expect(route).toContain("total: Number(rows.count ?? items.length)");
+    expect(route).toContain("count: items.length");
+  });
+});
+
+describe("حساب الرد: importedTotal صح في التلات حالات", () => {
+  // نفس الصيغة اللي في الراوت — الحالة اللي كشفها القياس الحي إن الرد كان بيقول اترفض 0.
+  const importedTotal = (c: { total: number; done: number; imported: number; rejectedBefore: number; thisBatch: number }) =>
+    Math.max(0, c.done - (c.rejectedBefore + c.thisBatch) + c.thisBatch + c.imported);
+
+  it("دفعة واحدة، 5 مرفوضين في المعاينة، 115 دخلوا", () => {
+    expect(importedTotal({ total: 120, done: 5, imported: 115, rejectedBefore: 5, thisBatch: 0 })).toBe(115);
+  });
+
+  it("دفتين: 1000 دخلوا من 1005", () => {
+    expect(importedTotal({ total: 1005, done: 505, imported: 500, rejectedBefore: 5, thisBatch: 0 })).toBe(1000);
+  });
+
+  it("دفعة فيها 2 مرفوضين كمان", () => {
+    expect(importedTotal({ total: 120, done: 5, imported: 113, rejectedBefore: 5, thisBatch: 2 })).toBe(113);
   });
 });

@@ -21,6 +21,8 @@ export type ImportRow = {
   stock: number | null;
   collection: string | null;
   description: string | null;
+  /** كود الصنف عند التاجر. فاضي مسموح، ومكرر مرفوض. */
+  sku: string | null;
   problems: CsvProblem[];
 };
 
@@ -37,7 +39,7 @@ export type ImportPlan = {
   header: string[];
 };
 
-type ColumnKey = "name" | "price" | "salePrice" | "currency" | "stock" | "collection" | "description" | "image";
+type ColumnKey = "name" | "price" | "salePrice" | "currency" | "stock" | "collection" | "description" | "image" | "sku";
 
 const ALIASES: Record<ColumnKey, string[]> = {
   name: ["name", "product", "product name", "اسم", "الاسم", "اسم المنتج"],
@@ -48,6 +50,7 @@ const ALIASES: Record<ColumnKey, string[]> = {
   collection: ["collection", "المجموعة", "التصنيف"],
   description: ["description", "الوصف"],
   image: ["image", "image_url", "img", "صورة", "الصورة", "رابط الصورة"],
+  sku: ["sku", "code", "كود", "الكود", "كود المنتج", "رمز المنتج"],
 };
 
 /** اللي لازم يكون موجود في العنوان، وإلا مفيش صف ينفع. */
@@ -144,6 +147,11 @@ export function nameKey(name: string): string {
   return normalize(name);
 }
 
+/** الكود بيتقارن بحروف صغيرة وبلا مسافات: `A-12` و`a-12 ` نفس الصنف. */
+export function skuKey(sku: string): string {
+  return String(sku ?? "").trim().toLowerCase();
+}
+
 /** صف جاي من الشاشة (بعد ما اتقرا في المتصفح) — نفس الشكل اللي الخطة بتنتجه. */
 export type ImportRowInput = {
   line: number;
@@ -154,6 +162,7 @@ export type ImportRowInput = {
   stock: string | number | null;
   collection: string | null;
   description: string | null;
+  sku?: string | null;
 };
 
 const moneyOf = (value: string | number | null, label: string): { value: number | null; problem: string | null } => {
@@ -171,10 +180,12 @@ const moneyOf = (value: string | number | null, label: string): { value: number 
  */
 export function validateImportRows(
   rows: ImportRowInput[],
-  options: { existing?: string[]; defaultCurrency?: string } = {},
+  options: { existing?: string[]; existingSkus?: string[]; defaultCurrency?: string } = {},
 ): { accepted: ImportRow[]; rejected: ImportRow[]; problems: CsvProblem[] } {
-  const { existing = [], defaultCurrency = "EGP" } = options;
+  const { existing = [], existingSkus = [], defaultCurrency = "EGP" } = options;
   const existingKeys = new Set(existing.map(nameKey));
+  const existingSkuKeys = new Set(existingSkus.map(skuKey));
+  const seenSkus = new Map<string, number>();
   const seen = new Map<string, number>();
   const checked: ImportRow[] = [];
 
@@ -189,8 +200,29 @@ export function validateImportRows(
 
     const price = moneyOf(input.price, "السعر");
     if (price.problem) problems.push({ line, column: "السعر", message: price.problem });
+    // سعر صفر مش «بلا سعر»: «بلا سعر» خانة فاضية. الصفر منتج بيتوزّع ببلاش أو بيتباع ببلاش،
+    // والاتنين مش حاجة التاجر يقصدها وهو بيستورد 120 منتج — بيترفض وبنتسأل.
+    else if (price.value !== null && price.value <= 0) {
+      problems.push({ line, column: "السعر", message: "السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو المنتج بلا سعر." });
+    }
     const sale = moneyOf(input.salePrice, "سعر العرض");
     if (sale.problem) problems.push({ line, column: "سعر العرض", message: sale.problem });
+    else if (sale.value !== null && sale.value <= 0) {
+      problems.push({ line, column: "سعر العرض", message: "سعر العرض لازم يكون أكبر من صفر — سيب الخانة فاضية لو مفيش خصم." });
+    }
+
+    // كود الصنف: الفريد في الملف، والفريد في المتجر. التكرار معناه مخزون محسوب مرتين.
+    const sku = String(input.sku ?? "").trim();
+    if (sku) {
+      if (sku.length > 64) problems.push({ line, column: "الكود", message: `كود الصنف ${sku.length} حرف — الحد 64.` });
+      const key = skuKey(sku);
+      const earlierSku = seenSkus.get(key);
+      if (earlierSku) problems.push({ line, column: "الكود", message: `كود الصنف «${sku}» مكرر — نفس الكود في السطر ${earlierSku}.` });
+      else seenSkus.set(key, line);
+      if (existingSkuKeys.has(key)) {
+        problems.push({ line, column: "الكود", message: `كود الصنف «${sku}» مستخدم بالفعل في المتجر — مش هيتضاف مرتين.` });
+      }
+    }
 
     const currencyRaw = String(input.currency ?? "").trim().toUpperCase();
     if (currencyRaw && !/^[A-Z]{3}$/.test(currencyRaw)) {
@@ -227,6 +259,7 @@ export function validateImportRows(
       stock,
       collection: input.collection ? String(input.collection) : null,
       description: input.description ? String(input.description) : null,
+      sku: sku || null,
       problems,
     });
   }
@@ -243,9 +276,10 @@ export function validateImportRows(
 export function planImport(input: {
   bytes: Uint8Array;
   existing?: string[];
+  existingSkus?: string[];
   defaultCurrency?: string;
 }): ImportPlan {
-  const { bytes, existing = [], defaultCurrency = "EGP" } = input;
+  const { bytes, existing = [], existingSkus = [], defaultCurrency = "EGP" } = input;
   const { lines, badLines, fileProblem } = readCsvLines(bytes);
   const bad = new Set(badLines);
   const headerCells = lines.length ? splitCsvLine(lines[0] ?? "") : [];
@@ -264,6 +298,7 @@ export function planImport(input: {
     collection: indexOf("collection"),
     description: indexOf("description"),
     image: indexOf("image"),
+    sku: indexOf("sku"),
   };
   const missingColumns = REQUIRED.filter((column) => at[column.key] < 0).map((column) => column.label);
 
@@ -313,10 +348,11 @@ export function planImport(input: {
       stock: cell("stock"),
       collection: cell("collection") || null,
       description: cell("description") || null,
+      sku: cell("sku") || null,
     });
   }
 
-  const checked = validateImportRows(inputs, { existing, defaultCurrency });
+  const checked = validateImportRows(inputs, { existing, existingSkus, defaultCurrency });
   // الأسباب بتتجمّع مع بعضها: الصف اللي فيه سبب ملف وسبب خانة بياخد الاتنين، مش واحد بس.
   const withExtras: ImportRow[] = [...checked.accepted, ...checked.rejected].map((row) => {
     const extra = extras.get(row.line) ?? [];
@@ -337,9 +373,13 @@ export function planImport(input: {
   };
 }
 
-/** الفرق بين المطلوب واللي دخل — الرقم اللي بيخلي «خلص» معناها خلص فعلًا. */
-export function remainingAfter(counts: { total: number; done: number; imported: number }): number {
-  return Math.max(0, counts.total - counts.done - counts.imported);
+/**
+ * الفرق بين المطلوب واللي اتغطى — الرقم اللي بيخلي «خلص» معناها خلص فعلًا.
+ * `done` = اللي كان متحسب قبل الدفعة، و`imported` = اللي نزل فيها، و`rejected` = اللي اترفض فيها.
+ * من غير `rejected` الرقم بيفضل عالي بعدد المرفوضين في الدفعة، و«فاضل» مايوصلش صفر أبداً.
+ */
+export function remainingAfter(counts: { total: number; done: number; imported: number; rejected?: number }): number {
+  return Math.max(0, counts.total - counts.done - counts.imported - (counts.rejected ?? 0));
 }
 
 /**

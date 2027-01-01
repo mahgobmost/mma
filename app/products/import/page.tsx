@@ -23,6 +23,8 @@ type Preview = {
   missingColumns: string[];
   fileProblem: string | null;
   existing: string[];
+  existingSkus?: string[];
+  skuUnavailable?: boolean;
   summary: string;
 };
 
@@ -42,7 +44,13 @@ export default function ImportProductsPage() {
   const [busy, setBusy] = useState<"preview" | "commit" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  // ملخص السيرفر نفسه (بنفس عدّاداته) — الشاشة مابتألفش رقماً تاني جانب رقم الرد.
+  const [serverSummary, setServerSummary] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  // مكان الاستيراد: بيتحفظ بره الدالة عشان «كمّل» يبدأ من آخر صف وقف عنده، مش من أول الملف.
+  // من غير ده، الضغط على «كمّل» بيبعت الصفوف اللي دخلت خلاص، والسيرفر بيرفضها كتكرار — فالعدّاد
+  // بيقول «اترفض» على صفوف نجحت، والتقرير النهائي بيبقى أقل من الحقيقة.
+  const run = useRef({ cursor: 0, imported: 0, windowRejected: 0, batches: 0 });
 
   const workspace = () => {
     const picked = chosenWorkspace();
@@ -50,6 +58,7 @@ export default function ImportProductsPage() {
   };
 
   async function previewFile(picked: File) {
+    run.current = { cursor: 0, imported: 0, windowRejected: 0, batches: 0 };
     setBusy("preview");
     setError(null);
     setPreview(null);
@@ -80,7 +89,7 @@ export default function ImportProductsPage() {
       setPreview(body);
       setProblems(body.problems);
       // نفس الفحص بيتعمل هنا كمان عشان الشاشة تقدر تقسم الصفوف السليمة على دفعات.
-      setPlan(planImport({ bytes: buffer, existing: body.existing ?? [] }));
+      setPlan(planImport({ bytes: buffer, existing: body.existing ?? [], existingSkus: body.existingSkus ?? [] }));
     } catch (failure) {
       setError(humanError(failure, "الملف ماتقراش — اتأكد من النت وجرّب تاني."));
     } finally {
@@ -93,15 +102,17 @@ export default function ImportProductsPage() {
     setError(null);
     setPaused(false);
     const accepted = from.accepted;
-    let sent = 0;
-    let imported = 0;
-    let rejected = from.rejected.length;
-    const collected: Problem[] = [...from.problems];
-    setProblems(collected);
-    setProgress({ total: from.total, done: rejected, imported, rejected, remaining: from.total - rejected, batches: 0 });
+    const rejectedBase = from.rejected.length;
+    const collected: Problem[] = [...problems];
+    if (!run.current.batches) {
+      // أول تشغيل: القايمة بتبدأ بأسباب المعاينة. التشغيل اللي بعده بيكمّل على نفس القايمة.
+      collected.length = 0;
+      collected.push(...from.problems);
+      setProblems([...collected]);
+    }
     // كل الصفوف مرفوضة: مفيش دفعة هتتبعت، والملف خلص — والعدّاد يقول صفر مش «فاضل» من رقم المعاينة.
     if (!accepted.length) {
-      setProgress({ total: from.total, done: rejected, imported: 0, rejected, remaining: 0, batches: 0 });
+      setProgress({ total: from.total, done: rejectedBase, imported: 0, rejected: rejectedBase, remaining: 0, batches: 0 });
       setFinished(true);
       return;
     }
@@ -110,9 +121,8 @@ export default function ImportProductsPage() {
       const { data: session } = await supabase().auth.getSession();
       const auth = session.session?.access_token ?? "";
       const pickedWorkspace = workspace();
-      let batches = 0;
-      while (sent < accepted.length) {
-        const window = accepted.slice(sent, sent + WINDOW).map((row) => ({
+      while (run.current.cursor < accepted.length) {
+        const window = accepted.slice(run.current.cursor, run.current.cursor + WINDOW).map((row) => ({
           line: row.line,
           name: row.name,
           price: row.price,
@@ -122,6 +132,7 @@ export default function ImportProductsPage() {
           collection: row.collection,
           description: row.description,
         }));
+        const doneBefore = rejectedBase + run.current.windowRejected + run.current.cursor;
         const reply = await fetch("/api/products/import", {
           method: "POST",
           headers: {
@@ -129,7 +140,14 @@ export default function ImportProductsPage() {
             authorization: `Bearer ${auth}`,
             ...(pickedWorkspace ? { "x-workspace-id": pickedWorkspace } : {}),
           },
-          body: JSON.stringify({ workspace: pickedWorkspace, total: from.total, done: rejected + sent, rows: window }),
+          // الرفض اللي اتقرر في المعاينة بيتبعت مع الدفعة: من غيره الرد بيقول «اترفض 0» والشاشة 5.
+          body: JSON.stringify({
+            workspace: pickedWorkspace,
+            total: from.total,
+            done: doneBefore,
+            rejectedBefore: rejectedBase,
+            rows: window,
+          }),
         });
         const body = (await reply.json().catch(() => ({}))) as {
           ok?: boolean;
@@ -137,8 +155,8 @@ export default function ImportProductsPage() {
           rejected?: number;
           problems?: Problem[];
           remaining?: number;
-          done?: number;
           complete?: boolean;
+          summary?: string;
           message?: string;
         };
         if (!reply.ok || !body.ok) {
@@ -146,27 +164,28 @@ export default function ImportProductsPage() {
           setPaused(true);
           return;
         }
-        batches += 1;
-        sent += window.length;
-        imported += body.imported ?? 0;
+        if (body.summary) setServerSummary(body.summary);
         const windowProblems = body.problems ?? [];
-        rejected += windowProblems.length;
+        run.current.cursor += window.length;
+        run.current.imported += body.imported ?? 0;
+        run.current.windowRejected += windowProblems.length;
+        run.current.batches += 1;
         collected.push(...windowProblems);
         setProblems([...collected]);
         setProgress({
           total: from.total,
-          done: rejected + sent,
-          imported,
-          rejected,
-          remaining: Math.max(0, body.remaining ?? from.total - rejected - sent),
-          batches,
+          done: rejectedBase + run.current.windowRejected + run.current.cursor,
+          imported: run.current.imported,
+          rejected: rejectedBase + run.current.windowRejected,
+          remaining: Math.max(0, body.remaining ?? from.total - rejectedBase - run.current.windowRejected - run.current.cursor),
+          batches: run.current.batches,
         });
         if (body.complete) {
           setFinished(true);
           return;
         }
       }
-      // آخر دفعة: لو الصفوف خلصت يبقى الملف اتغطى كله.
+      // آخر دفعة اتبعتت: الملف اتغطى كله.
       setFinished(true);
     } catch (failure) {
       setError(humanError(failure, "النت قطع في نص الاستيراد — اللي دخل لحد هنا محفوظ، وتقدر تكمّل."));
@@ -214,7 +233,7 @@ export default function ImportProductsPage() {
               loading={busy === "commit"}
               disabled={!canImport}
               why={!canImport && finished ? "الملف ده اتستورد خلاص — اختار ملف تاني." : undefined}
-              onClick={() => (paused && plan ? void importAll(plan) : plan ? void importAll(plan) : undefined)}
+              onClick={() => (plan ? void importAll(plan) : undefined)}
             >
               {paused ? "كمّل الاستيراد" : `استورد ${plan.accepted.length} صف`}
             </Button>
@@ -225,11 +244,31 @@ export default function ImportProductsPage() {
         ) : null}
       </Card>
 
+      {/* الحالة ظاهرة طول الوقت: بعد الرفع الشاشة مابتفضلش ساكتة على «بيستورد» ولا على رقم من غير معنى.
+          آخر دفعة · دخل · اترفض · فاضل — و`role="status"` عشان قارئ الشاشة يعلن التقدّم بدل ما يسكت. */}
+      {progress ? (
+        <Card title="حالة الاستيراد">
+          <div role="status" aria-live="polite" style={{ display: "grid", gap: 6, fontSize: 13 }}>
+            <span>{`آخر دفعة ${progress.batches} من ${Math.max(1, Math.ceil((plan?.accepted.length ?? 0) / WINDOW))}`}</span>
+            <span style={{ fontWeight: 600 }}>{`دخل ${progress.imported} · اترفض ${progress.rejected} · فاضل ${progress.remaining} من ${progress.total}`}</span>
+            <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+              {finished
+                ? "خلص — كل صف في الملف اتغطى."
+                : paused
+                  ? "واقف في النص — «كمّل الاستيراد» بيكمّل من آخر صف وقف عنده."
+                  : busy === "commit"
+                    ? "بيستورد دلوقتي…"
+                    : "جاهز للاستيراد."}
+            </span>
+          </div>
+        </Card>
+      ) : null}
+
       {counts ? (
         <Card title={finished ? "التقرير" : "المعاينة"}>
           <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
             {finished
-              ? summaryLine({ accepted: progress?.imported ?? 0, rejected: progress?.rejected ?? 0, total: progress?.total ?? 0 })
+              ? serverSummary ?? summaryLine({ accepted: progress?.imported ?? 0, rejected: progress?.rejected ?? 0, total: progress?.total ?? 0 })
               : `هيدخل ${plan?.accepted.length ?? preview?.accepted ?? 0} · هيترفض ${preview?.rejected ?? 0} من ${counts.total}`}
           </p>
           {progress ? (
@@ -240,6 +279,11 @@ export default function ImportProductsPage() {
           ) : null}
           {preview?.fileProblem ? (
             <p role="alert" style={{ marginTop: 8, fontSize: 12, color: "var(--danger-text, #b42318)" }}>{preview.fileProblem}</p>
+          ) : null}
+          {preview?.skuUnavailable ? (
+            <p role="alert" style={{ marginTop: 8, fontSize: 12, color: "var(--danger-text, #b42318)" }}>
+              أكواد الصنف مش متاحة للفحص دلوقتي — التكرار في الكود مش هيتوقف في الاستيراد ده.
+            </p>
           ) : null}
           {preview?.missingColumns.length ? (
             <p role="alert" style={{ marginTop: 8, fontSize: 12, color: "var(--danger-text, #b42318)" }}>
@@ -286,6 +330,7 @@ export default function ImportProductsPage() {
                   setError(null);
                   setFinished(false);
                   setPaused(false);
+                  run.current = { cursor: 0, imported: 0, windowRejected: 0, batches: 0 };
                 }}
               >
                 استورد ملف تاني

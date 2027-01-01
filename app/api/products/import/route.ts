@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const isJson = contentType.includes("application/json");
 
   let form: FormData | null = null;
-  let body: { workspace?: string; total?: number; done?: number; rows?: ImportRowInput[] } = {};
+  let body: { workspace?: string; total?: number; done?: number; rejectedBefore?: number; rows?: ImportRowInput[] } = {};
   if (isJson) {
     try {
       body = (await request.json()) as typeof body;
@@ -100,7 +100,24 @@ export async function POST(request: Request) {
     }
     const existingNames = existing.rows.map((row) => String(row.name ?? ""));
 
-    const plan = planImport({ bytes: new Uint8Array(await file.arrayBuffer()), existing: existingNames, defaultCurrency: DEFAULT_CURRENCY });
+    // أكواد الصنف الموجودة. لو العمود لسه ماجاش (دفعة قبل الميجريشن)، الاستيراد بيكمّل بلا فحص كود
+    // **ويقول كده في الرد** — بدل ما يرفض الملف كله أو يعدّي وهو ساكت.
+    const skuRead = await sb
+      .from("store_products")
+      .select("sku")
+      .eq("workspace_id", workspaceId)
+      .not("sku", "is", null)
+      .limit(EXISTING_SAMPLE);
+    const skuUnavailable = Boolean(skuRead.error);
+    if (skuRead.error) console.error(`products/import: sku_read_failed: ${skuRead.error.message}`);
+    const existingSkus = ((skuRead.data ?? []) as Array<{ sku?: string | null }>).map((row) => String(row.sku ?? ""));
+
+    const plan = planImport({
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      existing: existingNames,
+      existingSkus,
+      defaultCurrency: DEFAULT_CURRENCY,
+    });
     return NextResponse.json({
       ok: true,
       mode: "preview",
@@ -115,6 +132,8 @@ export async function POST(request: Request) {
       existing: existingNames.slice(0, EXISTING_SAMPLE),
       // لو القراية مكمّلتش، عدد المكرر ناقص — والرد بيقول كده بدل ما الشاشة تدّعي رقم كامل.
       existingComplete: existing.complete,
+      existingSkus: existingSkus.slice(0, EXISTING_SAMPLE),
+      skuUnavailable,
       summary: summaryLine({ accepted: plan.accepted.length, rejected: plan.rejected.length, total: plan.total }),
     });
   }
@@ -138,7 +157,15 @@ export async function POST(request: Request) {
   }
   const existingNames = ((existing.data ?? []) as Array<{ name?: string | null }>).map((row) => String(row.name ?? ""));
 
-  const checked = validateImportRows(rows, { existing: existingNames, defaultCurrency: DEFAULT_CURRENCY });
+  const skuNames = [...new Set(rows.map((row) => String(row.sku ?? "").trim()).filter(Boolean))];
+  const skuRead = skuNames.length
+    ? await sb.from("store_products").select("sku").eq("workspace_id", workspaceId).in("sku", skuNames).limit(skuNames.length)
+    : { data: [], error: null };
+  const skuUnavailable = Boolean(skuRead.error);
+  if (skuRead.error) console.error(`products/import: sku_read_failed: ${skuRead.error.message}`);
+  const existingSkus = ((skuRead.data ?? []) as Array<{ sku?: string | null }>).map((row) => String(row.sku ?? ""));
+
+  const checked = validateImportRows(rows, { existing: existingNames, existingSkus, defaultCurrency: DEFAULT_CURRENCY });
   const dbProblems: CsvProblem[] = [];
   let imported = 0;
 
@@ -155,6 +182,9 @@ export async function POST(request: Request) {
           collection: row.collection,
           description: row.description,
           stock: row.stock,
+          // الكود بيتقص قبل الكتابة: مسافات لوحدها مش كود، وبتتخزن `null` مش نص أبيض. الفهرس
+          // الفريد في القاعدة بيعمل نفس التقص (`btrim`) كحارس أخير — والاتنين مش بديل عن التاني.
+          sku: String(row.sku ?? "").trim() || null,
           active: true,
           images: [] as string[],
           product_url: "",
@@ -185,18 +215,28 @@ export async function POST(request: Request) {
   }
 
   const problems = [...checked.problems, ...dbProblems];
-  const remaining = remainingAfter({ total, done, imported });
+  // الرفض اللي اتقرر قبل الكتابة (في المعاينة) بييجي مع الطلب: من غيره الرد بيقول «اترفض 0» والشاشة
+  // بتقول 5 — نفس الاستيراد برقمين. الإجمالي هنا هو اللي بيتقال، والملخص بيتولد منه مش من عدّاد تاني.
+  const rejectedBefore = Number.isFinite(body.rejectedBefore) ? Math.max(0, Number(body.rejectedBefore)) : 0;
+  const rejectedTotal = rejectedBefore + problems.length;
+  // اللي دخل فعلًا من أول الملف: المتحسب قبل الدفعة ناقص المرفوض قبله (المرفوض مش داخل)، زايد دفعة
+  // النهاردة. طرح `done - rejectedTotal` غلط لأن `done` بيعد المرفوض مرتين.
+  const importedTotal = Math.max(0, done - rejectedTotal + problems.length + imported);
+  const remaining = remainingAfter({ total, done, imported, rejected: problems.length });
   return NextResponse.json({
     ok: true,
     mode: "commit",
     imported,
-    rejected: problems.length,
+    importedTotal,
+    rejected: rejectedTotal,
+    rejectedThisBatch: problems.length,
     problems,
     byColumn: problemCounts(problems),
     total,
     done: done + imported,
     remaining,
     complete: remaining === 0,
-    summary: summaryLine({ accepted: imported, rejected: problems.length, total }),
+    skuUnavailable,
+    summary: summaryLine({ accepted: importedTotal, rejected: rejectedTotal, total }),
   });
 }
