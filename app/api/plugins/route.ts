@@ -57,7 +57,31 @@ export async function POST(request: Request) {
     if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "الإضافات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
     if (!read.data) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404 });
     const plugin = read.data as PluginRow & { enabled: boolean };
-    if (!plugin.enabled) return NextResponse.json({ ok: false, code: "disabled", message: "البلاگن مقفول — افتحه الأول." }, { status: 409 });
+    if (!plugin.enabled) {
+      // A refused run is still a run. The screen offers «شغّله» on a locked plugin and the same screen
+      // promises «التشغيل بيرجع سبب مكتوب», so returning here before anything was written left the
+      // merchant pressing the button and reading «0 نداء مسجّل» — the log contradicting the copy.
+      const refused = await sb
+        .from("plugin_runs")
+        .insert({
+          workspace_id: plugin.workspace_id,
+          organization_id: plugin.organization_id,
+          plugin_id: plugin.id,
+          ok: false,
+          duration_ms: 0,
+          error_text: "disabled",
+        })
+        .select("id");
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "disabled",
+          logged: !refused.error && Array.isArray(refused.data) && refused.data.length > 0,
+          message: "البلاگن مقفول — افتحه الأول. النداء اتسجل في «آخر النداءات» بسبب الرفض.",
+        },
+        { status: 409 },
+      );
+    }
     const outcome = await runPlugin(sb, plugin);
     return NextResponse.json({ ...outcome });
   }
