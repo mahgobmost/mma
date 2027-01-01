@@ -104,10 +104,15 @@ type Counted = { count: number | null; data: unknown; error: unknown };
 export async function readStorePath(sb: Supabaseish, workspaceId: string | null): Promise<{ path: StorePath; error: string | null }> {
   if (!workspaceId) return { path: EMPTY_STORE_PATH, error: null };
 
+  // The store row, not «the newest page». `/themes` reads the store by `body->>slug` (a page with no slug
+  // is not a shop), and this read took whatever row was newest — so a workspace whose newest page was a
+  // plain landing page reported «لسه مفيش متجر منشور» and «المتجر لسه على الشكل الافتراضي» while the store
+  // was live with Prestige on it. Two readers, two answers: this one now asks the same question.
   const page = (await sb
     .from("landing_pages")
     .select("body")
     .eq("workspace_id", workspaceId)
+    .not("body->>slug", "is", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle()) as { data: { body?: { slug?: string; theme?: string } } | null; error: { message: string } | null };
