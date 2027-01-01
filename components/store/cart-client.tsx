@@ -115,6 +115,12 @@ export default function CartClient({
   // disabled button with no sentence under it is a dead end on the step where the shopper has already
   // decided to buy.
   const [missing, setMissing] = useState<string | null>(null);
+  // الحقل الناقص بيتعمله scroll ويتعلم عليه — الحقل اللي تحت الشاشة على موبايل، الزرار اللي «مابيعملش حاجة»
+  // كان بيرجع لنفس الحقل اللي المستخدم مش شايفه.
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
+  const govRef = useRef<HTMLSelectElement | null>(null);
+  const addressRef = useRef<HTMLInputElement | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // A code that is wrong, expired or already used is refused by the server with the reason. It belongs
@@ -762,16 +768,16 @@ export default function CartClient({
                 name — on the step where the shopper has already decided to buy. */}
             <div>
               <label style={label} htmlFor="nm">الاسم</label>
-              <input id="nm" value={name} onChange={(event) => { setName(event.target.value); setMissing(null); }} style={missing === "الاسم" ? { ...input, borderColor: "#b42318" } : input} autoComplete="name" data-cart-name />
+              <input id="nm" value={name} onChange={(event) => { setName(event.target.value); setMissing(null); }} ref={nameRef} aria-invalid={missing === "الاسم"} style={missing === "الاسم" ? { ...input, borderColor: "#b42318" } : input} autoComplete="name" data-cart-name />
             </div>
             <div>
               <label style={label} htmlFor="ph">الموبايل</label>
-              <input id="ph" value={phone} onChange={(event) => { setPhone(event.target.value); setMissing(null); }} style={missing === "الموبايل" || (phone && !phoneOk) ? { ...input, borderColor: "#b42318" } : input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" data-cart-phone />
+              <input id="ph" value={phone} onChange={(event) => { setPhone(event.target.value); setMissing(null); }} ref={phoneRef} aria-invalid={missing === "الموبايل" || Boolean(phone && !phoneOk)} style={missing === "الموبايل" || (phone && !phoneOk) ? { ...input, borderColor: "#b42318" } : input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" data-cart-phone />
               {phone && !phoneOk ? <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
-              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); setMissing(null); }} style={missing === "المحافظة" ? { ...input, borderColor: "#b42318" } : input} data-cart-gov>
+              <select id="gov" value={governorate} onChange={(event) => { setGovernorate(event.target.value); setQuote(null); setMissing(null); }} ref={govRef} aria-invalid={missing === "المحافظة"} style={missing === "المحافظة" ? { ...input, borderColor: "#b42318" } : input} data-cart-gov>
                 <option value="">اختار المحافظة</option>
                 {govs.map((gov) => (
                   <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
@@ -782,7 +788,7 @@ export default function CartClient({
             </div>
             <div>
               <label style={label} htmlFor="ad">العنوان</label>
-              <input id="ad" value={address} onChange={(event) => { setAddress(event.target.value); setMissing(null); }} style={missing === "العنوان" ? { ...input, borderColor: "#b42318" } : input} autoComplete="street-address" data-cart-address />
+              <input id="ad" value={address} onChange={(event) => { setAddress(event.target.value); setMissing(null); }} ref={addressRef} aria-invalid={missing === "العنوان"} style={missing === "العنوان" ? { ...input, borderColor: "#b42318" } : input} autoComplete="street-address" data-cart-address />
             </div>
             <div>
               <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
@@ -796,6 +802,9 @@ export default function CartClient({
                 const empty = !name.trim() ? "الاسم" : !phone.trim() ? "الموبايل" : !phoneOk ? "الموبايل" : !governorate ? "المحافظة" : !address.trim() ? "العنوان" : null;
                 if (empty) {
                   setMissing(empty);
+                  const field = empty === "الاسم" ? nameRef.current : empty === "الموبايل" ? phoneRef.current : empty === "المحافظة" ? govRef.current : addressRef.current;
+                  field?.scrollIntoView({ block: "center", behavior: "smooth" });
+                  field?.focus({ preventScroll: true });
                   return;
                 }
                 setMissing(null);
@@ -807,7 +816,7 @@ export default function CartClient({
               {busy ? "بنحسب…" : "راجع الأوردر"}
             </button>
             {missing ? (
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#b42318" }} data-cart-missing>
+              <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: "#b42318" }} data-cart-missing>
                 {missing === "الموبايل" && phone.trim() ? MOBILE_HINT : `اكتب ${missing === "المحافظة" ? "المحافظة" : missing}`}
               </span>
             ) : null}
