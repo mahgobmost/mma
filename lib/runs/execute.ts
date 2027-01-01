@@ -714,6 +714,9 @@ export function contractInstruction(agentKey?: string): string {
     "- brand_brain_updates: array of {field, value, tag, source}.",
     "- sources: array of {url, title}.",
     "",
+    // الرد بيتقطع عند سقف التوكنز، واللي بيضيع هو آخر الكائن. الحقول الإلزامية النصية لازم تبقى في الأول
+    // عشان القطع ياخد القوايم مش الحقول اللي بدونها المرحلة بتترفض.
+    "اكتب الحقول الإلزامية النصية (summary, business_goal, reasoning) الأول وقبل أي قائمة — لو الرد اتقطع، اللي يضيع يبقى قائمة مش حقل إلزامي.",
     "A claim with no source is ASSUMPTION or MISSING, never FACT.",
     "Optional but expected: self_critique — an object answering the seven questions in words:",
     "understood, frameworks, evidence, hallucination, brand_voice, business_goal, alternative.",
@@ -1032,8 +1035,10 @@ export async function executeStage(
 
   // الرد المصلَّح ممكن يكون ناقص حقول العقد: اللي اتقطع هو اللي كان فيه. بدل ما نرفض المخرج كله، بنطلب
   // الحقول الناقصة لوحدها ونلزّقها — إعادة الطلب كله من الأول هي اللي كانت بتقطع تاني.
-  const missingKeys = errors.map((error) => /^missing_field:(.+)$/.exec(error)?.[1] ?? "").filter(Boolean);
-  if (parsed !== null && missingKeys.length > 0) {
+  let missingKeys = errors.map((error) => /^missing_field:(.+)$/.exec(error)?.[1] ?? "").filter(Boolean);
+  // محاولتين مش واحدة: الرد اللي اتقطع مرة بيتقطع تاني لو طلبنا منه نفس الحجم. المحاولة التانية بتطلب
+  // الحقول اللي لسه ناقصة بس — والحقل اللي بيرجع فاضي بيفضل ناقص، فالمرحلة بتفشل بسبب مقروء.
+  for (let fillRound = 0; fillRound < 2 && parsed !== null && missingKeys.length > 0; fillRound += 1) {
     const fillStart = Date.now();
     try {
       const fill = await deps.provider.generate(
@@ -1063,6 +1068,8 @@ export async function executeStage(
         const v4 = validateOutput(parsed);
         const t4 = selfTest(parsed);
         errors = !v4.ok || !t4.passed ? [...v4.errors, ...t4.failures] : stageErrors(input.agentKey, parsed as AgentOutput, input.brandBrain, input.priorOutputs ?? []);
+        // اللي لسه ناقص بعد الدمج هو اللي بيتطلب في المحاولة التانية — مش نفس القايمة الأولى.
+        missingKeys = errors.map((error) => /^missing_field:(.+)$/.exec(error)?.[1] ?? "").filter(Boolean);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

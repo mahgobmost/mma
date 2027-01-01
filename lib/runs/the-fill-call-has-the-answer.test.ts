@@ -25,6 +25,11 @@ describe("نداء الحقول الناقصة", () => {
     expect(block).toContain("JSON.stringify(parsed)");
   });
 
+  it("وبيحاول مرتين، والتانية بتطلب اللي لسه ناقص بس", () => {
+    expect(execute).toContain("fillRound < 2");
+    expect(execute).toContain("missingKeys = errors.map(");
+  });
+
   it("ومابيسمحش بالحقل الفاضي كحل", () => {
     // التعليمة نفسها (مش التعليق اللي فوقها) مابتقولش «سيبه فاضي» للحقل الإلزامي.
     const instructions = block.slice(block.indexOf("system: ["), block.indexOf("prompt: ["));
