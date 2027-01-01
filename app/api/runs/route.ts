@@ -16,6 +16,7 @@ import { recordUsage } from "../../../lib/ai/usage";
 import { requestsToday } from "../../../lib/ai/requests-today";
 import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
+import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
 export const runtime = "nodejs";
@@ -137,23 +138,36 @@ export async function POST(request: Request) {
 
   // The prompts the stages run on. An agent with no active version cannot be run, and saying which one is
   // missing is the difference between a merchant who can fix it and one who retries.
-  const versions = await sb
-    .from("agent_definitions")
-    .select("key,agent_versions(system_prompt,is_active)")
-    .eq("workspace_id", row.workspace_id)
-    .in("key", order);
-  if (versions.error) {
+  //
+  // The chain is seeded here, before the first press, from the one catalog — a workspace created after the
+  // seed migration had zero agents, and a definition with an empty active version is an agent that cannot
+  // run. `ensureAgentChain` reads and writes the same column the executor reads (`source_text`); the route
+  // used to ask for `system_prompt`, which nothing in the product ever writes, so every agent on live read
+  // as «مفيش نسخة مبنية» while all twenty were sitting there.
+  const chain = await ensureAgentChain(sb as unknown as ChainClient, {
+    workspaceId: row.workspace_id,
+    organizationId: row.organization_id,
+    keys: order,
+  });
+  if (chain.error === "read") {
     return NextResponse.json({ ok: false, code: "agents_read_failed", message: "مقدرناش نقرا الوكلاء — جرّب تاني." }, { status: 500 });
   }
-  const prompts = new Map<string, string>();
-  for (const agent of (versions.data ?? []) as Array<{ key: string; agent_versions?: Array<{ system_prompt: string | null; is_active: boolean }> }>) {
-    const active = (agent.agent_versions ?? []).find((version) => version.is_active);
-    if (active?.system_prompt && active.system_prompt.trim()) prompts.set(agent.key, active.system_prompt);
+  if (chain.error === "write") {
+    return NextResponse.json(
+      { ok: false, code: "agents_not_seeded", message: "مقدرناش نجهّز وكلاء المشروع — الصلاحية منعت الكتابة. جرّب من حساب صاحب المساحة." },
+      { status: 403 },
+    );
   }
+  const prompts = chain.prompts;
   const missing = order.filter((key) => !prompts.has(key));
   if (missing.length) {
     return NextResponse.json(
-      { ok: false, code: "agents_missing", message: `مفيش نسخة مبنية للوكيل ${missing[0]} (${missing.length} وكيل ناقص) — ابني الوكلاء من «المُبني» الأول.`, missing },
+      {
+        ok: false,
+        code: "agents_missing",
+        message: `الوكيل ${missing[0]} مش في كتالوج الوكلاء (${missing.length} وكيل ناقص) — ضيفه من «المُبني» الأول.`,
+        missing,
+      },
       { status: 409 },
     );
   }
