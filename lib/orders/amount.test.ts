@@ -74,7 +74,9 @@ describe("editing an amount leaves the order's own lines alone", () => {
     // سطر واحد: الكمية تتكتب في السطر والنص يتولّد من الأرقام — من غير كده النص بيفضل «× 1»
     // والصف يقول ×2 في نفس الوقت.
     expect(route).toContain("landing_order_items");
-    expect(route).toMatch(/if \(hasLines && lines\.length === 1\)/);
+    // والكمية اللي **ماتغيرتش** مابتتكتبش: تعديل العنوان كان بيكتب السطر من غير سبب، فأي مشكلة على
+    // جدول السطور كانت بتوقع حفظ العنوان كمان برسالة عن الكمية.
+    expect(route).toMatch(/if \(hasLines && lines\.length === 1 && !sameQuantity\)/);
     expect(route).toContain("update({ qty: quantity })");
     // أكتر من سطر: رفض برسالة، مش كتابة رقم مايطابقش السطور.
     expect(route).toContain("amount_has_lines");
