@@ -22,3 +22,4 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Every new feature is off by default** and named in `docs/ops/settings.md` with the file that reads it. With the setting absent, behaviour is exactly what it was.
 - **Screens that open with a session need four states**: loading, empty, error, data. An empty screen that shows zeros instead of "not measured" is a bug.
 - **The smoke test discovers routes from `app/`** (`scripts/smoke-routes.mjs`), so a new screen is compared without anyone editing a list.
+- **Two copies of one fact is a defect waiting to happen.** `catalog.ts` vs `agent_catalog`, `/orders` vs `/track`. When you find a fact duplicated, **remove one** — never sync them. The survivor is the copy the running system reads, not the copy that is convenient to edit.
