@@ -51,6 +51,10 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
 const SERVICE_KEY_READERS = new Set<string>([
   "lib/landing/public-reader.ts",
   "lib/exports/store.ts",
+  // سجل التشغيل: `runs` · `run_stages` · `stage_outputs`. الصلاحية بتتأكد عند الباب بجلسة المستخدم
+  // (المشروع والخطة والبراند برين)، والمساحة بتيجي من صف المشروع اللي اتقرا هناك — مش من الريكوست.
+  // بعد كده الكتابة سجل تنفيذ السيرفر، وRLS كانت بترميها في السكوت فالتشغيل يموت عند أول وكيل.
+  "lib/runs/bookkeeping.ts",
 ]);
 
 function walk(dir: string, out: string[] = []): string[] {

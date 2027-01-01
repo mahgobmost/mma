@@ -18,6 +18,7 @@ import { readAllowance } from "../../../lib/org/quota";
 import { executeStage, type StageInput } from "../../../lib/runs/execute";
 import { ensureAgentChain, type ChainClient } from "../../../lib/agents/chain";
 import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
+import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
 export const runtime = "nodejs";
@@ -61,6 +62,20 @@ export async function POST(request: Request) {
   if (!row) return NextResponse.json({ ok: false, code: "project_not_found", message: "المشروع مش موجود أو مش من حقك." }, { status: 404 });
   if (!row.organization_id) {
     return NextResponse.json({ ok: false, code: "no_organization", message: "المشروع مش مربوط بمؤسسة، فمش هينفع يتحسب على حد." }, { status: 409 });
+  }
+
+  // The door above proved this person may run this project. Everything that records the run is written by
+  // the server's own account from here: a bookkeeping write the database refuses silently leaves a run that
+  // says «مفيش صف رجع من القاعدة» with no way to learn why — which is exactly how every run stopped at
+  // agent_8 twice.
+  let db;
+  try {
+    db = runWriter();
+  } catch (caught) {
+    return NextResponse.json(
+      { ok: false, code: "run_writer_unavailable", message: caught instanceof Error ? caught.message : "سجل التشغيل مش متاح دلوقتي." },
+      { status: 500 },
+    );
   }
 
   // The approved plan, and the order it settled on. A run without an approved plan is a run with no goal.
@@ -196,7 +211,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, code: "run_not_created", message: "التشغيل ماتسجلش — مفيش صف رجع من القاعدة." }, { status: 500 });
     }
   }
-  const started = await sb.from("runs").update({ status: "running", finished_at: null }).eq("id", runId).select("id").maybeSingle();
+  const started = await db.from("runs").update({ status: "running", finished_at: null }).eq("id", runId).select("id").maybeSingle();
   if (started.error || !(started.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_started", message: "التشغيل اتسجل بس مابدأش — جرّب تاني.", runId }, { status: 500 });
   }
@@ -217,7 +232,7 @@ export async function POST(request: Request) {
   // What this run already finished. A resumed run continues after it; the stages it skipped come back as
   // prior outputs so the next stage reads real work instead of an empty list.
   const marks = resumeRunId
-    ? await sb.from("run_stages").select("id,stage_no,agent_key,status").eq("run_id", runId)
+    ? await db.from("run_stages").select("id,stage_no,agent_key,status").eq("run_id", runId)
     : { data: [] as Array<{ id: string; stage_no: number; agent_key: string; status: string }>, error: null };
   const marksError = (marks as { error?: { message?: string } | null }).error;
   if (marksError) {
@@ -230,7 +245,7 @@ export async function POST(request: Request) {
   const prior: NonNullable<StageInput["priorOutputs"]> = [];
   if (point.skipped.length) {
     const ids = point.skipped.map((stageNo) => stageIdOf.get(stageNo) ?? "").filter(Boolean);
-    const stored = await sb.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids);
+    const stored = await db.from("stage_outputs").select("run_stage_id,body,missing").in("run_stage_id", ids);
     if (stored.error) {
       return NextResponse.json({ ok: false, code: "run_stages_read_failed", message: "مقدرناش نقرا مخرجات المراحل اللي خلصت — جرّب تاني.", runId }, { status: 500 });
     }
@@ -250,7 +265,7 @@ export async function POST(request: Request) {
   }
 
   if (resumeIsComplete(point, order)) {
-    await sb.from("runs").update({ status: "done", finished_at: new Date().toISOString() }).eq("id", runId).select("id").maybeSingle();
+    await db.from("runs").update({ status: "done", finished_at: new Date().toISOString() }).eq("id", runId).select("id").maybeSingle();
     return NextResponse.json({ ok: true, runId, stages: [], count: 0, stagesPlanned: order.length, message: "الرن ده خلص مراحله خلاص." });
   }
 
@@ -262,7 +277,7 @@ export async function POST(request: Request) {
     if (index < point.startIndex) continue;
     const existingId = stageIdOf.get(stageNo) ?? "";
     const stage = existingId
-      ? await sb.from("run_stages").update({ status: "running", started_at: new Date().toISOString() }).eq("id", existingId).select("id").maybeSingle()
+      ? await db.from("run_stages").update({ status: "running", started_at: new Date().toISOString() }).eq("id", existingId).select("id").maybeSingle()
       : await sb
           .from("run_stages")
           .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id })
@@ -270,7 +285,7 @@ export async function POST(request: Request) {
           .maybeSingle();
     const stageId = (stage.data as { id?: string } | null)?.id ?? "";
     if (stage.error || !stageId) {
-      failure = { agentKey, message: "المرحلة ماتسجلتش — مفيش صف رجع من القاعدة." };
+      failure = { agentKey, message: writeFailure("المرحلة ماتسجلتش", stage.error) };
       break;
     }
 
@@ -301,9 +316,13 @@ export async function POST(request: Request) {
 
     if (result.status === "done") {
       const output = result.output as AgentOutput;
-      await sb.from("stage_outputs").insert({
+      // `project_id` مش اختياري: `0029` خلّاه NOT NULL، والإدخال من غيره بيرفض برسالة القاعدة — والراوت
+      // كان بيعرض «مفيش صف رجع» بدلها. و`upsert` على `run_stage_id` عشان إعادة المرحلة (استئناف أو
+      // محاولة تانية) تكتب فوق مخرجها بدل ما تخبط في الـUNIQUE.
+      const wrote = await db.from("stage_outputs").upsert({
         workspace_id: row.workspace_id,
         organization_id: row.organization_id,
+        project_id: projectId,
         run_stage_id: stageId,
         claims: output.facts ?? [],
         missing: output.missing_information ?? [],
@@ -312,11 +331,17 @@ export async function POST(request: Request) {
         self_score: output.self_critique ?? null,
         next_action: output.next_agent ?? null,
         created_by: me.data.user.id,
-      }).select("id").maybeSingle();
+      }, { onConflict: "run_stage_id" }).select("id").maybeSingle();
+      // The stage's answer has to be stored before the stage is called done: a «done» stage with no output
+      // is a chain that reads nothing from it and a report that says the work happened when it did not.
+      if (wrote.error || !(wrote.data as { id?: string } | null)?.id) {
+        failure = { agentKey, message: writeFailure("مخرجات المرحلة ماتسجلتش", wrote.error) };
+        break;
+      }
       // A refused write answers with no row and no error. The stage is only «done» when its output is stored.
-      const stored = await sb.from("run_stages").update({ status: "done", score: result.judge?.percent ?? null, finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      const stored = await db.from("run_stages").update({ status: "done", score: result.judge?.percent ?? null, finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
       if (!(stored.data as { id?: string } | null)?.id) {
-        failure = { agentKey, message: "مخرجات المرحلة ماتسجلتش — مفيش صف رجع من القاعدة." };
+        failure = { agentKey, message: writeFailure("مخرجات المرحلة ماتسجلتش", stored.error) };
         break;
       }
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
@@ -328,8 +353,8 @@ export async function POST(request: Request) {
     // and the next press continues from there. Failing it would throw away the finished stages and invite
     // a restart that burns what is left of the quota.
     if (result.status === "failed" && result.reason === "quota_exhausted") {
-      await sb.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
-      await sb.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
+      await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      await db.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
       return NextResponse.json(
         {
           ok: false,
@@ -345,20 +370,20 @@ export async function POST(request: Request) {
     }
 
     const message = result.status === "failed" ? result.error : `المرحلة رجّعت نتيجة مش مقبولة (${result.reason}).`;
-    await sb.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+    await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
     failure = { agentKey, message };
     break;
   }
 
   // A run that stopped is a run that says why. «running» for ever is the state that hides a failure.
   if (failure) {
-    await sb.from("runs").update({ status: "failed" }).eq("id", runId).select("id").maybeSingle();
+    await db.from("runs").update({ status: "failed" }).eq("id", runId).select("id").maybeSingle();
     return NextResponse.json(
       { ok: false, code: "stage_failed", message: `التشغيل وقف عند ${failure.agentKey}: ${failure.message}`, runId, stages: done },
       { status: 502 },
     );
   }
-  const finished = await sb.from("runs").update({ status: "done" }).eq("id", runId).select("id").maybeSingle();
+  const finished = await db.from("runs").update({ status: "done" }).eq("id", runId).select("id").maybeSingle();
   if (!(finished.data as { id?: string } | null)?.id) {
     return NextResponse.json({ ok: false, code: "run_not_closed", message: "التشغيل خلص مراحله بس حالته ماتكتبتش — جرّب تحديث الصفحة وكلّمنا لو فضل «شغال».", runId, stages: done }, { status: 500 });
   }
