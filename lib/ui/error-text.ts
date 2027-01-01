@@ -35,6 +35,12 @@ const RULES: Array<[RegExp, string]> = [
   // which option was sold and the ledger its rows. The database refuses it (`0203`) and the sentence
   // says what to do instead.
   [/variant_in_use/i, "الخيار ده مستخدم في أوردر أو في حركة مخزون — عطّله بدل ما تمسحه. التعطيل بيخفيه من المتجر ومابيلمسش الأوردرات القديمة."],
+  // مهلة القاعدة (`57014`): الاستعلام كبير على الوقت المسموح. «النت قطع» كانت بتتبعت هنا، فالتاجر
+  // بيدور في الشبكة والسبب إن القراية نفسها طويلة — والعلاج تضييق الفترة أو تسريع الاستعلام، مش تحديث.
+  [
+    /57014|canceling statement|statement timeout|query canceled/i,
+    "القراية دي خدت وقت أطول من المسموح — ضيّق الفترة أو الفلاتر وجرّب تاني.",
+  ],
   [
     /failed to fetch|networkerror|load failed|fetch failed|etimedout|enotfound|aborted|timeout/i,
     "النت قطع وإحنا بنقرا البيانات — جرّب تحديث الصفحة.",
@@ -143,6 +149,10 @@ export function humanError(error: unknown, fallback = "حصلت مشكلة وإ�
   // The browser's own words for «the request never reached the server». They are English, they are technical,
   // and they reached a merchant's screen as «Failed to fetch». The raw text stays in the log above; the person
   // gets a sentence about the network, which is what happened.
+  // مهلة القاعدة أولًا: نصها فيه كلمة `timeout`، فقاعدة الشبكة كانت بتخطفها وتقول «النت قطع».
+  if (/57014|canceling statement|statement timeout|query canceled/i.test(raw)) {
+    return "القراية دي خدت وقت أطول من المسموح — ضيّق الفترة أو الفلاتر وجرّب تاني.";
+  }
   if (/failed to fetch|networkerror|network error|load failed|fetch failed|err_internet|timeout|aborted/i.test(raw)) {
     return "النت قطع والطلب مامشى — اتأكد من الاتصال وجرّب تاني. اللي كتبته لسه على الشاشة.";
   }

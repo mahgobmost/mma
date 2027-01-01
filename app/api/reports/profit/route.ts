@@ -96,7 +96,20 @@ export async function GET(request: Request) {
       .lt("created_at", until.toISOString())
       .order("created_at", { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) return fail(400, "orders_read_failed", humanError(read.error, "مقدرناش نقرا الأوردرات — جرّب تاني."));
+    if (read.error) {
+      // نص القاعدة نفسه بيروح في `detail` مع الرسالة العربية: من غيره الشاشة بتقول «جزء لسه متظبّط»
+      // ومحدش عارف أنهي عمود ولا أنهي سبب، والقياس من برّه بيبقى تخمين.
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "orders_read_failed",
+          message: humanError(read.error, "مقدرناش نقرا الأوردرات — جرّب تاني."),
+          detail: read.error.message,
+          dbCode: (read.error as { code?: string }).code ?? null,
+        },
+        { status: 400 },
+      );
+    }
     const batch = (read.data ?? []) as unknown as RawOrder[];
     orders.push(...batch);
     if (batch.length < PAGE) break;
