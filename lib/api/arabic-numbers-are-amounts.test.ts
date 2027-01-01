@@ -37,7 +37,8 @@ describe("the same number, whichever keyboard typed it", () => {
   it("every route reads its numbers through the one guard", () => {
     for (const file of ROUTES) {
       const source = readFileSync(join(root, file), "utf8");
-      expect(source, `${file} لازم يستعمل parseMoney`).toContain("parseMoney(");
+      // `parseScrapedMoney` هي نفس الحارس مع قاعدة الغموض لأسعار الصفحات، فهي مقبولة زي `parseMoney`.
+      expect(source, `${file} لازم يستعمل parseMoney`).toMatch(/parseMoney\(|parseScrapedMoney\(/);
       // `Number(body.x)` is the shape that reads «٣٤٩» as NaN.
       expect(source, `${file} لسه بياخد رقم من الجسم بـNumber`).not.toMatch(/Number\(\s*body\./);
     }

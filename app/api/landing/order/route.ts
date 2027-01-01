@@ -7,7 +7,7 @@
 import { NextResponse } from "next/server";
 import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { liveRatesWithSource } from "@/lib/orders/shipping";
-import { parseMoney } from "@/lib/store/price";
+import { parseMoney, parseScrapedMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
 import { publicReader, publicWriter } from "../../../../lib/landing/public-reader";
 import { recordedRate } from "../../../../lib/orders/shipping";
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
   // with, and it is the only place the free-over rule and the fee are applied.
   const rateTable = { [governorate]: shippingPrice };
 
-  const listed = [parseMoney(facts.price), ...(facts.bundles ?? []).map((item) => parseMoney(item?.price))]
+  const listed = [parseScrapedMoney(facts.price), ...(facts.bundles ?? []).map((item) => parseScrapedMoney(item?.price))]
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
   let unit: number | undefined;
   if (Number.isFinite(postedUnit)) {

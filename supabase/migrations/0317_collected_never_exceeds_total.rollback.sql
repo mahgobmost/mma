@@ -1,0 +1,1 @@
+alter table public.landing_orders drop constraint if exists landing_orders_collected_within_total;

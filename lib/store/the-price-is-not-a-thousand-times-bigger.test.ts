@@ -35,3 +35,15 @@ describe("a price a person types", () => {
     expect(parseMoney("١٢٣ جنيه تقريبًا")).toBeNull();
   });
 });
+
+// سعر جاي من صفحة: الرقم الغامض بيتسأل عنه، مش بيتخمّن.
+describe("a price read from a page", () => {
+  it("refuses to guess an ambiguous single separator", async () => {
+    const { parseScrapedMoney } = await import("./price");
+    expect(parseScrapedMoney("1.200")).toBeNull();
+    expect(parseScrapedMoney("1,200")).toBe(1200);
+    expect(parseScrapedMoney("1.5")).toBe(1.5);
+    expect(parseScrapedMoney("1,200.50")).toBe(1200.5);
+    expect(parseScrapedMoney(1200)).toBe(1200);
+  });
+});

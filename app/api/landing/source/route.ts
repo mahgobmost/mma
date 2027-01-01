@@ -1,7 +1,7 @@
 // Creating a product's landing source from the editor: the merchant types the product's own facts,
 // the route stores them as a landing source row, and the editor then edits and publishes it.
 import { NextResponse } from "next/server";
-import { parseMoney } from "@/lib/store/price";
+import { parseMoney, parseScrapedMoney } from "@/lib/store/price";
 import { roundMoney } from "@/lib/money/round";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   if (storeUrl && !/^https?:\/\/[^\s]+$/i.test(storeUrl)) {
     return NextResponse.json({ ok: false, code: "bad_store_url", message: "لينك المتجر لازم يبدأ بـhttp" }, { status: 400 });
   }
-  const price = parseMoney(body.price ?? 0) ?? 0;
+  const price = parseScrapedMoney(body.price ?? 0) ?? 0;
   if (!name || !(price > 0)) return NextResponse.json({ ok: false, code: "missing_name_or_price" }, { status: 400 });
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -99,7 +99,7 @@ export async function POST(request: Request) {
   // The struck price is the merchant's own number or there is none. It used to be `price × 1.25` when she
   // stated nothing: the page then printed a price nobody charged and a «20% خصم» badge computed from it —
   // an invented discount on a cash-on-delivery page.
-  const wasPrice = parseMoney(body.wasPrice ?? 0) ?? 0;
+  const wasPrice = parseScrapedMoney(body.wasPrice ?? 0) ?? 0;
   const benefits = (body.benefits ?? []).map((line) => String(line).trim()).filter(Boolean).slice(0, 6);
   const faqs = (body.faqs ?? []).filter((item) => item && item.q && item.a).slice(0, 6);
   const images = (body.images ?? []).map((src) => String(src).trim()).filter(Boolean);

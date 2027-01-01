@@ -43,7 +43,7 @@ describe("the struck price and its badge", () => {
   it("the source route no longer invents one", () => {
     const source = read("app/api/landing/source/route.ts");
     expect(source).not.toContain("price * 1.25");
-    expect(source).toContain("parseMoney(body.wasPrice ?? 0) ?? 0");
+    expect(source).toContain("parseScrapedMoney(body.wasPrice ?? 0) ?? 0");
   });
 
   it("a template change reaches pages already out", () => {

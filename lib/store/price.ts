@@ -154,3 +154,26 @@ export function nextPriceAttempt(
   const priceFailures = (facts.priceFailures ?? 0) + 1;
   return { priceFailures, priceStale: priceFailures >= limit, priceCheckedAt: facts.priceCheckedAt, priceFailedAt: nowIso };
 }
+
+/**
+ * سعر جاي من صفحة أو استيراد — **مش** من إيد المستخدم.
+ *
+ * الفرق في النية: اللي بيكتب `1.5` في خانة السعر يعني جنيه ونص، مفيش حد بيكتب 1500 كده. اللي جاي من
+ * صفحة أجنبية ممكن يكون `1.200` = ألف وميتين. الرقم الغامض (`1.200` لوحده) **مش بيتخمّن**: بيرجع
+ * null والمستخدم بيتأكد. التخمين الغلط هنا بيبيع منتج بربع جنيه.
+ */
+export function parseScrapedMoney(raw: unknown): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) ? roundMoney(raw) : null;
+  if (typeof raw !== "string") return null;
+  const latin = raw
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[\u066B]/g, ".")
+    .replace(/[\u066C]/g, ",");
+  const stripped = latin.replace(/(?:ج\.م|جنيه|EGP|egp|\u00A0)/g, " ").replace(/\s+/g, "");
+  if (!/^-?[\d.,]+$/.test(stripped)) return null;
+  // فاصلة واحدة وراها ٣ أرقام بالظبط = غامضة (1.200: ألف وميتين ولا 1.2؟). بنسأل، مش بنخمّن.
+  const single = /^-?\d{1,3}([.,])\d{3}$/.exec(stripped);
+  if (single && single[1] === ".") return null;
+  return parseMoney(raw);
+}
