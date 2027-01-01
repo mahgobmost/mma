@@ -942,6 +942,16 @@ function OrderPage() {
                               : `متسجل: ${amountCell(order.cod_collected)}. الحد الأعلى ${amountCell(order.total)}.`)
                           }
                         />
+                        {collectedState.ambiguous ? (
+                          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+                            <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>تقصد أنهي مبلغ؟</span>
+                            {[collectedState.ambiguous.low, collectedState.ambiguous.high].map((option) => (
+                              <button key={option} type="button" className="eo-d-btn" onClick={() => setCollectedDraft(String(option))}>
+                                {option.toLocaleString("ar-EG-u-nu-latn")}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
                         <div className="eo-d-notes-foot">
                           <span className="eo-d-muted" style={{ fontSize: 12 }}>
                             {order.payment_status === "paid" && order.cod_collected === null
@@ -953,7 +963,7 @@ function OrderPage() {
                           <button
                             type="button"
                             className="eo-d-btn"
-                            disabled={collectOff || Boolean(collectedState.issue)}
+                            disabled={collectOff || Boolean(collectedState.issue) || Boolean(collectedState.ambiguous)}
                             title={collectedState.issue ?? collectWhy ?? undefined}
                             data-why={collectedState.issue ?? collectWhy ?? undefined}
                             onClick={() => void saveCollected()}

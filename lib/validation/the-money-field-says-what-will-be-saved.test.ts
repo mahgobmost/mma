@@ -28,7 +28,23 @@ describe("a money field", () => {
   });
 
   it("an empty box is not an error", () => {
-    expect(moneyState("   ")).toEqual({ value: null, issue: null, preview: null });
+    expect(moneyState("   ")).toEqual({ value: null, issue: null, preview: null, ambiguous: null });
+  });
+
+  // الرقم الغامض بيتسأل عنه، مش بيتخمّن: 1.200 تقدر تكون 1.2 أو 1200، والفرق 1000×.
+  it("asks which of two readings is meant when a single separator has three digits after it", () => {
+    for (const raw of ["1.200", "1.500", "12.750"]) {
+      const state = moneyState(raw);
+      expect(state.ambiguous, raw).toEqual({ low: expect.any(Number), high: expect.any(Number) });
+      expect(state.value, raw).toBeNull();
+    }
+    expect(moneyState("1.200").ambiguous).toEqual({ low: 1.2, high: 1200 });
+  });
+
+  it("does not ask about anything unambiguous", () => {
+    for (const raw of ["100.49", "100.1234", "1,200", "1,234,567", "1.234,56", "١٢٠٠٫٥"]) {
+      expect(moneyState(raw).ambiguous, raw).toBeNull();
+    }
   });
 
   it("text that is not an amount says how to write one", () => {

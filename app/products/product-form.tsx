@@ -9,6 +9,7 @@
 // row holds a link that opens, not a file that only this browser can see.
 import { useEffect, useRef, useState } from "react";
 import { parseMoney } from "@/lib/store/price";
+import { moneyState } from "@/lib/validation/money-field";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
@@ -248,6 +249,9 @@ export default function ProductForm({
     }
   };
 
+  // السعر من نفس الحقل الموحّد: الغموض بيتسأل، والرفض بيتقال، واللي هيتحفظ بيتعرض.
+  const priceState = moneyState(price);
+
   return (
     <Modal
       open={open}
@@ -276,8 +280,19 @@ export default function ProductForm({
         </Field>
 
         <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "1fr 1fr" }}>
-          <Field label="السعر" help="سيبه فاضي لو لسه مش محدّد — المنتج بلا سعر مابيستقبلش أوردر." error={fieldError.price ?? null}>
+          <Field label="السعر" help="سيبه فاضي لو لسه مش محدّد — المنتج بلا سعر مابيستقبلش أوردر." error={fieldError.price ?? priceState.issue ?? null}>
             <Input label="السعر" value={price} onChange={setPrice} inputMode="numeric" placeholder="مثال: 699" />
+            {/* رقم غامض (`1.200`) بيتسأل عنه بخيارين: 1.2 ولا 1200. التخمين الغلط بيبيع بـ1.2 بدل 1200. */}
+            {priceState.ambiguous ? (
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>تقصد أنهي رقم؟</span>
+                {[priceState.ambiguous.low, priceState.ambiguous.high].map((option) => (
+                  <Button key={option} kind="secondary" size="sm" onClick={() => setPrice(String(option))}>
+                    {option.toLocaleString("ar-EG-u-nu-latn")}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
           </Field>
           <Field label="قبل الخصم" help="لو فيه خصم، ده السعر اللي بيتشطب. فاضي = مفيش خصم." error={fieldError.salePrice ?? null}>
             <Input label="قبل الخصم" value={salePrice} onChange={setSalePrice} inputMode="numeric" placeholder="مثال: 899" />
