@@ -234,7 +234,7 @@ function AccountSection() {
 
   return (
     <>
-      {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+      {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
       {note ? <Banner tone="success">{note}</Banner> : null}
 
       <Card title="الباسورد" description="تغيير الباسورد بيطلب الباسورد الحالي الأول — جلسة مسروقة لوحدها مش كفاية.">

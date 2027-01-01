@@ -160,7 +160,7 @@ function OrgPage() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
-          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
           {/* Not installed yet is said out loud: a hidden line reads as «this is not yours», which is a
               different fact and the wrong one. */}
           {usageUnavailable ? <Banner sticky tone="warning" title="الحصة مش متاحة دلوقتي">الجدول اللي بيحفظ سقف الميزانية لسه ما اتنزّلش على القاعدة، فالسقف مش بيتحفظ ومش بيوقف نداء.</Banner> : null}

@@ -137,7 +137,7 @@ function WorkflowPage() {
 
       <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
         {!projectId ? <Banner tone="warning" title="الصفحة محتاجة مشروع">افتحها من شاشة المشاريع عشان تتبني على مشروع معيّن.</Banner> : null}
-        {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+        {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
         {note ? <Banner tone="info">{note}</Banner> : null}
 
         <Card title="الأدوات" description="ضيف عقدة، وصّل من المختارة، أو احذف المختارة.">

@@ -82,7 +82,7 @@ function Builder() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
-          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
           {ok ? <Banner tone="success">{ok}</Banner> : null}
 
           <Card title="الهوية" description="اسم الوكيل ودوره في سطر واحد.">

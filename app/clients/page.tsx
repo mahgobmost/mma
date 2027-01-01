@@ -82,7 +82,7 @@ function ClientsPage() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
-          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
           {note ? <Banner tone="success">{note}</Banner> : null}
 
           <Card title="عميل جديد" description="الاسم لوحده كفاية للبداية. البلد والعملة بيخلّوا الفواتير والتقارير أدق.">

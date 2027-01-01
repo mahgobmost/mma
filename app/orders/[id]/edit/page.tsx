@@ -167,7 +167,7 @@ function EditOrder() {
         />
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", maxWidth: 640, minWidth: 0 }}>
-          {error ? <Banner tone="error" title="ماحصلتش">{error}</Banner> : null}
+          {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
           {done ? <Banner tone="success">{done}</Banner> : null}
 
           {loading ? (
