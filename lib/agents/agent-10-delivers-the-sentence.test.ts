@@ -4,8 +4,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { AGENT_CATALOG } from "./catalog";
 
-const catalog = readFileSync(join(process.cwd(), "lib/agents/catalog.ts"), "utf8");
+// النص **المقيَّم** اللي الموديل بيقراه، مش نص الملف الخام: الباك-تيك المهروب في الملف بيوصل للقاعدة بشرطة
+// مائلة، والحارس اللي بيقارن ملف بملف بيعدّي والقيمة اللي بتشتغل مختلفة.
+const catalog = AGENT_CATALOG.find((agent) => agent.key === "agent_10")?.sourceText ?? "";
 const migration = readFileSync(join(process.cwd(), "supabase/migrations/0290_agent_10_writes_the_three_paths.sql"), "utf8");
 const guard = readFileSync(join(process.cwd(), "lib/runs/artifact.ts"), "utf8");
 
@@ -14,9 +17,7 @@ function promptOf(source: string): string {
     const start = source.indexOf("$p$") + 3;
     return source.slice(start, source.indexOf("$p$", start));
   }
-  const key = source.indexOf('key: "agent_10"');
-  const start = source.indexOf("sourceText: `", key) + "sourceText: `".length;
-  return source.slice(start, source.indexOf("`,\n  },", start));
+  return source;
 }
 
 describe("وكيل التموضع بيكتب الجملة نفسها", () => {
