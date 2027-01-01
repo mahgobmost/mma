@@ -5,9 +5,6 @@
 
 begin;
 
-drop index if exists public.landing_orders_ws_live_created_idx;
-drop index if exists public.landing_orders_ws_archived_created_idx;
-
 CREATE OR REPLACE FUNCTION public.orders_page(p_tab text DEFAULT 'all'::text, p_search text DEFAULT ''::text, p_limit integer DEFAULT 25, p_offset integer DEFAULT 0, p_sort text DEFAULT 'desc'::text, p_status text DEFAULT NULL::text, p_payment text DEFAULT NULL::text, p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date, p_archived boolean DEFAULT false, p_workspace_id uuid DEFAULT NULL::uuid)
  RETURNS json
  LANGUAGE sql

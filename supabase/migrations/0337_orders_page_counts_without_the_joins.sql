@@ -15,15 +15,9 @@
 
 begin;
 
--- فهارس تغطي القراية الافتراضية: مساحة + أحدث أولًا، مقسومة على المؤرشف/غير المؤرشف لأن الشاشة
--- مابتقراش الاتنين مع بعض.
-create index if not exists landing_orders_ws_live_created_idx
-  on public.landing_orders (workspace_id, created_at desc)
-  where archived_at is null;
-
-create index if not exists landing_orders_ws_archived_created_idx
-  on public.landing_orders (workspace_id, created_at desc)
-  where archived_at is not null;
+-- **مفيش فهارس جديدة هنا بالقصد.** `landing_orders_workspace_idx (workspace_id, created_at desc)`
+-- موجود من قبل، وأي فهرس تاني على نفس العمودين نسخة مكررة بتدفع مساحة (القاعدة ٣٧٥MB من ٥٠٠) ومابتضيفش
+-- قراية. اللي بيسرّع الشاشة هو شكل الاستعلام تحت، مش فهرس زايد.
 
 CREATE OR REPLACE FUNCTION public.orders_page(p_tab text DEFAULT 'all'::text, p_search text DEFAULT ''::text, p_limit integer DEFAULT 25, p_offset integer DEFAULT 0, p_sort text DEFAULT 'desc'::text, p_status text DEFAULT NULL::text, p_payment text DEFAULT NULL::text, p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date, p_archived boolean DEFAULT false, p_workspace_id uuid DEFAULT NULL::uuid)
  RETURNS json
