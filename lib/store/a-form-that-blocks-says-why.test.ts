@@ -31,6 +31,14 @@ describe("الفورم اللي بيمنع الإرسال بيقول ليه", ()
     expect(cart).toContain('role="alert"');
   });
 
+  it("والرسالة جنب الحقل نفسه، مش تحت الزرار", () => {
+    // الرسالة كانت سطر واحد تحت «راجع الأوردر»، والحقل الغلط فوق الشاشة بمسافة كبيرة.
+    const nearField = cart.match(/data-cart-missing/g) ?? [];
+    expect(nearField.length).toBeGreaterThanOrEqual(4);
+    const afterButton = cart.slice(cart.indexOf("data-cart-quote"), cart.indexOf("رجوع للسلة"));
+    expect(afterButton).not.toContain("data-cart-missing");
+  });
+
   it("وكل صفحة متجر عام فيها فورم بتمنع الإرسال، فيها رسالة سبب", () => {
     const silent: string[] = [];
     for (const file of forms(join(process.cwd(), "components/store"))) {

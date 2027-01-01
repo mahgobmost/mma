@@ -769,11 +769,13 @@ export default function CartClient({
             <div>
               <label style={label} htmlFor="nm">الاسم</label>
               <input id="nm" value={name} onChange={(event) => { setName(event.target.value); setMissing(null); }} ref={nameRef} aria-invalid={missing === "الاسم"} style={missing === "الاسم" ? { ...input, borderColor: "#b42318" } : input} autoComplete="name" data-cart-name />
+              {missing === "الاسم" ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب الاسم`}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="ph">الموبايل</label>
               <input id="ph" value={phone} onChange={(event) => { setPhone(event.target.value); setMissing(null); }} ref={phoneRef} aria-invalid={missing === "الموبايل" || Boolean(phone && !phoneOk)} style={missing === "الموبايل" || (phone && !phoneOk) ? { ...input, borderColor: "#b42318" } : input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" data-cart-phone />
               {phone && !phoneOk ? <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span> : null}
+              {missing === "الموبايل" && !phone.trim() ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب الموبايل`}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
@@ -785,10 +787,12 @@ export default function CartClient({
                   </option>
                 ))}
               </select>
+              {missing === "المحافظة" ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اختار المحافظة`}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="ad">العنوان</label>
               <input id="ad" value={address} onChange={(event) => { setAddress(event.target.value); setMissing(null); }} ref={addressRef} aria-invalid={missing === "العنوان"} style={missing === "العنوان" ? { ...input, borderColor: "#b42318" } : input} autoComplete="street-address" data-cart-address />
+              {missing === "العنوان" ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب العنوان`}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
@@ -815,11 +819,6 @@ export default function CartClient({
             >
               {busy ? "بنحسب…" : "راجع الأوردر"}
             </button>
-            {missing ? (
-              <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: "#b42318" }} data-cart-missing>
-                {missing === "الموبايل" && phone.trim() ? MOBILE_HINT : `اكتب ${missing === "المحافظة" ? "المحافظة" : missing}`}
-              </span>
-            ) : null}
             <button type="button" onClick={() => backTo(1)} style={{ background: "none", border: "none", color: theme.muted, fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: theme.font }}>رجوع للسلة</button>
             {note ? <p style={{ margin: 0, fontSize: 13, color: theme.accent, lineHeight: theme.body.line }} data-cart-note>{note}</p> : null}
           </div>
