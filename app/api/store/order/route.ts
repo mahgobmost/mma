@@ -327,16 +327,7 @@ export async function POST(request: Request) {
   }
 
   if (coupon && id && !duplicate) {
-    // The redemption row is the record; the counter is a convenience the merchant reads. Both are
-    // checked: an insert a policy refuses comes back with no error and no row, and a counter that
-    // silently stays behind makes a `max_uses` limit look unlimited.
-    const redeemed = await sb
-      .from("coupon_redemptions")
-      .insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount })
-      .select("id");
-    if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
-      console.error("store/order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: id, coupon: coupon.id });
-    }
+    // `0311`: صف الاستهلاك بيتكتب جوه `order_place` ومعاه `order_id` من الأول. التطبيق بيكتب العداد بس.
     // Read-then-write on a counter: two orders in the same moment can write the same number. The
     // order still stands (it is paid for and priced), and the mismatch is logged so the counter can be
     // rebuilt from the redemption rows, which are the truth.

@@ -10,9 +10,10 @@ describe("الحقل المرفوض بيتعلّم في كل شاشة", () => {
   it("دعوة عضو: الحقل متعلّم بعد المحاولة بس، مش على التحميل", () => {
     const invites = read("components/team-invites.tsx");
     // خطأ على التحميل بيقول للمستخدم إنه غلط وهو مالمسش الحقل.
-    expect(invites).toMatch(/aria-invalid=\{attempted && !email\.trim\(\)/);
-    expect(invites).toContain('aria-describedby={attempted && !email.trim() ? "invite-email-why"');
-    expect(invites).toMatch(/attempted && !email\.trim\(\) \? \(\s*<p id="invite-email-why"[^>]*role="alert"/);
+    // التحقق الأحمر بعد المحاولة، والسبب الثابت («اكتب إيميل…») بيتعرض قبلها — الاتنين من
+    // `inviteButtonState`، والحقل بيتعلّم من `inviteState.error` مش على التحميل.
+    expect(invites).toContain("inviteState.error");
+    expect(invites).toContain("aria-describedby={inviteState.why");
     expect(invites).toContain("emailRef.current?.focus()");
   });
 

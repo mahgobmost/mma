@@ -20,9 +20,10 @@ describe("the landing order prices like the store", () => {
   it("reads the discount code", () => {
     expect(source).toMatch(/couponCheck\(coupon, \{/);
     expect(source).toContain("coupon_refused");
-    // The redemption is written after the row exists, and checked: a refused insert answers with no
-    // error and no row.
-    expect(source).toMatch(/from\("coupon_redemptions"\)[\s\S]{0,200}\.select\("id"\)/);
+    // `0311`: صف الاستهلاك بيتكتب جوه `order_place` (ومعاه `order_id` من الأول)، فالتطبيق بيقرا
+    // استهلاك الرقم بس (عدّاد الحد لكل عميل) ومابيكتبش الصف.
+    expect(source).toMatch(/from\("coupon_redemptions"\)[\s\S]{0,200}count: "exact"/);
+    expect(source).not.toMatch(/"coupon_redemptions"\)[\s\S]{0,80}\.insert\(/);
   });
 
   it("has no hand-written total left", () => {

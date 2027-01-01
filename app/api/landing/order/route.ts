@@ -307,14 +307,13 @@ export async function POST(request: Request) {
   // A repeated press is the same order: it must not spend the code a second time. The redemption and
   // the counter are written once, for the order that exists — otherwise one customer's double click
   // burns two uses of a coupon that may only have one.
-  if (coupon && !answer?.duplicate) {
-    const redeemed = await sb
-      .from("coupon_redemptions")
-      .insert({ coupon_id: coupon.id, workspace_id: workspaceId, order_id: savedId, phone: phone || null, amount: discount })
-      .select("id");
-    if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
-      console.error("landing/order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: savedId, coupon: coupon.id });
-    }
+  // **بلا رقم أوردر مفيش صف استهلاك.** خمس صفوف على الحي `order_id` بتاعهم فاضي، ومعناها «الكود اتحرق
+  // على أوردر مش موجود»: العداد بيزيد ومفيش أوردر يتخصم منه. الصف بيتكتب لما الأوردر يبقى له رقم.
+  // **`coupon_redemptions` بقى بيتكتب من `order_place` نفسها** (`0311`): الصف بيتولد جوه نفس الـtransaction
+  // ومعاه `order_id` من أول لحظة. أي كتابة من التطبيق هنا بقت تكرار — والصفوف اللي `order_id` بتاعها
+  // فاضي كانت بتيجي من الكتابة دي بالظبط. العداد (`coupons.uses_count`) لسه بيتكتب من هنا، ومصدر الحقيقة
+  // هو صفوف الاستهلاك.
+  if (coupon && savedId && !answer?.duplicate) {
     const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
     if (counted.error || !((counted.data ?? []) as unknown[]).length) {
       console.error("landing/order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });

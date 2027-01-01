@@ -426,16 +426,7 @@ export async function POST(request: Request) {
   }
 
   if (coupon && id && !duplicate) {
-    // Same as the single-product route: the redemption row is the record and the counter is a
-    // convenience. Both are checked, because a refused insert answers with no error and no row, and a
-    // counter that stays behind makes `max_uses` look unlimited.
-    const redeemed = await sb
-      .from("coupon_redemptions")
-      .insert({ coupon_id: coupon.id, workspace_id: store.workspace_id, order_id: id, phone: phone || null, amount: discount })
-      .select("id");
-    if (redeemed.error || !((redeemed.data ?? []) as unknown[]).length) {
-      console.error("cart-order: coupon redemption not recorded", redeemed.error?.message ?? "no row returned", { order: id, coupon: coupon.id });
-    }
+    // `0311`: صف الاستهلاك بيتكتب جوه `order_place` ومعاه `order_id` من الأول — مش من هنا.
     const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
     if (counted.error || !((counted.data ?? []) as unknown[]).length) {
       console.error("cart-order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
