@@ -18,6 +18,7 @@ import { buildProfitOrders, type CostBook, type RawLine, type RawOrder, type Raw
 import { profitReport, type FinanceSettings } from "@/lib/reports/profit";
 import { liveShippingRules } from "@/lib/orders/shipping";
 import { orderColumns } from "@/lib/reports/order-columns";
+import { keysetFilter, readAllKeyset } from "@/lib/reports/keyset";
 import { costMapWithError } from "@/lib/products/cost";
 import { fail } from "@/lib/api/report-fail";
 
@@ -90,17 +91,28 @@ export async function GET(request: Request) {
     .gte("created_at", from.toISOString())
     .lt("created_at", until.toISOString());
   const periodOrders = typeof countRead.count === "number" ? countRead.count : null;
-  const orders: RawOrder[] = [];
-  let capped = false;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("landing_orders")
-      .select(columns)
-      .eq("workspace_id", workspaceId)
-      .gte("created_at", from.toISOString())
-      .lt("created_at", until.toISOString())
-      .order("created_at", { ascending: true })
-      .range(page * PAGE, page * PAGE + PAGE - 1);
+  // keyset بدل offset: الصفحة بتبدأ من آخر صف اتقرا، مش بتعدّي كل اللي قبله (offset ٩٩٠٠٠ = ٢,٦٧٧ مللي).
+  const ordersRead = await readAllKeyset<RawOrder & { created_at: string }>(
+    (after, limit) => {
+      let query = sb
+        .from("landing_orders")
+        .select(columns)
+        .eq("workspace_id", workspaceId)
+        .gte("created_at", from.toISOString())
+        .lt("created_at", until.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .limit(limit);
+      const filter = keysetFilter(after);
+      if (filter) query = query.or(filter);
+      return query as unknown as PromiseLike<{ data: (RawOrder & { created_at: string })[] | null; error: { message: string; code?: string } | null }>;
+    },
+    { pageSize: PAGE, maxPages: MAX_PAGES },
+  );
+  let capped = !ordersRead.complete;
+  const orders: RawOrder[] = ordersRead.rows;
+  {
+    const read = { error: ordersRead.error ? { message: ordersRead.error } : null };
     if (read.error) {
       // نص القاعدة نفسه بيروح في `detail` مع الرسالة العربية: من غيره الشاشة بتقول «جزء لسه متظبّط»
       // ومحدش عارف أنهي عمود ولا أنهي سبب، والقياس من برّه بيبقى تخمين.
@@ -115,10 +127,6 @@ export async function GET(request: Request) {
         { status: 400 },
       );
     }
-    const batch = (read.data ?? []) as unknown as RawOrder[];
-    orders.push(...batch);
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) capped = true;
   }
 
   // ---------- the lines behind the cost ----------

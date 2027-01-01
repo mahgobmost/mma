@@ -86,8 +86,9 @@ describe("المسارات بقت على القاعدة", () => {
     const route = read("app/api/reports/sales/route.ts");
     expect(route).toContain("csvStream<Row>");
     expect(route).not.toContain("const lines = [header.join(\",\")]");
-    // The streaming branch is decided before the screen's capped read, so the file never inherits it.
-    expect(route.indexOf('format") === "csv"')).toBeLessThan(route.indexOf("const rows: Row[] = []"));
+    // The streaming branch is decided before the screen's own orders read, so the file never inherits
+    // its ceiling. القراية بقت keyset (p43)، فالمكان اللي بيتقاس هو `readAllKeyset` مش المصفوفة القديمة.
+    expect(route.indexOf('format") === "csv"')).toBeLessThan(route.indexOf("readAllKeyset<Row>("));
   });
 
   it("تقرير المخزون بيرفض بدل ما يصدّر كتالوج ناقص", () => {

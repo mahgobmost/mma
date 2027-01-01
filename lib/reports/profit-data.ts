@@ -14,6 +14,8 @@ import type { ProfitOrder } from "./profit";
 
 export type RawOrder = {
   id: string;
+  /** متاح في القراية (orderColumns بتجيبه) ومستخدم كمفتاح الصفحة في keyset. */
+  created_at?: string;
   status: string;
   total: number | null;
   /** الفلوس اتحصّلت ولا لأ — «اتحصّل» بيتقرا من الدفع، مش من حالة الشحنة (`lib/cod/revenue.ts`). */

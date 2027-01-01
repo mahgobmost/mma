@@ -29,12 +29,25 @@ describe("قراية الدفاتر بموجة", () => {
     expect(width!).toBeLessThanOrEqual(6);
   });
 
-  it("sales بيقرا صفحاته بموجة محدودة", () => {
+  it("sales بيقرا أوردراته بـkeyset، مش offset", () => {
+    // المقاس على القاعدة الحية: offset ٩٩٠٠٠ = ٢,٦٧٧ مللي، وkeyset = ٠.٨٥ مللي للصفحة.
+    // الموجة كانت بتقسّم التكلفة على ٤ — والـkeyset بيشيلها من أصلها.
     const text = source("app/api/reports/sales/route.ts");
-    const width = parallelValue(text, "PARALLEL");
-    expect(width).not.toBeNull();
-    expect(width!).toBeGreaterThan(1);
-    expect(width!).toBeLessThanOrEqual(6);
+    expect(text).toMatch(/readAllKeyset<Row>/);
+    expect(text).toMatch(/keysetFilter\(after\)/);
+    expect(text).not.toMatch(/\.range\(page \* PAGE/);
+  });
+
+  it("قراية الأوردرات في التقارير مابقتش بـoffset", () => {
+    // الأوردرات هي الجدول اللي الـoffset فيه غالي (١٠٠ ألف صف = ١٠٣,١٥٨ buffer لصفحة واحدة).
+    for (const path of [
+      "app/api/reports/sales/route.ts",
+      "app/api/reports/reconciliation/route.ts",
+      "app/api/reports/profit/route.ts",
+    ]) {
+      const text = source(path);
+      expect(text, `${path} لسه بيقرا أوردرات بـoffset`).toMatch(/readAllKeyset/);
+    }
   });
 
   it("inventory بيقرا منتجاته وخياراته وحركته بموجة", () => {

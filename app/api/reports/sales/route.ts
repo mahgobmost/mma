@@ -21,6 +21,7 @@ import { SHOP_TIMEZONE, reportWindow } from "@/lib/reports/window";
 import { SALES_CSV_HEADER, salesCsvCell as csvCell, salesCsvCells, salesDayKey as dayKey } from "@/lib/reports/sales-csv";
 import { loadSalesRefunds, type RefundReader } from "@/lib/reports/sales-refunds";
 import { reportFromAggregate, type AggregateReport } from "@/lib/reports/sales-aggregate";
+import { keysetFilter, readAllKeyset } from "@/lib/reports/keyset";
 import { csvStream } from "../csv-export";
 import { exportDecision } from "@/lib/reports/export-limit";
 import { fail } from "@/lib/api/report-fail";
@@ -254,33 +255,28 @@ export async function GET(request: Request) {
 
   // الصفحات **متوازية**، مش واحدة ورا التانية: على ١٠٠ ألف أوردر خمس صفحات × ١٠٠٠ صف بالتسلسل كانت
   // بتاخد ٨–١٢ ثانية، والـWorker بيتقطع قبلها (503). أربع نداءات مع بعض بتقسّم الوقت على ٤.
-  const rows: Row[] = [];
-  let capped = false;
-  const PARALLEL = 4;
-  for (let start = 0; start < MAX_PAGES; start += PARALLEL) {
-    const pages = Array.from({ length: Math.min(PARALLEL, MAX_PAGES - start) }, (_, index) => start + index);
-    const results = await Promise.all(
-      pages.map((page) =>
-        sb
-          .from("landing_orders")
-          .select(orderColumns)
-          .eq("workspace_id", workspace.id)
-          .gte("created_at", from.toISOString())
-          .lt("created_at", until.toISOString())
-          .order("created_at", { ascending: true })
-          .range(page * PAGE, page * PAGE + PAGE - 1),
-      ),
-    );
-    let short = false;
-    for (const read of results) {
-      if (read.error) return fail(400, "read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
-      const batch = (read.data ?? []) as unknown as Row[];
-      rows.push(...batch.map((row) => ({ ...row, collected: row.cod_collected ?? null })));
-      if (batch.length < PAGE) short = true;
-    }
-    if (short) break;
-    if (start + pages.length >= MAX_PAGES) capped = true;
-  }
+  // keyset بدل offset — نفس السبب المقيس في المطابقة: offset ٩٩٠٠٠ = ٢,٦٧٧ مللي، والصفحة الجاية
+  // بتبدأ من آخر صف اتقرا بدل ما تعدّي كل اللي قبله.
+  const ordersRead = await readAllKeyset<Row>(
+    (after, limit) => {
+      let query = sb
+        .from("landing_orders")
+        .select(orderColumns)
+        .eq("workspace_id", workspace.id)
+        .gte("created_at", from.toISOString())
+        .lt("created_at", until.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .limit(limit);
+      const filter = keysetFilter(after);
+      if (filter) query = query.or(filter);
+      return query as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+    },
+    { pageSize: PAGE, maxPages: MAX_PAGES },
+  );
+  if (ordersRead.error) return fail(400, "read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  const rows: Row[] = ordersRead.rows.map((row) => ({ ...row, collected: row.cod_collected ?? null }));
+  const capped = !ordersRead.complete;
 
   // التصدير بيطلع الأربع خانات بأسمائها لكل أوردر، عشان اللي بيفتح الملف في إكسل يجمعها بنفسه:
   // قيمة الأوردر · المحصّل · المرتجع · الصافي. عمود «الإجمالي» لوحده كان بيتقرا «إيراد» وهو مش فلوس دخلت.

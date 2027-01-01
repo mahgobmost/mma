@@ -20,6 +20,7 @@ import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { humanError } from "@/lib/ui/error-text";
 import { readAllRows } from "@/lib/inventory/read-all";
 import { fail } from "@/lib/api/report-fail";
+import { keysetFilter, readAllKeyset } from "@/lib/reports/keyset";
 
 export const dynamic = "force-dynamic";
 
@@ -141,21 +142,29 @@ export async function GET(request: Request) {
   clock.mark("ordersCount");
   const orders: OrderRow[] = [];
   let capped = false;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const read = await sb
-      .from("landing_orders")
-      .select("id,status,payment_status,total,shipping,cod_collected,created_at")
-      .eq("workspace_id", workspace.id)
-      .gte("created_at", from.toISOString())
-      .lt("created_at", until.toISOString())
-      .order("created_at", { ascending: true })
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (read.error) return fail(400, "orders_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
-    const batch = (read.data ?? []) as OrderRow[];
+  // keyset بدل offset: المقاس على القاعدة الحية — الصفحة الأولى ٣٦ مللي، وoffset ٩٠٠٠ ٣٦٦ مللي.
+  const ordersRead = await readAllKeyset<OrderRow>(
+    (after, limit) => {
+      let query = sb
+        .from("landing_orders")
+        .select("id,status,payment_status,total,shipping,cod_collected,created_at")
+        .eq("workspace_id", workspace.id)
+        .gte("created_at", from.toISOString())
+        .lt("created_at", until.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .limit(limit);
+      const filter = keysetFilter(after);
+      if (filter) query = query.or(filter);
+      return query as unknown as PromiseLike<{ data: OrderRow[] | null; error: { message: string } | null }>;
+    },
+    { pageSize: PAGE, maxPages: MAX_PAGES },
+  );
+  if (ordersRead.error) return fail(400, "orders_read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  {
     // The recorded collection travels with the row under the name the one definition reads.
-    orders.push(...batch.map((row) => ({ ...row, collected: row.cod_collected })));
-    if (batch.length < PAGE) break;
-    if (page === MAX_PAGES - 1) capped = true;
+    orders.push(...ordersRead.rows.map((row) => ({ ...row, collected: row.cod_collected })));
+    if (!ordersRead.complete) capped = true;
   }
 
   // The two ledgers this screen compares against. A table that is not there yet (an older database)
