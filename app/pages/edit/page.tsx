@@ -1738,9 +1738,10 @@ export default function StudioPage() {
         }}
       >
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: dirty ? "var(--warning)" : "var(--success)", flexShrink: 0 }} />
-        {/* إعلان واحد لكل حدث: جملة الرجوع بتتعلن من البانر العائم، فالسطر ده بيعرضها من غير ما يعلنها
-            تاني — كان بيطلع `role=status` اتنين بنفس الجملة. */}
-        <span aria-hidden={versionNote ? "true" : undefined}>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : versionNote ?? saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
+        {/* إعلان واحد لكل حدث. جملة الرجوع بتتعلن من البانر العائم، والسطر ده مابيعرضهاش خالص — كان
+            بيطلع `role=status` اتنين بنفس الجملة، وقارئ الشاشة بيسمع الرجوع مرتين. `aria-hidden` على
+            النص جوه المنطقة مابيمنعش الإعلان في كل القارئات، فالحل إن الجملة تبقى في منطقة واحدة. */}
+        <span>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
       </div>
       {signedIn === false ? (
         <div

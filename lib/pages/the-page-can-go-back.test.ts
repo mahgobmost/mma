@@ -153,7 +153,10 @@ describe("changed من الدالة", () => {
 describe("إعلان واحد", () => {
   it("جملة الرجوع مش بتتعلن من مكانين", () => {
     const page = readFileSync(join(process.cwd(), "app/pages/edit/page.tsx"), "utf8");
-    expect(page).toContain('aria-hidden={versionNote ? "true" : undefined}');
+    // `aria-hidden` على النص جوه المنطقة مابيمنعش الإعلان في كل القارئات: الجملة بقت في منطقة واحدة
+    // (البانر العائم)، وسطر الحفظ مابيعرضهاش خالص.
+    expect(page).not.toContain('aria-hidden={versionNote ? "true" : undefined}');
+    expect(page).not.toContain("versionNote ?? saveNote");
     const banner = page.slice(page.indexOf("{versionNote ? ("));
     expect(banner.slice(0, 1800)).toContain('aria-label="إغلاق"');
   });
