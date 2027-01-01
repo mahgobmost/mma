@@ -263,6 +263,12 @@ export function RunOutputs({ projectId }: { projectId: string }) {
                 <strong style={{ fontSize: "var(--text-13)" }}>{agentName(stage.agent_key)}</strong>
                 <Badge tone={stage.status === "done" ? "success" : stage.status === "rejected" ? "error" : "neutral"}>{STAGE_STATUS[stage.status] ?? stage.status}</Badge>
                 {stage.score !== null ? <Badge tone="info">{`${toArabicDigits(String(stage.score))} / 10`}</Badge> : null}
+                {/* درجة متوسطة على مخرج ناقص: السبب بيتقال، مش المستخدم يفتكر إن السيستم ضعيف. */}
+                {stage.score !== null && stage.score <= 5 && ((output?.missing ?? []) as unknown[]).length > 0 ? (
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                    {`الدرجة ${toArabicDigits(String(stage.score))}/10 لأن الحقول دي ناقصة: ${((output?.missing ?? []) as unknown[]).map(String).slice(0, 4).join(" · ")}`}
+                  </span>
+                ) : null}
                 {output ? (
                   <Button kind="tertiary" onClick={() => setOpenStage(isOpen ? "" : stage.id)}>{isOpen ? "إغلاق المخرج" : "افتح المخرج"}</Button>
                 ) : (

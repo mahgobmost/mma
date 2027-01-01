@@ -19,7 +19,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
   const [note, setNote] = useState<StartRunState>(null);
   // تشغيل موقوف على الكوتة بيقعد محفوظ، والزرار لازم يقول «استئناف» — مش «ابدأ» اللي بيوحي إن الشغل
   // اللي خلص راح. الرقم من السيرفر، مش من ذاكرة الصفحة: الـreload مابيضيّعوش.
-  const [paused, setPaused] = useState<{ done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string }> } | null>(null);
+  const [paused, setPaused] = useState<{ done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null>(null);
   // البوابة: التشغيل وقف لأن مرحلة طلبت حقل أساسي ناقص. الحقول بتتكتب هنا، مش في شاشة تانية — «روح للبراند
   // برين وارجع» بتخلي المستخدم يسيب التشغيل في نصه.
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -33,7 +33,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         const token = data.session?.access_token ?? "";
         if (!token) return;
         const res = await fetch(`/api/runs/state?projectId=${encodeURIComponent(projectId)}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string }> } | null };
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null };
         if (alive && body.ok && body.paused) setPaused(body.paused);
       } catch {
         /* الزرار بيفضل «ابدأ» — أسوأ من الاستئناف، وأحسن من زرار مقفول */
@@ -59,9 +59,18 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ projectId }),
       });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; count?: number };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; count?: number; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
       if (!res.ok || body.ok !== true) {
         setNote({ tone: "error", text: body.message ?? "التشغيل مابدأش — جرّب تاني." });
+        // البوابة بترجّع الحقول في نفس الرد: الشاشة بتعرضها فورًا بدل ما تحتاج تحديث.
+        if (body.fields?.length) {
+          setPaused((current) => ({
+            done: current?.done ?? 0,
+            stoppedAtStage: current?.stoppedAtStage ?? 1,
+            needsInput: body.fields,
+            optionalFields: body.optionalFields ?? [],
+          }));
+        }
         return;
       }
       setNote({ tone: "ok", text: `التشغيل خلص ${body.count ?? 0} مرحلة — المخرجات بقت على «المخرجات».` });
@@ -74,6 +83,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
   }
 
   const needs = paused?.needsInput ?? [];
+  const optional = paused?.optionalFields ?? [];
 
   /**
    * بيكتب الحقول اللي المستخدم ملاها، وبعدين يكمّل. أي كتابة بترجع خطأ بتوقف الحفظ كله وبتقول رسالة القاعدة،
@@ -89,7 +99,8 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         setNote({ tone: "error", text: "الجلسة انتهت — سجّل دخول تاني." });
         return;
       }
-      for (const need of needs) {
+      // كل حقل ملاه المستخدم بيتكتب — الشرط والاختياري، عشان «احفظ» مايرميش اللي كتبه في الاختياري.
+      for (const need of [...needs, ...optional]) {
         const value = (answers[need.field] ?? "").trim();
         if (!value) continue;
         const at = need.field.indexOf(".");
@@ -128,6 +139,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
           {needs.map((need) => (
             <label key={need.field} style={{ display: "grid", gap: 4, fontSize: "var(--text-13)" }}>
               {need.label}
+              {need.why ? <span style={{ color: "var(--text-secondary)", fontSize: "var(--text-12)" }}>{need.why}</span> : null}
               <input
                 value={answers[need.field] ?? ""}
                 onChange={(event) => setAnswers((current) => ({ ...current, [need.field]: event.target.value }))}
@@ -135,6 +147,24 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
               />
             </label>
           ))}
+          {optional.length > 0 ? (
+            <details style={{ fontSize: "var(--text-13)" }}>
+              <summary style={{ cursor: "pointer", color: "var(--text-secondary)" }}>{`بيحسّن النتيجة (${optional.length} حقل، مش شرط)`}</summary>
+              <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                {optional.map((need) => (
+                  <label key={need.field} style={{ display: "grid", gap: 2 }}>
+                    {need.label}
+                    {need.why ? <span style={{ color: "var(--text-muted)", fontSize: "var(--text-12)" }}>{need.why}</span> : null}
+                    <input
+                      value={answers[need.field] ?? ""}
+                      onChange={(event) => setAnswers((current) => ({ ...current, [need.field]: event.target.value }))}
+                      style={{ fontFamily: "inherit", fontSize: "var(--text-13)", padding: "6px 10px", borderRadius: "var(--radius-field)", border: "1px solid var(--border-default)", background: "var(--surface-page)", color: "var(--text-primary)" }}
+                    />
+                  </label>
+                ))}
+              </div>
+            </details>
+          ) : null}
           <Button
             kind="secondary"
             loading={saving}

@@ -26,6 +26,7 @@ import { retryMessage } from "../../../lib/runs/retry-reason";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { suggestionRow } from "../../../lib/runs/suggestions";
 import { honestClaims } from "../../../lib/runs/claims";
+import { rewriteInlineTags } from "../../../lib/runs/inline-tags";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
 
@@ -358,16 +359,18 @@ export async function POST(request: Request) {
       // `project_id` مش اختياري: `0029` خلّاه NOT NULL، والإدخال من غيره بيرفض برسالة القاعدة — والراوت
       // كان بيعرض «مفيش صف رجع» بدلها. و`upsert` على `run_stage_id` عشان إعادة المرحلة (استئناف أو
       // محاولة تانية) تكتب فوق مخرجها بدل ما تخبط في الـUNIQUE.
+      // الادعاءات بعد المراجعة، والنص بيتطبع بوسمها هي: الوسم اللي جوه الجملة لازم يطابق اللي في القايمة.
+      const claimsForStage = honestClaims(output.facts ?? [], brandBrain);
       const wrote = await db.from("stage_outputs").upsert({
         workspace_id: row.workspace_id,
         organization_id: row.organization_id,
         project_id: projectId,
         run_stage_id: stageId,
         // الادعاء اللي مصدره حقل لازم الحقل يقول الكلام ده فعلًا (`claims.ts`).
-        claims: honestClaims(output.facts ?? [], brandBrain) as never,
+        claims: claimsForStage as never,
         missing: output.missing_information ?? [],
         assumptions: output.assumptions ?? [],
-        body: output.summary ?? "",
+        body: rewriteInlineTags(output.summary ?? "", claimsForStage),
         self_score: output.self_critique ?? null,
         next_action: output.next_agent ?? null,
         // الحقلين دول كانوا بيتولّدوا وبيضيعوا: الشاشة اللي بتقرا المخرج بتعرض «التفكير» و«التوصيات»،
@@ -389,10 +392,16 @@ export async function POST(request: Request) {
         .map((brainRow) => `${brainRow.section_key}.${brainRow.field_key}`);
       // البوابة بتسأل **مرة واحدة**: اللي المرحلة طلبته + كل حقل أساسي لسه فاضي. السؤال مرحلة مرحلة كان
       // بيعمل حلقة على المستخدم (يملا → يستأنف → يتطلب تاني)، وده بيجمعها في وقفة واحدة.
-      const blocked = [
-        ...blockingMissing(output.missing_information, filled),
-        ...REQUIRED_FIELDS.filter((need) => !filled.includes(need.field)).map((need) => ({ field: need.field, label: need.label })),
-      ].filter((need, at, all) => all.findIndex((other) => other.field === need.field) === at);
+      // مجموعتين، مش ١٤ حقل كأنهم شرط: اللي المرحلة طلبته فعلًا هو اللي بيقفله التشغيل، والباقي من
+      // الأساسيات معروض جنبه كـ«بيحسّن النتيجة» — ظاهر ومتاح، ومش مضطر يملاه.
+      const asked = blockingMissing(output.missing_information, filled);
+      const askedFields = new Set(asked.map((need) => need.field));
+      const optional = REQUIRED_FIELDS.filter((need) => !filled.includes(need.field) && !askedFields.has(need.field)).map((need) => ({
+        field: need.field,
+        label: need.label,
+        why: need.why,
+      }));
+      const blocked = asked;
       if (blocked.length > 0) {
         await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
         await db.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
@@ -400,11 +409,12 @@ export async function POST(request: Request) {
           {
             ok: false,
             code: "needs_input",
-            message: `${agentKey} محتاج ${blocked.map((need) => need.label).join(" و")} قبل ما يكمّل — املأهم والتشغيل بيكمّل من نفس المرحلة.`,
+            message: `${agentKey} محتاج ${blocked.map((need) => need.label).join(" و")} قبل ما يكمّل — املأهم والتشغيل بيكمّل من نفس المرحلة.${optional.length ? ` وفي ${optional.length} حقل تاني بيحسّن النتيجة لو حبيت.` : ""}`,
             runId,
             stoppedAtStage: stageNo,
             stagesPlanned: order.length,
             fields: blocked,
+            optionalFields: optional,
             stages: done,
           },
           { status: 409 },

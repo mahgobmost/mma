@@ -61,6 +61,7 @@ export async function GET(request: Request) {
   // البوابة: المرحلة اللي وقفت طلبت حقول أساسية ناقصة. الشاشة بتعرض الحقول دي بحقول كتابة في نفس المكان،
   // عشان المستخدم مايسيبش التشغيل ويروح للبراند برين ويرجع.
   let needsInput: Array<{ field: string; label: string }> = [];
+  let optionalFields: Array<{ field: string; label: string; why: string }> = [];
   const flagged = rows.filter((row) => row.status === "flagged").map((row) => row.id).filter(Boolean) as string[];
   if (flagged.length > 0) {
     const output = await db.from("stage_outputs").select("missing").in("run_stage_id", flagged).limit(1).maybeSingle();
@@ -77,6 +78,13 @@ export async function GET(request: Request) {
       .filter((row) => row.value !== null && row.value !== undefined && String(row.value).trim() !== "")
       .map((row) => `${row.section_key}.${row.field_key}`);
     needsInput = blockingMissing(missing, have);
+    // الباقي من الأساسيات: معروض «بيحسّن النتيجة»، مش شرط — والشرط هو اللي المرحلة طلبته.
+    const asked = new Set(needsInput.map((need) => need.field));
+    optionalFields = REQUIRED_FIELDS.filter((need) => !have.includes(need.field) && !asked.has(need.field)).map((need) => ({
+      field: need.field,
+      label: need.label,
+      why: need.why,
+    }));
   }
-  return NextResponse.json({ ok: true, paused: { runId, done, stoppedAtStage: done + 1, needsInput } });
+  return NextResponse.json({ ok: true, paused: { runId, done, stoppedAtStage: done + 1, needsInput, optionalFields } });
 }
