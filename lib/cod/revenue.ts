@@ -101,25 +101,43 @@ export function isPaid(order: { payment_status?: string | null }): boolean {
 }
 
 /**
+ * الفلوس دخلت خلاص؟ «مدفوع» و«مستني رد مبلغ» الاتنين دخلوا.
+ *
+ * عيب مقيس على الحي: أوردر ٣٩٠ اتحصّل، وبعد ما اترد بقى `refund_pending` — فخرج من «المحصّل» وطلع
+ * «—» و«الصافي: مش معروف». الفلوس مااختفتش: دخلت ورجعت. المحصّل بيفضل ٣٩٠ والمردود ٣٩٠ والصافي صفر،
+ * والحالة معروفة رياضيًا — «مش معروف» مش إجابة على سؤال عندنا عليه رقم.
+ */
+export function isCollected(order: { payment_status?: string | null }): boolean {
+  const state = normalizePaymentState(String(order.payment_status ?? "")).trim().toLowerCase();
+  return state === "paid" || state === "refund_pending";
+}
+
+/**
  * الفلوس اللي **مع المندوب**: الأوردر اتسلّم واتحصّل من العميل، ولسه ماتسوّاش مع التاجر.
  *
  * رقم لوحده، مش «متحصّل» ومش صفر. التاجر لازم يعرف فين فلوسه: في إيده، ولا في شنطة المندوب.
  */
 export function withCourierRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number } {
-  const rows = orders.filter((order) => isCollectedStatus(order.status) && !isPaid(order));
+  const rows = orders.filter((order) => isCollectedStatus(order.status) && !isCollected(order));
   return { ...sumTotals(rows), orders: rows.length };
 }
 
-/** المبلغ المحصّل فعلًا: مدفوع بس. المبلغ المسجّل وقت التحصيل لو موجود، وإلا الإجمالي. */
+/**
+ * المبلغ المحصّل فعلًا لكل أوردر: المحصّل واللي مستني رد مبلغ.
+ *
+ * المبلغ المسجّل وقت التحصيل لو موجود، وإلا الإجمالي. `refund_pending` بيدخل هنا لأن فلوسه دخلت فعلًا
+ * ورجعت — والمردود بيتخصم في `netOfRefunds`، فلو خرج من هنا يبقى المردود بيتخصم من رقم مافيهوش الأصل.
+ */
 export function paidAmountOf(order: RevenueOrder): number | null {
-  if (!isPaid(order)) return null;
+  if (!isCollected(order)) return null;
   if (typeof order.collected === "number" && Number.isFinite(order.collected)) return order.collected;
   return typeof order.total === "number" && Number.isFinite(order.total) ? order.total : null;
 }
 
-/** إجمالي المحصّل فعلًا عبر الأوردرات — مدفوع بس، مفيش حالة شحنة بتدخل فيه. */
+/** إجمالي المحصّل فعلًا عبر الأوردرات — اللي دخل فلوسه، مفيش حالة شحنة بتدخل فيه. */
 export function paidRevenue(orders: RevenueOrder[]): RevenueSum & { orders: number } {
-  const rows = orders.filter((order) => isPaid(order));
+  // `isCollected` مش `isPaid`: أوردر اترد عليه لسه دخل فلوسه، والمردود بيتخصم في `netOfRefunds`.
+  const rows = orders.filter((order) => isCollected(order));
   return { ...sumTotals(rows, paidAmountOf), orders: rows.length };
 }
 
