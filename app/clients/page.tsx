@@ -89,7 +89,7 @@ function ClientsPage() {
             <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", alignItems: "end" }}>
               <Input label="الاسم" value={draft.name} onChange={(next) => setDraft((current) => ({ ...current, name: next }))} placeholder="XT Stores" required />
               <Input label="البلد" value={draft.country} onChange={(next) => setDraft((current) => ({ ...current, country: next }))} placeholder="مصر" />
-              <Input label="العملة" value={draft.currency} onChange={(next) => setDraft((current) => ({ ...current, currency: next }))} placeholder="EGP" help="الكود اللي الفواتير بتتحسب بيه." />
+              <Input label="العملة" value={draft.currency} onChange={(next) => setDraft((current) => ({ ...current, currency: next }))} placeholder="ج.م (EGP)" help="كود العملة اللي الفواتير بتتحسب بيه — مثال: EGP." />
               <Input label="ملاحظات" value={draft.notes} onChange={(next) => setDraft((current) => ({ ...current, notes: next }))} placeholder="اتفاق، مواعيد، أي حاجة" />
               <Button onClick={() => void add()} loading={busy} full>ضيف العميل</Button>
             </div>

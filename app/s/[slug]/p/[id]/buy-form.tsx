@@ -281,7 +281,7 @@ export default function BuyForm({
                     opacity: soldOut ? 0.5 : 1,
                   }}
                 >
-                  {soldOut ? `${variant.label} — sold out` : variant.label}
+                  {soldOut ? `${variant.label} — خلص` : variant.label}
                 </button>
               );
             })}

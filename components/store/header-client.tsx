@@ -13,6 +13,7 @@ import { announcementLine } from "./promises";
 import type { StoreTheme } from "../../lib/store/themes";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
+import { cartLabel } from "@/lib/ui/cart-label";
 
 const BAG = (
 <Icon name="bag" size={20} />
@@ -342,7 +343,7 @@ export default function StoreHeaderBar({
                 <path d="M16.5 16.5 21 21" />
               </svg>
             </Link>
-            <Link href={storePath(slug, "cart")} className="st-icon" aria-label={count ? `${count} items in the cart` : "Cart"}>
+            <Link href={storePath(slug, "cart")} className="st-icon" aria-label={cartLabel(count)}>
               {BAG}
               {count > 0 ? <span className="st-count">{count}</span> : null}
             </Link>

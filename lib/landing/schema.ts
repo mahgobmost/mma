@@ -110,12 +110,12 @@ const LAYOUT_FIELDS: Field[] = [
   { key: "showCountdown", label: "إظهار العدّاد التنازلي", group: "hero", type: "toggle", value: true },
   { key: "offerEndsAt", label: "العرض بينتهي في (تاريخ ووقت)", group: "hero", type: "text", value: "", help: "اكتبي التاريخ بصيغة 2026-12-31T23:59 — لو فاضي أو عدّى، العدّاد مش بيتولد" },
   { key: "showStock", label: "إظهار عدّاد المخزون (لو المتجر باعت رقم)", group: "hero", type: "toggle", value: true },
-  { key: "metaPixelId", label: "Meta Pixel ID", group: "policy", type: "text", value: "", help: "لو فاضي مفيش سكربت بيتحمّل خالص" },
+  { key: "metaPixelId", label: "معرّف بيكسل ميتا (Meta Pixel ID)", group: "policy", type: "text", value: "", help: "لو فاضي مفيش سكربت بيتحمّل خالص" },
   // A developer's own CSS. The page-level box writes rules as they are; a per-section box is
   // `css_<key>` (e.g. `css_hero`) and its rules are scoped to that section by the renderer.
   { key: "customCss", label: "CSS للصفحة", group: "code", type: "text", value: "", help: "قواعد عادية بتتطبق على الصفحة كلها. لو فاضي مفيش حاجة بتتضاف" },
-  { key: "tiktokPixelId", label: "TikTok Pixel ID", group: "policy", type: "text", value: "" },
-  { key: "ga4Id", label: "GA4 Measurement ID", group: "policy", type: "text", value: "" },
+  { key: "tiktokPixelId", label: "معرّف بيكسل تيك توك (TikTok Pixel ID)", group: "policy", type: "text", value: "" },
+  { key: "ga4Id", label: "معرّف قياس جوجل (GA4)", group: "policy", type: "text", value: "" },
 ];
 
 const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"].map((w) => ({ value: w, label: w }));

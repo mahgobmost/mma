@@ -151,9 +151,9 @@ export default function DomainsPage() {
           const answer = (await probe.json()) as { ok?: boolean; status?: number; serves?: boolean; reason?: string };
           serves = Boolean(answer.ok && answer.serves);
           why = answer.reason === "unreachable"
-            ? `${row.domain} مش بيرد على HTTPS خالص — لسه متضافش كـcustom domain على الـworker.`
+            ? `${row.domain} مش بيرد على HTTPS خالص — لسه متضافش كدومين مخصص على الاستضافة.`
             : answer.ok && !answer.serves
-              ? `${row.domain} بيرد ${answer.status ?? "?"}، بس مش صفحة المتجر بتاعك — اتأكد إن الدومين متضاف على الـworker ومربوط بالمتجر.`
+              ? `${row.domain} بيرد ${answer.status ?? "?"}، بس مش صفحة المتجر بتاعك — اتأكد إن الدومين متضاف على الاستضافة ومربوط بالمتجر.`
               : `${row.domain} مش متحقق لسه.`;
         } catch {
           why = `${row.domain} — الفحص ماقدرش يكمل. جرّبي تاني.`;
