@@ -43,7 +43,7 @@ type Totals = {
   netCollected: number | null;
   refundsUnknown: boolean;
   /** مرتجعات لسه الفلوس مااردّتش: عدد ومبلغ. مش متخصومة من المحصّل. Null = مش مقاس. */
-  pendingRefunds: { count: number; amount: number; unmeasured: number } | null;
+  pendingRefunds: { count: number; amount: number; unmeasured: number; withoutRow: number } | null;
 };
 type Report = {
   ok: boolean;
@@ -402,6 +402,7 @@ function ReportView() {
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 6 }} data-pending-refunds>
                     <div>
                       مستني رد مبلغ · {totals.pendingRefunds.count.toLocaleString("en-US")} · {money(totals.pendingRefunds.amount)}
+                      {totals.pendingRefunds.withoutRow > 0 ? ` · ${totals.pendingRefunds.withoutRow.toLocaleString("en-US")} من غير صف مرتجع` : ""}
                       {totals.pendingRefunds.unmeasured > 0 ? ` · ${totals.pendingRefunds.unmeasured.toLocaleString("en-US")} من غير مبلغ` : ""}
                     </div>
                     <div style={{ marginTop: 2 }}>لسه ماتخصمش من المحصّل — لسه مااتردّش</div>

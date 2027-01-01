@@ -81,14 +81,29 @@ export async function loadSalesRefunds(
 }
 
 /**
- * «مستني رد مبلغ»: مرتجع وصل أو اتوافق عليه ولسه الفلوس مااردّتش.
+ * «مستني رد مبلغ»: فلوس قررنا نرجّعها ولسه مااردّتش — من ناحيتين:
+ *
+ * ١) **مرتجع معلّق**: صف في `store_returns` حالته مش `refunded` (وصل المخزن · اتوافق عليه).
+ * ٢) **أوردر `refund_pending` من غير صف مرتجع**: الحالة اتسجّلت على الأوردر نفسه ومحدش سجّل مرتجع،
+ *    فكان بيغيب عن كل رقم في التقارير (أوردر ٤١٤ في `refund_pending` ومش في أي حساب).
  *
  * **مش خصم.** لسه مااتردّش، فمابيتخصمش من المحصّل — الرقم ده بيقول اللي جاي، والخصم بيحصل لحظة ما
- * الحالة تبقى `refunded`. والنافذة نفسها: نافذة **الأوردر**، مش تاريخ تسجيل المرتجع.
+ * الحالة تبقى `refunded`. والنافذة نافذة **الأوردر**، مش تاريخ تسجيل المرتجع.
  *
  * قراية فشلت = `value: null` («مش مقاس»)، مش صفر: سطر بيقول «مفيش» وهو مش عارف أسوأ من سطر غايب.
  */
-export type PendingRefunds = { count: number; amount: number; unmeasured: number };
+export type PendingRefunds = {
+  /** صفوف المرتجعات المعلّقة + أوردرات `refund_pending` اللي ملهاش صف. */
+  count: number;
+  amount: number;
+  /** صفوف من غير مبلغ مسجّل — بتتعدّ، ومش بتتحسب صفر. */
+  unmeasured: number;
+  /** أوردرات `refund_pending` اللي ملهاش صف مرتجع (بيتقال في السطر: «· N من غير صف مرتجع»). */
+  withoutRow: number;
+};
+
+/** صف أوردر باللي محتاجينه للسؤال: الحالة والفلوس اللي دخلت. */
+type PendingOrderRow = { id: string; cod_collected: number | null; total: number | null };
 
 export async function loadPendingRefunds(
   reader: RefundReader,
@@ -96,22 +111,48 @@ export async function loadPendingRefunds(
   from: Date,
   until: Date,
 ): Promise<{ value: PendingRefunds | null; error: string | null }> {
+  // قراية واحدة لكل مرتجعات النافذة (كل الحالات): منها بنعرف المعلّق، ومنها بنعرف أنهي أوردر عنده صف.
   const read = await reader
     .from("store_returns")
-    .select("order_id,amount,landing_orders!inner(created_at)")
+    .select("order_id,amount,status,landing_orders!inner(created_at)")
     .eq("workspace_id", workspaceId)
-    .neq("status", "refunded")
     .gte("landing_orders.created_at", from.toISOString())
     .lt("landing_orders.created_at", until.toISOString());
   if (read.error) return { value: null, error: read.error.message };
-  const rows = (read.data ?? []) as RefundRead[];
-  const amount = rows.reduce((sum, row) => sum + (typeof row.amount === "number" && Number.isFinite(row.amount) ? Number(row.amount) : 0), 0);
+  const returns = (read.data ?? []) as Array<RefundRead & { status?: string | null }>;
+  const pending = returns.filter((row) => String(row.status ?? "") !== "refunded");
+  const hasRow = new Set(returns.map((row) => row.order_id).filter((id): id is string => Boolean(id)));
+
+  // الأوردرات اللي حالتها `refund_pending` وملهاش صف مرتجع: الحالة لوحدها بتقول إن فلوس مستنية ترجع.
+  const orders = await reader
+    .from("landing_orders")
+    .select("id,cod_collected,total")
+    .eq("workspace_id", workspaceId)
+    .eq("payment_status", "refund_pending")
+    .gte("created_at", from.toISOString())
+    .lt("created_at", until.toISOString());
+  if (orders.error) return { value: null, error: orders.error.message };
+  const withoutRowRows = ((orders.data ?? []) as PendingOrderRow[]).filter((order) => !hasRow.has(order.id));
+
+  let amount = 0;
+  let unmeasured = 0;
+  for (const row of pending) {
+    if (typeof row.amount === "number" && Number.isFinite(row.amount)) amount += Number(row.amount);
+    else unmeasured += 1;
+  }
+  for (const order of withoutRowRows) {
+    // الفلوس اللي المفروض ترجع = اللي دخل فعلًا، والإجمالي آخر دليل، ومفيش = «من غير مبلغ».
+    const value = typeof order.cod_collected === "number" ? order.cod_collected : order.total;
+    if (typeof value === "number" && Number.isFinite(value)) amount += Number(value);
+    else unmeasured += 1;
+  }
+
   return {
     value: {
-      count: rows.length,
+      count: pending.length + withoutRowRows.length,
       amount: Math.round(amount * 100) / 100,
-      // مرتجع لسه مااتحدّدش مبلغه: بيتعدّ، ومش بيتحسب صفر.
-      unmeasured: rows.filter((row) => typeof row.amount !== "number").length,
+      unmeasured,
+      withoutRow: withoutRowRows.length,
     },
     error: null,
   };
