@@ -15,7 +15,9 @@ export const EXPORT_ROWS_PER_TICK = 12000;
 /** الدفعة اللي بتتكتب في صف واحد: ٢٠٠٠ صف ≈ ٢٠٠ كيلو، مقروءة في رحلة واحدة. */
 export const EXPORT_ROWS_PER_CHUNK = 2000;
 /** بعد كده الدورة بتقف وترجّع نفسها، بدل ما الـWorker يقطعها في نص الملف. */
-export const EXPORT_TICK_BUDGET_MS = 20000;
+export const EXPORT_TICK_BUDGET_MS = 12000;
+/** الدورة الواحدة بتاخد الشغلانة كذا مرة ورا بعض في نفس الطلب، لحد ما الـWorker يقرب يقطع الرد. */
+export const EXPORT_REQUEST_BUDGET_MS = 24000;
 /** محاولات إعادة البناء لو الأوردرات اتغيّرت والملف مش مطابق للعدد. */
 export const EXPORT_MAX_RESTARTS = 1;
 

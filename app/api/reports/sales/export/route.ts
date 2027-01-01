@@ -18,6 +18,8 @@ export const dynamic = "force-dynamic";
 
 /** الدفعات بتتقرا ٥٠ في المرة: ملف ١٠٠ ألف صف = ٥٠ دفعة، مش رحلة لكل دفعة. */
 const CHUNKS_PER_READ = 50;
+/** ٧ دقايق: أطول من دورة الكرون (٥ دقايق) بدورة، فأي مهمة عدّت المدة دي بلا `started_at` = الطابور واقف. */
+const QUEUE_STALL_MS = 7 * 60 * 1000;
 
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
@@ -35,7 +37,7 @@ function bearer(request: Request): string {
   return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
 }
 
-type JobRow = { id: string; status: string; last_error: string | null; workspace_id: string; payload: SalesExportPayload | null };
+type JobRow = { id: string; status: string; last_error: string | null; workspace_id: string; created_at?: string | null; started_at?: string | null; payload: SalesExportPayload | null };
 
 export async function POST(request: Request) {
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
@@ -113,7 +115,7 @@ export async function GET(request: Request) {
   if (!jobId) return fail(400, "job_missing", "لازم رقم المهمة عشان نعرف نتكلم عن أنهي تصدير.");
 
   // القراية بجلسة اللي بيسأل: RLS بيدي مهمات مساحاته بس، فمهمة حد تاني مش هتترجع أصلًا.
-  const read = await sb.from("jobs").select("id,status,last_error,workspace_id,payload").eq("id", jobId).maybeSingle();
+  const read = await sb.from("jobs").select("id,status,last_error,workspace_id,payload,created_at,started_at").eq("id", jobId).maybeSingle();
   if (read.error) return fail(500, "job_read_failed", humanError(read.error, "مقدرناش نقرا المهمة."));
   const job = read.data as JobRow | null;
   if (!job) return fail(404, "job_not_found", "مفيش مهمة تصدير بالرقم ده في حسابك.");
@@ -123,6 +125,12 @@ export async function GET(request: Request) {
     return fail(409, "export_failed", `التصدير وقف — ${job.last_error ?? "بلا سبب مسجّل"}`);
   }
   if (job.status !== "done") {
+    // «queued» من دقايق بلا `started_at` معناها الطابور واقف — مفيش مشغّل بينادي `/api/jobs/tick`.
+    // الشاشة كانت بتقول «بيتجهّز» على مهمة ميتة، وده أسوأ من رسالة خطأ: التاجر يستنى حاجة مش جاية.
+    const queuedForMs = job.created_at ? Date.now() - new Date(job.created_at).getTime() : 0;
+    if (!job.started_at && queuedForMs > QUEUE_STALL_MS) {
+      return fail(503, "queue_stalled", "الطابور واقف — المهمة اتسجلت من دقايق ومحدش بدأ ينفّذها. ده عيب تشغيل (المشغّل مش شغّال) مش عيب في البيانات.");
+    }
     // لسه بيتجهّز: العدد اللي اتكتب من العدد الكلي، مش «شغال» بلا رقم.
     return NextResponse.json({ ok: true, status: "building", job: job.id, rows: payload.rows_done ?? 0, total: payload.total ?? null, message: exportProgressMessage(payload) });
   }

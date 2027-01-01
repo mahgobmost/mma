@@ -19,6 +19,7 @@ import { loadSalesRefunds, type RefundReader } from "../../../../lib/reports/sal
 import {
   EXPORT_PAGE,
   EXPORT_ROWS_PER_CHUNK,
+  EXPORT_REQUEST_BUDGET_MS,
   EXPORT_TICK_BUDGET_MS,
   SALES_EXPORT_KIND,
   csvExportKey,
@@ -417,11 +418,23 @@ export async function POST(request: Request) {
   const handler = HANDLERS[row.kind];
   try {
     if (!handler) throw new Error(`no_handler:${row.kind}`);
-    const result = await handler(row, sb);
-    const outcome: { message: string; payload?: Record<string, unknown>; requeue?: boolean } = typeof result === "string" ? { message: result } : result;
+    // مهمة بتشتغل على دفعات (تصدير) بتتعاد في **نفس الطلب** لحد ما ميزانية الطلب تقرب تخلص: الكرون
+    // بينادي كل ٥ دقايق، فدورة واحدة لكل ٥ دقايق على ملف ١٠٠ ألف صف معناها ساعة انتظار. الشغل كله في
+    // نفس الدورة، واللي مايلحقهاش بترجع للطابور.
+    const requestStartedAt = Date.now();
+    let attemptRow = row;
+    let outcome: { message: string; payload?: Record<string, unknown>; requeue?: boolean } = { message: "" };
+    for (;;) {
+      const result = await handler(attemptRow, sb);
+      outcome = typeof result === "string" ? { message: result } : result;
+      if (!outcome.requeue) break;
+      const carried = { ...(attemptRow.payload ?? {}), ...(outcome.payload ?? {}) };
+      attemptRow = { ...attemptRow, payload: carried };
+      if (Date.now() - requestStartedAt > EXPORT_REQUEST_BUDGET_MS) break;
+    }
     // الـpayload بيتدمج مع اللي على الصف: المهمة اللي بتشتغل على دفعات بتسجّل إزاحتها هنا، واللي خلصت
     // بتسجّل مكان ملفها.
-    const merged = { ...(row.payload ?? {}), ...(outcome.payload ?? {}) };
+    const merged = { ...(row.payload ?? {}), ...(attemptRow.payload ?? {}), ...(outcome.payload ?? {}) };
     if (outcome.requeue) {
       // الدورة خلصت اللي في وقتها: الشغلانة بترجع للطابور بسرعة، ومحاولاتها ما بتزيدش (المحاولات للفشل،
       // مش للتقسيم على دورات).
