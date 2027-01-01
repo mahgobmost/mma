@@ -4,7 +4,7 @@
 // Two roles, named the way a COD merchant names them: مدير runs the account, أوبريدر moves orders
 // and answers customers. An invitation is a link that only works for the address it was sent to —
 // the acceptance function checks that, so a forwarded link is not an invitation.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useTeamRole } from "@/lib/auth/role";
 import { checkInvite } from "@/lib/team/invite-check";
@@ -28,6 +28,9 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [email, setEmail] = useState("");
+  // الحقل مايتعلّمش قبل ما المستخدم يلمسه أو يحاول يبعت: خطأ على التحميل بيقول له إنه غلط وهو ماعملش حاجة.
+  const [attempted, setAttempted] = useState(false);
+  const emailRef = useRef<HTMLInputElement | null>(null);
   const [teamRole, setTeamRole] = useState("viewer");
   const { canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
   const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بدعوة حد";
@@ -165,14 +168,15 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
       <div className="invite-form">
         <label className="text-xs">إيميل العضو
           <input
+            ref={emailRef}
             className="field-input mt-1"
             dir="ltr"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@example.com"
-            // الحقل هو السبب في قفل الزرار، فلازم يقول إنه هو — مش سطر تحت الفورم وبس.
-            aria-invalid={!email.trim() ? true : undefined}
-            aria-describedby={!email.trim() ? "invite-email-why" : undefined}
+            // الحقل هو السبب في قفل الزرار، فلازم يقول إنه هو — بس بعد محاولة إرسال، مش على التحميل.
+            aria-invalid={attempted && !email.trim() ? true : undefined}
+            aria-describedby={attempted && !email.trim() ? "invite-email-why" : undefined}
           />
         </label>
         <label className="text-xs">الدور
@@ -180,11 +184,31 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
             {TEAM_ROLES.map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
           </select>
         </label>
-        <button className="btn btn-primary" disabled={busy || roleLoading || !email.trim() || !canManage} title={canManage ? undefined : roleWhy} onClick={() => void invite()}>اعملي دعوة</button>
+        <button
+          className="btn btn-primary"
+          disabled={busy || roleLoading || !email.trim() || !canManage}
+          title={canManage ? undefined : roleWhy}
+          onClick={() => {
+            // الزرار مقفول والإيميل فاضي: مفيش نداء أصلاً. المحاولة نفسها بتعلّم الحقل وتنقل الفوكس
+            // له، عشان اللي داس يعرف هو المفروض يعمل إيه.
+            if (!email.trim()) {
+              setAttempted(true);
+              requestAnimationFrame(() => emailRef.current?.focus());
+              return;
+            }
+            void invite();
+          }}
+        >
+          اعملي دعوة
+        </button>
       </div>
       <p className="mt-1 text-xs text-muted">{TEAM_ROLES.find((role) => role.key === teamRole)?.hint}</p>
       {/* الزرار مقفول والإيميل فاضي: السبب مكتوب على الشاشة، مش `title` بيفتح بالماوس. */}
-      {!email.trim() ? <p id="invite-email-why" className="mt-1 text-xs" role="status" style={{ color: "var(--text-muted)" }}>اكتب إيميل عشان الزرار يبعت الدعوة.</p> : null}
+      {attempted && !email.trim() ? (
+        <p id="invite-email-why" className="mt-1 text-xs" role="alert" style={{ color: "var(--destructive)" }}>
+          اكتب إيميل عشان الزرار يبعت الدعوة.
+        </p>
+      ) : null}
 
       <h3 className="mt-4 mb-2 text-xs font-semibold">دعوات معلّقة ({invites.length})</h3>
       {invites.length === 0 ? (
