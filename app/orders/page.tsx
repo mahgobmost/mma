@@ -112,10 +112,15 @@ function OrdersDesk() {
   // نفس المساحة اللي الشاشة بتقرا بيها — مش الكوكي على طول: الكوكي ممكن تكون فاضية، وساعتها الشاشة
   // كانت بتقول «مفيش عضوية على المتجر ده» لصاحب المتجر وهو مالكه.
   const [roleWorkspace, setRoleWorkspace] = useState<string | null>(null);
+  // False until the workspace is known. The list must not be read before it: `orders_page` without a
+  // workspace answers with every order the policies let this person see, which on an account in two shops
+  // is both shops' orders in one table.
+  const [wsReady, setWsReady] = useState(false);
   useEffect(() => {
     void (async () => {
       const { id } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
       setRoleWorkspace(id);
+      setWsReady(true);
     })();
   }, []);
   const { canEdit, loading: roleLoading, message: roleWhy } = useTeamRole(roleWorkspace);
@@ -133,9 +138,18 @@ function OrdersDesk() {
   const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    // مفيش مساحة → مفيش قراية: الدالة من غير `p_workspace_id` بترجّع أوردرات كل المتاجر اللي السياسة
+    // بتسمح بيها، وده اللي كان بيخلط متجرين في قايمة واحدة لحساب عضو في اتنين.
+    if (!wsReady) return;
     const mine = ++loadSeq.current;
     setLoading(true);
     try {
+      if (!roleWorkspace) {
+        setError("مفيش مساحة عمل مرتبطة بحسابك — اتأكد من العضوية وارجع.");
+        setRows([]);
+        setTotal(0);
+        return;
+      }
       const { supabase } = await import("@/lib/supabase");
       const { data, error: readError } = await supabase().rpc("orders_page", {
         p_tab: tab,
@@ -153,6 +167,8 @@ function OrdersDesk() {
         // غير وقت النشرة، والدالة اللي لسه ماتحدّثتش بترفض أي بارامتر مش عارفه — ولو بعتناه دايمًا
         // كانت القايمة كلها هتقع لحد ما الميغريشن يوصل. الباقي بيسأل بالافتراضي (`false`).
         ...(tab === "archived" ? { p_archived: true } : {}),
+        // المساحة بالاسم: من غيرها الدالة بترجّع كل اللي السياسة بتسمح بيه، مش المتجر المفتوح.
+        p_workspace_id: roleWorkspace,
       });
       if (readError) {
         setError(humanError(readError));
@@ -186,7 +202,7 @@ function OrdersDesk() {
     } finally {
       if (mine === loadSeq.current) setLoading(false);
     }
-  }, [tab, search, page, sort, filters]);
+  }, [tab, search, page, sort, filters, roleWorkspace, wsReady]);
 
   // The link is read before the first read of the list. Loading first and correcting after is two
   // requests where one will do, and the older one can land last — the table then shows every order under
