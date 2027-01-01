@@ -49,7 +49,40 @@ export async function GET(request: Request) {
     .maybeSingle();
   if (paused.error) return NextResponse.json({ ok: false, code: "run_read_failed", message: "مقدرناش نتأكد من حالة التشغيل — جرّب تاني." }, { status: 500 });
   const runId = String((paused.data as { id?: string } | null)?.id ?? "");
-  if (!runId) return NextResponse.json({ ok: true, paused: null });
+  if (!runId) {
+    // تشغيلة واقفة مش على الكوتة: المرحلة اللي وقفت سابت آخر محاولتها وسببها في القاعدة، والشاشة بتقراهم
+    // من هناك — مش من رد HTTP ضاع مع أول تحديث للصفحة.
+    const failed = await db
+      .from("runs")
+      .select("id")
+      .eq("project_id", projectId)
+      .eq("status", "failed")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const failedId = String((failed.data as { id?: string } | null)?.id ?? "");
+    if (failedId) {
+      const stopped = await db
+        .from("run_stages")
+        .select("agent_key,stage_no,last_error,finished_at")
+        .eq("run_id", failedId)
+        .eq("status", "flagged")
+        .not("last_error", "is", null)
+        .order("stage_no", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const stoppedRow = stopped.data as { agent_key?: string; stage_no?: number; last_error?: string; finished_at?: string } | null;
+      if (stoppedRow?.last_error) {
+        return NextResponse.json({
+          ok: true,
+          paused: null,
+          stopped: { runId: failedId, agentKey: stoppedRow.agent_key ?? "", stageNo: stoppedRow.stage_no ?? 0, message: stoppedRow.last_error, at: stoppedRow.finished_at ?? "" },
+        });
+      }
+    }
+    return NextResponse.json({ ok: true, paused: null });
+  }
 
   // Where it stopped: the highest stage that finished, and the one that was flagged.
   // `id` لازم: قائمة المراحل الموقوفة بتتبني منه، ومن غيره بتبقى فاضية والحقول الناقصة ماتوصلش للشاشة

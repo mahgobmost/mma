@@ -33,8 +33,10 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         const token = data.session?.access_token ?? "";
         if (!token) return;
         const res = await fetch(`/api/runs/state?projectId=${encodeURIComponent(projectId)}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null };
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paused?: { done: number; stoppedAtStage: number; needsInput?: Array<{ field: string; label: string; why?: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> } | null; stopped?: { agentKey: string; message: string; at?: string } | null };
         if (alive && body.ok && body.paused) setPaused(body.paused);
+        // تشغيلة وقفت: السبب محفوظ في القاعدة، فالرسالة بتفضل على الشاشة بعد أي تحديث — مش بتضيع مع الرد.
+        if (alive && body.ok && body.stopped?.message) setNote({ tone: "error", text: `التشغيل وقف عند ${body.stopped.agentKey}: ${body.stopped.message}` });
       } catch {
         /* الزرار بيفضل «ابدأ» — أسوأ من الاستئناف، وأحسن من زرار مقفول */
       }

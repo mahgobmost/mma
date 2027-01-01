@@ -23,6 +23,7 @@ import { resumeIsComplete, resumePoint } from "../../../lib/runs/resume";
 import { stageScore } from "../../../lib/runs/scoring";
 import { blockingMissing } from "../../../lib/runs/input-gate";
 import { retryMessage } from "../../../lib/runs/retry-reason";
+import { lastAttempt } from "../../../lib/runs/attempts";
 import { planBrainWrites, type BrainRow, type BrainSuggestion } from "../../../lib/runs/brain-updates";
 import { suggestionRow } from "../../../lib/runs/suggestions";
 import { honestClaims } from "../../../lib/runs/claims";
@@ -37,6 +38,44 @@ export const maxDuration = 300;
 const DEFAULT_PASS_THRESHOLD = 85;
 
 type PlanRow = { plan?: { dependencies?: { agents?: unknown } } | null };
+
+/**
+ * آخر محاولة المرحلة بتتحفظ قبل ما المرحلة تتقفل — النص والسبب.
+ *
+ * الحفظ على كل مسار بيقفل مرحلة (مرفوضة، موقوفة على الكوتة، فاشلة): النص على `stage_outputs` عشان شاشة
+ * المخرجات تعرضه، والسبب على `run_stages.last_error` عشان شاشة التشغيل تقوله بعد أي تحديث وفي أي جلسة.
+ * الكتابة بتقرا الصف اللي رجع: الرفض بيرجع صفر صفوف من غير خطأ.
+ */
+async function keepLastAttempt(
+  db: { from: (table: string) => any },
+  row: { workspace_id: string; organization_id: string | null },
+  args: { projectId: string; stageId: string; createdBy: string; result: unknown; message: string },
+): Promise<void> {
+  const attempt = lastAttempt(args.result as Parameters<typeof lastAttempt>[0], args.message);
+  if (!attempt.body) return;
+  await db
+    .from("stage_outputs")
+    .upsert(
+      {
+        workspace_id: row.workspace_id,
+        organization_id: row.organization_id,
+        project_id: args.projectId,
+        run_stage_id: args.stageId,
+        claims: [] as never,
+        missing: attempt.missing,
+        assumptions: attempt.assumptions,
+        body: attempt.body,
+        self_score: null,
+        next_action: null,
+        reasoning: null,
+        recommendations: attempt.recommendations,
+        created_by: args.createdBy,
+      },
+      { onConflict: "run_stage_id" },
+    )
+    .select("id")
+    .maybeSingle();
+}
 
 export async function POST(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -134,8 +173,14 @@ export async function POST(request: Request) {
     const moved = (lastStage.data as { finished_at?: string | null; started_at?: string | null } | null) ?? null;
     const lastMoveAt = moved?.finished_at ?? moved?.started_at ?? null;
     if (isStaleRun({ status: busyRow.status, lastMoveAt })) {
-      // `run_stalled` بيتسجل على المرحلة اللي وقفت، فالشاشة تقول «اتوقفت» مش «شغالة».
-      await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("run_id", busyRow.id).eq("status", "running").select("id");
+      // `run_stalled` بيتسجل على المرحلة اللي وقفت، فالشاشة تقول «اتوقفت» مش «شغالة» — ومعاه السبب،
+      // عشان المرحلة اللي اتقفلت من غير ما حد يلمسها تبقى ليها حكاية مقروءة.
+      await db
+        .from("run_stages")
+        .update({ status: "flagged", finished_at: new Date().toISOString(), last_error: "run_stalled: التشغيل وقف من غير ما مرحلة تسجّل حركة — اتقفل ومكانش مكمّل" })
+        .eq("run_id", busyRow.id)
+        .eq("status", "running")
+        .select("id");
       await db.from("runs").update({ status: "failed" }).eq("id", busyRow.id).select("id").maybeSingle();
       busyRow = null;
     }
@@ -403,7 +448,9 @@ export async function POST(request: Request) {
       }));
       const blocked = asked;
       if (blocked.length > 0) {
-        await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+        const gateMessage = `needs_input: ناقص ${blocked.map((need) => need.label).join(" · ")}`;
+        await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message: gateMessage });
+        await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString(), last_error: gateMessage }).eq("id", stageId).select("id").maybeSingle();
         await db.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
         return NextResponse.json(
           {
@@ -489,7 +536,9 @@ export async function POST(request: Request) {
     // and the next press continues from there. Failing it would throw away the finished stages and invite
     // a restart that burns what is left of the quota.
     if (result.status === "failed" && result.reason === "quota_exhausted") {
-      await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      const quotaMessage = `الكوتة خلصت عند المرحلة ${stageNo} من ${order.length}`;
+      await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message: quotaMessage });
+      await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString(), last_error: quotaMessage }).eq("id", stageId).select("id").maybeSingle();
       await db.from("runs").update({ status: "paused_approval" }).eq("id", runId).select("id").maybeSingle();
       return NextResponse.json(
         {
@@ -507,7 +556,8 @@ export async function POST(request: Request) {
 
     // الرفض بيقول الشرط اللي فشل، مش الكود بس: `invalid_output` مش رسالة.
     const message = result.status === "failed" ? result.error : retryMessage(result.status === "needs_retry" ? result.errors : [], String(result.reason));
-    await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+    await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message });
+    await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString(), last_error: message }).eq("id", stageId).select("id").maybeSingle();
     failure = { agentKey, message };
     break;
   }

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const catalog = readFileSync(join(process.cwd(), "lib/agents/catalog.ts"), "utf8");
-const migration = readFileSync(join(process.cwd(), "supabase/migrations/0289_agent_10_delivers_the_sentence.sql"), "utf8");
+const migration = readFileSync(join(process.cwd(), "supabase/migrations/0290_agent_10_writes_the_three_paths.sql"), "utf8");
 const guard = readFileSync(join(process.cwd(), "lib/runs/artifact.ts"), "utf8");
 
 function promptOf(source: string): string {
@@ -21,9 +21,11 @@ function promptOf(source: string): string {
 describe("وكيل التموضع بيكتب الجملة نفسها", () => {
   it("التعليمة بتمنع الإعلان وبتطلب الجملة والمقايضة", () => {
     const text = promptOf(catalog);
-    expect(text).toContain("الجملة نفسها");
     expect(text).toContain("تم إعداد");
     expect(text).toContain("بنتنازل عن");
+    // التلات مسارات بأسمائهم: الشكل اللي البوابة بتطلبه، مش نجاح مفروض.
+    for (const name of ["محافظ", "متوازن", "هجومي"]) expect(text).toContain(name);
+    expect(text).toContain("المقايضة");
   });
 
   it("ومافيش كلمة بتطلب «النجاح» أو تعديل الحارس", () => {
@@ -42,7 +44,7 @@ describe("وكيل التموضع بيكتب الجملة نفسها", () => {
   });
 
   it("والمايغريشن بترجع النسخة القديمة في الـrollback بدل ما تمسحها", () => {
-    const rollback = readFileSync(join(process.cwd(), "supabase/migrations/0289_agent_10_delivers_the_sentence.rollback.sql"), "utf8");
+    const rollback = readFileSync(join(process.cwd(), "supabase/migrations/0290_agent_10_writes_the_three_paths.rollback.sql"), "utf8");
     expect(rollback).toContain("is_active = true");
     expect(rollback).not.toContain("delete from");
   });
