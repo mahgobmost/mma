@@ -37,6 +37,7 @@ import { OrderWhatsapp } from "@/components/order-whatsapp";
 import { OrderShipping } from "@/components/order-shipping";
 import { waybillText } from "@/lib/orders/waybill";
 import { sentence } from "@/lib/ui/messages";
+import { useTeamRole } from "@/lib/auth/role";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
@@ -63,6 +64,7 @@ type Order = {
   shipping: number | null;
   /** What the courier actually handed over, when someone wrote it down. */
   cod_collected: number | null;
+  paid_at?: string | null;
   quantity: number | null;
   unit_price: number | null;
   notes: string | null;
@@ -125,6 +127,11 @@ function OrderPage() {
   // The cash the courier handed over. Empty until somebody writes it: an empty box is «not recorded»,
   // never a zero, and the reports fall back to the order's total until it is filled.
   const [collectedDraft, setCollectedDraft] = useState("");
+  // التعديل على الأوردر (حالة، تحصيل، ملاحظة) للمالك والمحرر — و«مشاهد» بيشوف الإجراء مقفول بسبب مكتوب.
+  // زر مقفول من غير سبب = المستخدم بيدوس ومفيش حاجة بتحصل.
+  const { canEdit: canWriteOrders, loading: roleLoading, message: roleWhy } = useTeamRole(order?.workspace_id ?? null);
+  const collectWhy = canWriteOrders ? null : (roleWhy ?? "دورك «مشاهد»: بيقرا الأوردر ومابيغيّرش فيه. تسجيل التحصيل وتغيير الحالة للمالك والمحرر.");
+  const collectOff = busy || roleLoading || !canWriteOrders;
   const [share, setShare] = useState(false);
   const [menu, setMenu] = useState<"status" | "payment" | "more" | null>(null);
   // Cancelling is money and stock moving backwards, so it asks first and records why. Every other move
@@ -145,7 +152,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,cod_collected,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,cod_collected,paid_at,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -330,6 +337,36 @@ function OrderPage() {
       }
       setOrder({ ...order, cod_collected: json.codCollected ?? check.amount });
       setNote("اتسجل المبلغ المحصّل");
+    } catch (caught) {
+      setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * المسار العكسي للتحصيل: اللي اتسجل بالغلط لازم يترجع، وإلا الغلطة بتبقى دائمة.
+   * التلاتة بيترجعوا مع بعض (`cod_collected` و`payment_status` و`paid_at`) — علم من غير مبلغ أو
+   * العكس هو نفس التناقض اللي بنصلحه.
+   */
+  async function undoCollected() {
+    if (!order) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const res = await fetch("/api/orders/status", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
+        body: JSON.stringify({ orderId: order.id, clearCollected: true }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; code?: string };
+      if (!json.ok) {
+        setNote(sentence(json.code, json.message));
+        return;
+      }
+      setOrder({ ...order, cod_collected: null, payment_status: "unpaid", paid_at: null });
+      setCollectedDraft("");
+      setNote("التحصيل اترجع — الأوردر بقى مستحق تاني.");
     } catch (caught) {
       setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
     } finally {
@@ -808,11 +845,21 @@ function OrderPage() {
                         />
                         <div className="eo-d-notes-foot">
                           <span className="eo-d-muted" style={{ fontSize: 12 }}>
-                            الرقم ده هو اللي التقارير بتحسبه محصّل — مش إجمالي الأوردر.
+                            {order.payment_status === "paid"
+                              ? `اتحصّل ${amountCell(order.cod_collected ?? order.total)}${order.paid_at ? ` في ${new Date(order.paid_at).toLocaleDateString("ar-EG-u-nu-latn")}` : ""} — الرقم ده هو اللي التقارير بتحسبه محصّل.`
+                              : "لسه مش متحصّل. التسجيل هنا بيحوّله من «مع المندوب» لـ«متحصّل» — مش إجمالي الأوردر."}
                           </span>
-                          <button type="button" className="eo-d-btn" disabled={busy} onClick={() => void saveCollected()}>
-                            احفظ المبلغ
+                          <button type="button" className="eo-d-btn" disabled={collectOff} title={collectWhy ?? undefined} onClick={() => void saveCollected()}>
+                            سجّل التحصيل
                           </button>
+                          {order.cod_collected !== null || order.payment_status === "paid" ? (
+                            <button type="button" className="eo-d-btn" disabled={collectOff} title={collectWhy ?? undefined} onClick={() => void undoCollected()}>
+                              التحصيل اتسجل بالغلط — ارجعه
+                            </button>
+                          ) : null}
+                          {collectWhy ? (
+                            <span data-why={collectWhy} style={{ fontSize: 12, color: "var(--text-muted)" }}>{collectWhy}</span>
+                          ) : null}
                         </div>
                         {/* The refund is money that left the shop. Without this block the order kept
                             saying «محصّل» over cash the customer already got back, and every report

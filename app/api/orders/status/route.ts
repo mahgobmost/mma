@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
-  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; note?: string };
+  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; clearCollected?: boolean; note?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -39,7 +39,9 @@ export async function POST(request: Request) {
   if (!orderId) return NextResponse.json({ ok: false, code: "missing_order", message: "محتاج رقم الأوردر." }, { status: 400 });
   // A payment state, an order state and the collected cash are three different facts about the same
   // order. A call may ask one, another, or several; a call that asks none is a mistake and is named.
-  if (!requested && !requestedPayment && !askedCollected) {
+  // المسار العكسي: التحصيل اللي اتسجل بالغلط لازم يترجع. من غير كده الغلطة بتبقى دائمة.
+  const askedClear = body.clearCollected === true;
+  if (!requested && !requestedPayment && !askedCollected && !askedClear) {
     return NextResponse.json({ ok: false, code: "missing_status", message: "محتاج الحالة الجديدة." }, { status: 400 });
   }
 
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
   // The state the order will be in when this write lands. The collected amount is checked against
   // that state and not the old one, because marking a parcel delivered and writing its cash is one
   // move — and against the order's own total, so the drawer cannot hold more than the invoice.
-  const collected = askedCollected
+  const collected = askedCollected && !askedClear
     ? collectedInput(body.codCollected, { total: current.total, status: target ?? current.status })
     : null;
   if (collected && !collected.ok) {
@@ -92,6 +94,12 @@ export async function POST(request: Request) {
     if (typeof body.courier === "string" && body.courier.trim()) patch.courier = body.courier.trim();
   }
   if (requestedPayment) patch.payment_status = requestedPayment;
+  if (askedClear) {
+    // التلاتة مع بعض أو ولا حاجة: مبلغ من غير علم، أو علم من غير مبلغ، هو نفس التناقض اللي بنصلحه.
+    patch.cod_collected = null;
+    patch.payment_status = "unpaid";
+    patch.paid_at = null;
+  }
   if (collected?.ok) {
     patch.cod_collected = collected.amount;
     // The cash and the flag are one fact: writing the collected amount without moving `payment_status`
@@ -102,13 +110,35 @@ export async function POST(request: Request) {
     if (payment) patch.payment_status = payment;
   }
 
+  // تاريخ التحصيل: التحصيل اللي من غير تاريخ رقم مش قابل للمراجعة — التاجر مش عارف الفلوس دخلت امتى.
+  // والعمود بيوصل بمايغريشن (`0299`)، فالصف اللي بيتكتب قبلها بيترفض بـ42703؛ النداء بيتكرر من غير
+  // العمود بدل ما يقع — نفس اللي بيتعمل مع عمود الإيميل في مسار المتجر.
+  const nextPayment = typeof patch.payment_status === "string" ? patch.payment_status : current.payment_status;
+  const paymentBecamePaid = nextPayment === "paid" && current.payment_status !== "paid";
+  const paymentLeftPaid = nextPayment !== "paid" && current.payment_status === "paid";
+  if (paymentBecamePaid) patch.paid_at = new Date().toISOString();
+  if (paymentLeftPaid) patch.paid_at = null;
+
   // The status is part of the filter, so a row that moved between the read and the write is reported
   // as a conflict instead of being overwritten from a stale state.
-  const write = await sb.from("landing_orders").update(patch).eq("id", orderId).eq("status", current.status).select("id,status");
+  const writeRow = async (row: Record<string, unknown>) =>
+    sb.from("landing_orders").update(row).eq("id", orderId).eq("status", current.status).select("id,status");
+  let write = await writeRow(patch);
+  if (write.error && /paid_at/i.test(write.error.message ?? "")) {
+    const { paid_at: _missing, ...withoutStamp } = patch as Record<string, unknown> & { paid_at?: string | null };
+    write = await writeRow(withoutStamp);
+  }
   if (write.error) return NextResponse.json({ ok: false, code: "status_write_failed", message: humanWriteError(write.error) }, { status: 400 });
   if (!write.data || write.data.length === 0) {
+    // صفر صف مش خطأ في PostgREST: إما RLS رفضت بصمت (سياسة `landing_orders_update` مالك بس)، وإما
+    // الصف اتغيّر بين القراية والكتابة. الاتنين بيرجّعوا نفس الشكل، فالرسالة بتسمّي الاتنين — «اتغيّر
+    // من مكان تاني» على رفض صلاحية بيبعت المستخدم يدوّر على سبب مش موجود.
     return NextResponse.json(
-      { ok: false, code: "status_changed_elsewhere", message: "الأوردر اتغيّر من مكان تاني بعد ما قريته — اقراه تاني وجرّب." },
+      {
+        ok: false,
+        code: "status_changed_elsewhere",
+        message: "الكتابة ماتنفذتش: إما صلاحيتك في المساحة مابتسمحش بتعديل الأوردرات (التعديل لمالك المساحة)، وإما الأوردر اتغيّر بعد ما قريته — اقراه تاني وجرّب.",
+      },
       { status: 409 },
     );
   }
