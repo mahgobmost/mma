@@ -12,6 +12,7 @@ import { VARIANT_EVENT } from "./sticky-buy";
 import { storePath } from "../../lib/store/slice";
 import { egp } from "../../lib/store/money";
 import { trackPixel } from "../../lib/store/track";
+import { addToCartData } from "./pixel-payload";
 import { saveCart } from "../../lib/store/cart-capture";
 import { addBlocked } from "../../lib/store/can-add";
 
@@ -64,7 +65,10 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     saveCart(slug, next);
     // The event belongs to the press, not to a later screen: the cart page can be opened without ever
     // adding anything, and a campaign optimised on that is optimised on nothing.
-    trackPixel("AddToCart", { content_ids: [productId], content_type: "product", value: unit ?? 0, currency, num_items: 1 });
+    // No price recorded means no `value` at all: `value: 0` is a claim that the shop sells for nothing,
+    // and the campaign is optimised on it. The rest of the store already did this; this button was the
+    // one place that did not.
+    trackPixel("AddToCart", addToCartData({ productId, unit, currency }));
   };
 
   const unit = chosen ? variants.find((item) => item.id === chosen)?.price ?? basePrice : basePrice;
