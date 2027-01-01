@@ -12,7 +12,6 @@ import { useEffect, useState } from "react";
 import { WHATSAPP_GLYPH, whatsappHref } from "./whatsapp";
 import { announcementLine } from "./promises";
 import type { StoreTheme } from "../../lib/store/themes";
-import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
 import { storePath } from "../../lib/store/slice";
 import { sectionSpaceCss } from "../../lib/store/section-space";
 import { CartDrawer, OPEN_CART_EVENT } from "./cart-drawer";
