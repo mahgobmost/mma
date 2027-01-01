@@ -357,7 +357,26 @@ function ProductsPage() {
           </div>
         </Card>
 
-        {state === "error" ? <Banner tone="error" title="قراية المنتجات فشلت">{error}</Banner> : null}
+        {state === "error" ? (
+          <Banner tone="error" title="قراية المنتجات فشلت">
+            {/* «جرّب تاني» بلا زرار كلام من غير فعل: الزرار بيعيد القراية فعلًا. */}
+            <div style={{ display: "grid", gap: 8 }}>
+              <span>{error}</span>
+              <span>
+                <Button
+                  kind="secondary"
+                  onClick={() => {
+                    setState("loading");
+                    setError(null);
+                    void load();
+                  }}
+                >
+                  جرّب تاني
+                </Button>
+              </span>
+            </div>
+          </Banner>
+        ) : null}
         {/* العناصر كلها موجودة في كل دور، والقفل مكتوب: عضو مشاهد لازم يعرف إن «تعديل» و«أرشفة»
             موجودين ومقفولين عليه، بدل ما يستنتج إن المنتج مافيهوش الحاجات دي. */}
         {roleLoading || canManage ? null : <Banner tone="info" title="دورك مشاهد — الكتالوج بيتقرا بس">{roleWhy} الأزرار اللي بتعدّل أو تأرشف موجودة ومقفولة لحد ما المالك يفتحها لك.</Banner>}
