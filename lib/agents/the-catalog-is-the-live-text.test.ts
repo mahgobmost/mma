@@ -33,11 +33,15 @@ describe("الكتالوج هو النص الفعّال", () => {
     expect(sql).toContain("agent_catalog_backup_pre_refresh");
     expect(sql).toContain("av.is_active");
     expect(sql).toContain("distinct on (d.key)");
+    // النص جوّه `ver` — مفيش عمود `source_text` في الجدول، والمكتوب على عمود متخيَّل بيفشل على الحي.
+    expect(sql).toContain("c.ver->>'source_text'");
+    expect(sql).toContain("jsonb_set(c.ver, '{source_text}', to_jsonb(v.source_text))");
     expect(sql).toContain("catalog_without_active_text");
   });
 
   it("والـrollback بيرجّع النص القديم بالحرف، ومابيمسحش صفوف", () => {
     expect(rollback).toContain("agent_catalog_backup_pre_refresh");
+    expect(rollback).toContain("jsonb_set(c.ver, '{source_text}', to_jsonb(b.source_text))");
     expect(rollback).not.toContain("delete from");
   });
 });

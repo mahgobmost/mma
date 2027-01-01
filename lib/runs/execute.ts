@@ -1272,7 +1272,10 @@ export async function executeStage(
   // بيتظبط بسطر هنا، مش بكود جديد لكل حقل — وكل مرة كان بيحصل واحد ورا التاني (`cta_library`، `faq`).
   if (parsed !== null && input.agentKey) {
     const quotas = LIST_QUOTAS[input.agentKey] ?? [];
-    for (const quota of quotas) {
+    // رقم الجولة لازم يعدّ تصاعدي على مستوى المرحلة، مش على مستوى الحلقة: حقلين بيتعبّوا في نفس
+    // المرحلة كانوا بيسجلوا `round=5` الاتنين، فالعدد في `stage_calls` مابيتعدّش. كل حقل واخد
+    // نافذتين (دورتين)، فالترقيم بيمشي ٥،٦ للحقل الأول و٧،٨ للتاني — والترتيب هو ترتيب النداء.
+    for (const [quotaIndex, quota] of quotas.entries()) {
       const current = listValueOf(parsed, quota.field);
       let lines = current;
       // دورتين بس: طلب العناصر الناقصة بعددها، وبعدها وقوف بسبب مكتوب بدل ما نحرق توكِنز في محاولة فاشلة.
@@ -1291,13 +1294,13 @@ export async function executeStage(
           tokensIn += more.tokensIn;
           tokensOut += more.tokensOut;
           const fresh = linesFromText(more.text).filter((line) => !lines.includes(line));
-          calls.push({ kind: "writer", round: 5 + round, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - started, outcome: fresh.length ? "ok" : "parse_error", errorText: fresh.length ? null : "list_top_up_empty", ...rawOf(more.text) });
+          calls.push({ kind: "writer", round: 5 + quotaIndex * 2 + round, model: more.provider ?? null, promptTokens: tokenOrNull(more.tokensIn), completionTokens: tokenOrNull(more.tokensOut), durationMs: Date.now() - started, outcome: fresh.length ? "ok" : "parse_error", errorText: fresh.length ? null : `list_top_up_empty:${quota.field}`, ...rawOf(more.text) });
           if (!fresh.length) break;
           lines = [...lines, ...fresh];
           parsed = withListValue(parsed, quota.field, lines);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
-          calls.push({ kind: "writer", round: 5 + round, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - started, outcome: "http_error", errorText: message.slice(0, 300), ...rawOf(null) });
+          calls.push({ kind: "writer", round: 5 + quotaIndex * 2 + round, model: deps.provider.key, promptTokens: null, completionTokens: null, durationMs: Date.now() - started, outcome: "http_error", errorText: message.slice(0, 300), ...rawOf(null) });
           break;
         }
       }
