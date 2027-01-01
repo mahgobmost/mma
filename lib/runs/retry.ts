@@ -31,9 +31,9 @@ export function retryDecision(calls: number): { allowed: boolean; attempts: numb
 // العطل: مخرج فيه عنوان إعلاني من غير القناة (حقل واحد ناقص) كان بيقفل الرن كله عند ٥ من ٢٠ ويسمّي
 // المرحلة `flagged`. الحقل الناقص مش قرار محتوى محتاج إنسان — دي محاولة تانية بنفس الشرط، والحقل
 // الناقص بيتقال للموديل بالحرف. بعد المحاولة الزيادة بس المرحلة تتقفل للمراجعة.
-export const STAGE_RETRY_LIMIT = 1;
+export const STAGE_RETRY_LIMIT = 2;
 
-/** هل نعيد نفس المرحلة؟ الرفض بسبب المخرج بس، ومحاولة زيادة مسموحة. */
+/** هل نعيد نفس المرحلة؟ الرفض بسبب المخرج بس، ومحاولتين زيادة مسموحين (٣ محاولات للمرحلة). */
 export function shouldRetryStage(status: string, attemptsUsed: number): boolean {
   if (status !== "needs_retry") return false;
   return attemptsUsed < STAGE_RETRY_LIMIT;

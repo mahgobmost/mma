@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { runButtonState } from "@/lib/runs/button-state";
 import { stopLine } from "@/lib/runs/stop-line";
+import { CALL_RETRY_LIMIT, shouldRetryCall } from "@/lib/runs/call-retry";
 
 export type StartRunState = { tone: "ok" | "error"; text: string } | null;
 
@@ -98,12 +99,25 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
       while (more && rounds < 40) {
       rounds += 1;
       // سقف زمني للطلب: من غير كده لو السيرفر ماردش، `busy` بيفضل مرفوع والزرار «بيشغّل…» للأبد.
-      const res = await fetch("/api/runs", {
+      // رد مش رد (503/1102 من Cloudflare) بيتعاد: الرن كان بيقف لوحده على أول انقطاع في الـWorker،
+      // والمراحل اللي بعده ماتشتغلش — والمستخدم بيشوف «التشغيل وقف» على حاجة مكانت غلطته.
+      let res = await fetch("/api/runs", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ projectId, runId: continueRunId || undefined }),
         signal: AbortSignal.timeout(120_000),
       });
+      let parsed = (await res.clone().json().catch(() => ({}))) as { code?: unknown };
+      for (let attempt = 0; attempt < CALL_RETRY_LIMIT && shouldRetryCall({ status: res.status, body: parsed }); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        res = await fetch("/api/runs", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ projectId, runId: continueRunId || undefined }),
+          signal: AbortSignal.timeout(120_000),
+        });
+        parsed = (await res.clone().json().catch(() => ({}))) as { code?: unknown };
+      }
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; runId?: string; count?: number; more?: boolean; nextStageNo?: number; stagesPlanned?: number; stoppedAtStage?: number; stagesDone?: number; code?: string; fields?: Array<{ field: string; label: string }>; optionalFields?: Array<{ field: string; label: string; why?: string }> };
       // التشغيلة الشغالة هي نفسها اللي بنكمّلها، مش تشغيل تاني: السيرفر بيرجّع رقمها، والاستدعاء الجاي
       // بيكمّلها من المرحلة اللي بعدها بدل ما يترفض.
