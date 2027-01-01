@@ -1135,8 +1135,10 @@ function OrdersDesk() {
           <span className="eo-pager-text">
             الصفوف لكل صفحة: {PAGE_SIZE}
           </span>
-          <span className="eo-pager-text">
-            {firstShown}-{lastShown} من {total}
+          <span className="eo-pager-text" data-pager-count>
+            {/* وأنا بقرا، «0-0 من 0» مش حالة — دي قراية لسه ماتعملتش. الشاشة بتقول «بيحمّل» لحد ما
+                الرقم يوصل، بدل ما تقول للتاجر إن عنده صفر أوردر. */}
+            {loading ? "بيحمّل…" : `${firstShown}-${lastShown} من ${total}`}
           </span>
           <div className="eo-pages">
             <button type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>
