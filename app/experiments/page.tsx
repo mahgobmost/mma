@@ -203,6 +203,12 @@ function ExperimentsPage() {
 
         <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="ماحصلش">{error}</Banner> : null}
+          {/* مصدر الأرقام: الشاشة دي مابتوزّعش زوار. الأرقام اللي بتدخلها بنفسك من المنصة اللي بتشغّل
+              عليها (إعلان/بريد/واتساب). من غير السطر ده الشاشة بتقرا كأنها بتقيس توزيع أوتوماتيك. */}
+          <Banner tone="info" title="الأرقام دي من عندك، مش من توزيع أوتوماتيك">
+            الشاشة مابتوزّعش زوار على النسخ. بتكتب عدد المشاهدات والتحويلات لكل نسخة من الأداة اللي بتشغّل
+            عليها الإعلان، والحكم بيتحسب من الأرقام دي.
+          </Banner>
           {note ? <Banner tone="success">{note}</Banner> : null}
 
           {loading ? (
