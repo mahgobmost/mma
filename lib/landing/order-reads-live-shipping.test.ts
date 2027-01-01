@@ -22,6 +22,9 @@ describe("the landing order's shipping", () => {
   });
 
   it("still refuses a governorate nobody priced", () => {
-    expect(source).toContain('code: "no_rate"');
+    // القرار بقى في دالة واحدة (lib/store/no-rate-is-two-different-things.ts): جدول فاضي = «لسه محددش
+    // سعر شحن»، ومحافظة مش في جدول فيه أسعار = «مش بنوصّل». الرفض نفسه لسه موجود بنفس الحالة.
+    expect(source).toContain("rateRefusal(governorate");
+    expect(source).toContain("code: refusal.code");
   });
 });
