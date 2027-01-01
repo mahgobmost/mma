@@ -26,15 +26,20 @@ alter table public.agent_catalog_backup_pre_refresh enable row level security;
 revoke all on public.agent_catalog_backup_pre_refresh from anon, authenticated;
 
 -- النص الأشهر لكل وكيل عبر المساحات. التعادل بيتحل بالأحدث.
+--
+-- **الفعّالة بس (`av.is_active`)**: النسخ التاريخية بتعدّ ٢٩ للقديم مقابل ٢٦ للصح، فـ`count(*)` على
+-- كل الصفوف بيختار القديم. المفتاح في `agent_definitions.key` — `agent_versions` ملهاش عمود `key`.
 create or replace view public.agent_text_by_majority as
 select key, source_text
   from (
-    select av.key,
+    select d.key,
            av.source_text,
-           row_number() over (partition by av.key order by count(*) desc, max(av.created_at) desc) as rn
+           row_number() over (partition by d.key order by count(*) desc, max(av.created_at) desc) as rn
       from public.agent_versions av
+      join public.agent_definitions d on d.id = av.agent_definition_id
      where av.source_text is not null
-     group by av.key, av.source_text
+       and av.is_active
+     group by d.key, av.source_text
   ) t
  where rn = 1;
 

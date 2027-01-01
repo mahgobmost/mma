@@ -32,8 +32,11 @@ describe("الكتالوج هو النص الفعّال", () => {
   it("والمايغريشن بتاخد من النص الفعّال، وبتحفظ القديم قبل ما تغيّر", () => {
     expect(sql).toContain("agent_catalog_backup_pre_refresh");
     // الأغلبية مش الأحدث: أحدث نص كان من مساحة اتزرعت بالقديم، فكان بيكسب دايمًا (UPDATE 0).
-    expect(sql).toContain("row_number() over (partition by av.key order by count(*) desc, max(av.created_at) desc)");
-    expect(sql).not.toContain("order by d.key, av.created_at desc");
+    expect(sql).toContain("row_number() over (partition by d.key order by count(*) desc, max(av.created_at) desc)");
+    // الفعّالة بس: النسخ التاريخية بتعدّ ٢٩ للقديم مقابل ٢٦ للصح، فعدّ الكل بيختار القديم.
+    expect(sql).toContain("av.is_active");
+    expect(sql).toContain("join public.agent_definitions d on d.id = av.agent_definition_id");
+    expect(sql).not.toContain("av.key");
     // النص جوّه `ver` — مفيش عمود `source_text` في الجدول، والمكتوب على عمود متخيَّل بيفشل على الحي.
     expect(sql).toContain("c.ver->>'source_text'");
     expect(sql).toContain("jsonb_set(c.ver, '{source_text}', to_jsonb(m.source_text))");
