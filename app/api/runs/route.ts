@@ -35,6 +35,7 @@ import { honestClaims } from "../../../lib/runs/claims";
 import { rewriteInlineTags } from "../../../lib/runs/inline-tags";
 import { runWriter, writeFailure } from "../../../lib/runs/bookkeeping";
 import type { AgentOutput } from "../../../lib/runs/output-contract";
+import { needsRunningFirst } from "../../../lib/runs/stage-state";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -610,6 +611,19 @@ export async function POST(request: Request) {
         );
       }
 
+      // مسار التصحيح بيمرّ بحالة مسموحة قبل `done`.
+      //
+      // الحارس في القاعدة (`guard_run_stage_transition`) بيسمح `flagged → running` بس — فالكتابة لـ`done`
+      // على مرحلة معلّمة كانت بترفض بـ`invalid_stage_transition`، والرسالة اللي بتوصل «مخرجات المرحلة
+      // ماتسجلتش» والرن يقف على مرحلة نجحت. المرور بـ`running` الأول هو الانتقال اللي الحارس بيسمحه.
+      const before = await db.from("run_stages").select("status").eq("id", stageId).maybeSingle();
+      if (needsRunningFirst((before.data as { status?: string } | null)?.status)) {
+        const back = await db.from("run_stages").update({ status: "running", finished_at: null }).eq("id", stageId).select("id").maybeSingle();
+        if (!(back.data as { id?: string } | null)?.id) {
+          failure = { agentKey, message: writeFailure("المرحلة مارجعتش شغالة قبل ما تتقفل", back.error) };
+          break;
+        }
+      }
       // A refused write answers with no row and no error. The stage is only «done» when its output is stored.
       const stored = await db.from("run_stages").update({ status: "done", score: stageScore(result.judge?.percent, output), finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
       if (!(stored.data as { id?: string } | null)?.id) {
