@@ -36,6 +36,11 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  // الـ404 بيتقرر هنا قبل ما الجسم يبدأ يتمرر. `notFound()` من جسم الصفحة كان بيرجّع 200 مع صفحة
+  // «مش موجودة» على الـruntime ده (مقيس: `/s/<slug>` مجهول = 200 · 28KB)، ومحرك بحث بيقرا 200 على
+  // لينك ميت بيفضل يفهرسه. القرار في `generateMetadata` بيوصل مع الحالة الصح.
+  const exists = await storePage(slug).catch(() => null);
+  if (!exists) notFound();
   const meta = await storeMeta(slug);
   return { title: meta.brand, description: storeDescription(meta), ...storeShare(meta, slug) };
 }
