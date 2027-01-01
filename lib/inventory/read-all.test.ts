@@ -103,4 +103,18 @@ describe("قراءة الجدول كله", () => {
     expect(all.rows).toEqual([]);
     expect(all.complete).toBe(true);
   });
+
+  it("بيقول القياس: عدد الموجات وأقصى صفحات في الهوا والزمن", async () => {
+    const table = Array.from({ length: 2500 }, (_, i) => ({ id: `v${i}` }));
+    const all = await readAllRows(async (from, to) => ({ data: table.slice(from, to + 1), error: null }), 1000, 20, 4);
+    expect(all.complete).toBe(true);
+    // ٣ صفحات كاملة + صفحة ناقصة = ٤ طلبات، والموجة بعتتهم مع بعض.
+    expect(all.waves).toBe(1);
+    expect(all.maxInFlight).toBe(4);
+    expect(typeof all.ms).toBe("number");
+    const sequential = await readAllRows(async (from, to) => ({ data: table.slice(from, to + 1), error: null }), 1000, 20, 1);
+    // بالتسلسل: ١٠٠٠ + ١٠٠٠ + ٥٠٠ = ٣ رحلات، صفحة واحدة في الهوا كل مرة.
+    expect(sequential.waves).toBe(3);
+    expect(sequential.maxInFlight).toBe(1);
+  });
 });

@@ -320,6 +320,7 @@ export async function GET(request: Request) {
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString()),
   ]);
+  clock.mark("counts");
   const db = {
     returns: returnCount.error ? null : (returnCount.count ?? null),
     coupons: couponCount.error ? null : (couponCount.count ?? null),

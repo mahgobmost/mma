@@ -192,6 +192,7 @@ export async function GET(request: Request) {
     .is("deleted_at", null);
   const catalogueTotal = typeof catalogueRead.count === "number" ? catalogueRead.count : null;
 
+  clock.mark("catalogueCount");
   const deletedWithStock = { products: 0, pieces: 0, capped: false };
   // سبب فشل قراءة الممسوح، لو فشلت — بيتقال في الرد بدل ما الرقم يبان كامل وهو مش كامل.
   let goneError: string | null = null;
@@ -229,6 +230,7 @@ export async function GET(request: Request) {
   // الخيارات بتتقرا **بالمنتج** مش بالمساحة: خيار قديم من غير `workspace_id` كان بيتشال من القراية،
   // فالمنتج اللي ليه خيار متتبَّع (رصيد ٤) كان بيتحسب «٠ قطعة» و«مفيش أصناف متتبَّعة» — والتقرير
   // يقول رقم غلط على شاشة فلوس. المنتج نفسه هو مصدر المساحة، زي الأوردر.
+  clock.mark("deleted");
   const variants: Variant[] = [];
   const productIds = products.map((product) => product.id);
   // ٤٠٠ معرّف في النداء (≈١٤,٨٠٠ حرف) — تحت الحد المقيس بمسافة، وفوق الـ١٠٠ اللي كانت بتعمل
@@ -272,6 +274,7 @@ export async function GET(request: Request) {
   const probe = await sb.from("stock_movements").select("product_id,variant_id").limit(1);
   const moveColumns = probe.error ? "variant_id,delta,reason" : "product_id,variant_id,delta,reason";
 
+  clock.mark("variants");
   const movesRead = await readAllRows<Move>(
     waveReader((from_, to) =>
       sb
@@ -458,12 +461,13 @@ export async function GET(request: Request) {
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString()),
   ]);
-  clock.mark("counts");
+  clock.mark("moves");
   const db = {
     variants: variantCount.error ? null : (variantCount.count ?? null),
     moves: moveCount.error ? null : (moveCount.count ?? null),
   };
 
+  clock.mark("counts");
   return NextResponse.json({
     ok: true,
     // نفس شكل باقي التقارير: الأرقام دي لمين، ومنين جت المساحة (مطلوبة ولا افتراضية).

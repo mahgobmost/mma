@@ -18,12 +18,11 @@ export type ReadAll<T> = {
   /** Every row came back. False means the list is a prefix and must not be treated as the table. */
   complete: boolean;
   /**
-   * عدد الموجات اللي اتبعتت، وأكبر عدد صفحات كان في الهوا في نفس اللحظة. الاتنين بيتقاسوا مش بيتفترضوا:
-   * لما الموجة تبقى مش شغالة (أو الـruntime بيسلسل الطلبات) الرقم `maxInFlight` بيقول كده، ومش بنخمّن.
+   * عدد الموجات اللي اتبعتت، وأكبر عدد صفحات كان في الهوا في نفس اللحظة، والزمن الكلي. الاتنين
+   * بيتقاسوا مش بيتفترضوا: لما الموجة تبقى مش شغالة (أو الـruntime بيسلسل) `maxInFlight` بيقول كده.
    */
   waves: number;
   maxInFlight: number;
-  /** الزمن الكلي بالمللي ثانية — عشان الشاشة تقول الوقت ده بيتصرف فين. */
   ms: number;
 };
 
