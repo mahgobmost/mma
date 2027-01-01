@@ -20,7 +20,10 @@ import {
   EXPORT_PAGE,
   EXPORT_ROWS_PER_CHUNK,
   EXPORT_PAGES_PER_CALL,
+  EXPORT_CHUNKS_PER_WRITE,
+  EXPORT_SUBREQUESTS_PER_CALL,
   EXPORT_REQUEST_BUDGET_MS,
+  EXPORT_CALLS_PER_REQUEST,
   EXPORT_TICK_BUDGET_MS,
   SALES_EXPORT_KIND,
   csvExportKey,
@@ -274,8 +277,15 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
     let seq = ((last.data as { seq?: number } | null)?.seq ?? -1) + 1;
 
     const startedAt = Date.now();
+    // الدفعات المكتملة اللي لسه ماتكتبتش، والدفعة اللي بتتبني دلوقتي. الاتنين منفصلين عشان نقدر
+    // نكتب كذا دفعة في نداء واحد.
+    let ready: string[] = [];
     let pending: string[] = [];
     let chars = 0;
+    // كل نداء شبكة بيتعدّ: الصفحة قراية، والدفعات كتابة، والنبضة كتابة. السقف ده هو اللي بيمنع
+    // الطلب إنه يتقتل من غير رد ويسيب المهمة `running` بلا نبضة.
+    let subrequests = 2; // قراية المردودات + آخر دفعة
+    const spent = () => subrequests >= EXPORT_SUBREQUESTS_PER_CALL;
     // نبضة: كل دفعة بتتكتب، صف المهمة بيقول «لسه شغال» — من غيرها مهمة ماتت بتفضل `running` للأبد
     // والشاشة تقول «بيتجهّز».
     // العدّاد بيتكتب مع **كل دفعة**، مش في آخر الدورة: دورة ماتت في النص كانت بتقول «آخر صف اتكتب: 0»
@@ -288,17 +298,29 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
         .select("id");
       if (beat.error) console.error(`jobs/tick: export_heartbeat_failed: ${beat.error.message} (${job.id})`);
     };
-    const flush = async (force: boolean) => {
+    const closeChunk = () => {
       if (!pending.length) return;
-      if (!force && pending.length < EXPORT_ROWS_PER_CHUNK && chars < 200_000) return;
-      const body = `${pending.join("\n")}\n`;
-      const write = await reader.from("export_file_chunks").insert({ job_id: job.id, seq, body }).select("seq");
-      // كتابة مارجّعتش صف = ماحصلتش: الدفعة دي كانت هتضيع من الملف في السكوت.
-      if (write.error || !(write.data ?? []).length) throw new Error(`export_chunk_failed: ${write.error?.message ?? "مفيش صف رجع"}`);
-      seq += 1;
+      ready.push(`${pending.join("\n")}\n`);
       pending = [];
       chars = 0;
+    };
+    // بتكتب اللي جاهز — كل الدفعات في نداء واحد لما توصل الحد — وبعدها نبضة واحدة بالعدّاد الجديد.
+    // كل دفعة لوحدها كانت نداءين، وعشرة آلاف صف كانت ٢٠ نداء كتابة: الطلب بيتقتل عند ~٥٠.
+    const flush = async (force: boolean) => {
+      closeChunk();
+      if (!ready.length) return;
+      if (!force && ready.length < EXPORT_CHUNKS_PER_WRITE) return;
+      const rows = ready.map((body, index) => ({ job_id: job.id, seq: seq + index, body }));
+      const write = await reader.from("export_file_chunks").insert(rows).select("seq");
+      subrequests += 1;
+      // كتابة مارجّعتش صفوف بعددها = ماحصلتش: الدفعة دي كانت هتضيع من الملف في السكوت.
+      if (write.error || (write.data ?? []).length !== rows.length) {
+        throw new Error(`export_chunk_failed: ${write.error?.message ?? `رجع ${(write.data ?? []).length} من ${rows.length}`}`);
+      }
+      seq += rows.length;
+      ready = [];
       await heartbeat(rowsDone);
+      subrequests += 1;
     };
 
     if (rowsDone === 0) {
@@ -313,6 +335,8 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
       if (Date.now() - startedAt > EXPORT_TICK_BUDGET_MS) break;
       // **سقف النداءات** مش الوقت: الطلب بيتقتل من غير رد عند ~٥٠ نداء فرعي، والمهمة تفضل `running` للأبد.
       if (pages >= EXPORT_PAGES_PER_CALL) break;
+      // الميزانية اتصرقت (قرايات + كتابات + نبضات): الدورة ترجّع نفسها للطابور بدل ما الطلب يتقتل.
+      if (spent()) break;
       pages += 1;
       const read = await reader
         .from("landing_orders")
@@ -325,6 +349,7 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(rowsDone, rowsDone + EXPORT_PAGE - 1);
+      subrequests += 1;
       if (read.error) throw new Error(`export_read_failed: ${read.error.message}`);
       const batch = (read.data ?? []) as unknown as SalesCsvRow[];
       if (!batch.length) break;
@@ -443,12 +468,16 @@ export async function POST(request: Request) {
     const requestStartedAt = Date.now();
     let attemptRow = row;
     let outcome: { message: string; payload?: Record<string, unknown>; requeue?: boolean } = { message: "" };
+    let calls = 0;
     for (;;) {
+      calls += 1;
       const result = await handler(attemptRow, sb);
       outcome = typeof result === "string" ? { message: result } : result;
       if (!outcome.requeue) break;
       const carried = { ...(attemptRow.payload ?? {}), ...(outcome.payload ?? {}) };
       attemptRow = { ...attemptRow, payload: carried };
+      // مهمة بتكمّل من إزاحتها: الدورة الجاية بتاخد نفس الشغل في نفس الطلب لحد ميزانية الطلب.
+      if (calls >= EXPORT_CALLS_PER_REQUEST) break;
       if (Date.now() - requestStartedAt > EXPORT_REQUEST_BUDGET_MS) break;
     }
     // الـpayload بيتدمج مع اللي على الصف: المهمة اللي بتشتغل على دفعات بتسجّل إزاحتها هنا، واللي خلصت
@@ -461,7 +490,10 @@ export async function POST(request: Request) {
         .from("jobs")
         // `run_after` = دلوقتي: الكرون الواحد بياخد لحد ٦ دورات، والمهمة اللي رجّعت نفسها لازم تبقى
         // مؤهّلة في الدوران اللي بعده فورًا. +٢ ثانية كانت بتخليها تستنى كرون كامل (٥ دقايق) كل ١٥ ألف صف.
-        .update({ status: "queued", run_after: new Date().toISOString(), payload: merged })
+        // +٢ ثانية: الكرون بينادي ٦ دورات في نفس الطلب، والدورة اللي رجّعت نفسها كانت بتتاخد تاني في
+        // نفس النداء — فالشغل بيتراكم على ميزانية نداءات واحدة والطلب بيتقتل. الثانية الزيادة تخلي
+        // الدورة الجاية في الكرون اللي بعده (كل دقيقة)، وميزانية كل نداء تفضل لنفسها.
+        .update({ status: "queued", run_after: new Date(Date.now() + 2000).toISOString(), payload: merged })
         .eq("id", row.id)
         .select("id");
       if (again.error || !(again.data ?? []).length) {

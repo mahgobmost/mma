@@ -7,16 +7,20 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXPORT_PAGES_PER_CALL, EXPORT_ROWS_PER_CHUNK, EXPORT_STALL_MS, exportProgressMessage, exportStalled } from "@/lib/exports/sales-job";
+import { EXPORT_CHUNKS_PER_WRITE, EXPORT_PAGES_PER_CALL, EXPORT_ROWS_PER_CHUNK, EXPORT_STALL_MS, EXPORT_SUBREQUESTS_PER_CALL, exportProgressMessage, exportStalled } from "@/lib/exports/sales-job";
 
 const root = process.cwd();
 const tick = readFileSync(join(root, "app/api/jobs/tick/route.ts"), "utf8");
 const route = readFileSync(join(root, "app/api/reports/sales/export/route.ts"), "utf8");
 
 describe("الطلب الطويل بيتقسم على سقف نداءات", () => {
-  it("سقف الصفحات في الدورة الواحدة معقول تحت حد النداءات الفرعية", () => {
+  it("السقف اللي بيحكم هو عدد النداءات، مش الوقت ولا الصفحات", () => {
+    // الصفحات مش التكلفة لوحدها: كل دفعة كانت نداءين (كتابة + نبضة)، فالسقف اللي بيحمي الطلب من
+    // القتل هو ميزانية نداءات معدودة في الكود.
     expect(EXPORT_PAGES_PER_CALL).toBeGreaterThan(0);
-    expect(EXPORT_PAGES_PER_CALL).toBeLessThanOrEqual(20);
+    expect(EXPORT_SUBREQUESTS_PER_CALL).toBeGreaterThan(0);
+    expect(EXPORT_SUBREQUESTS_PER_CALL).toBeLessThanOrEqual(40);
+    expect(tick).toContain("spent()");
   });
 
   it("الـhandler بيقف عند السقف", () => {
@@ -34,9 +38,11 @@ describe("الطلب الطويل بيتقسم على سقف نداءات", () =
     expect(tick).toContain("await heartbeat(rowsDone)");
   });
 
-  it("والدفعة صغيرة: ٥٠٠ صف، مش ٢٠٠٠", () => {
+  it("والدفعة صغيرة: ٥٠٠ صف، مش ٢٠٠٠ — وبتتكتب في نداء واحد مع غيرها", () => {
     expect(EXPORT_ROWS_PER_CHUNK).toBeLessThanOrEqual(500);
-    expect(EXPORT_PAGES_PER_CALL).toBeLessThanOrEqual(5);
+    // الدفعة الصغيرة كانت بتتقاصّ بنداءين لكل دفعة: ١٠ آلاف صف = ٢٠ نداء كتابة، والطلب بيتقتل.
+    expect(EXPORT_CHUNKS_PER_WRITE).toBeGreaterThan(1);
+    expect(tick).toContain("ready.map((body, index) => ({ job_id: job.id");
   });
 });
 
@@ -63,8 +69,10 @@ describe("المتجمّد بيتحكم عليه", () => {
     expect(route).toContain("job.updated_at ?? job.started_at ?? job.created_at");
   });
 
-  it("والدورة بترجّع نفسها مؤهّلة فورًا", () => {
-    expect(tick).toContain('run_after: new Date().toISOString()');
+  it("والدورة بترجّع نفسها مؤهّلة بعد ثانيتين — مش فورًا في نفس النداء", () => {
+    // الفورًا كانت بتخلي الكرون الواحد (٦ دورات) ياخد نفس المهمة ٦ مرات في نداء واحد، فميزانية
+    // النداءات بتتصرف كلها والطلب بيتقتل. ثانيتين = الكرون اللي بعده، كل دقيقة.
+    expect(tick).toContain('run_after: new Date(Date.now() + 2000).toISOString()');
   });
 
   it("نبضة جديدة = لسه شغال", () => {

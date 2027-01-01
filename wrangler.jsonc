@@ -44,6 +44,8 @@
   // automation set for the morning actually happens in the morning.
   // Two triggers, two jobs: every five minutes the queue and the schedules move; once a week the
   // stored copies are re-checked against the guard as it is now.
-  "triggers": { "crons": ["*/5 * * * *", "0 3 * * SUN", "0 4 * * *"] },
+  // كل دقيقة للطابور: التصدير بيبني الملف على دورات، والدورة الواحدة محدودة بعدد النداءات (سقف الـWorker)
+  // مش بالوقت. كرون كل ٥ دقايق كان يعني ٥ آلاف صف كل ٥ دقايق — ١٠٠ ألف في ساعة و٤٠ دقيقة.
+  "triggers": { "crons": ["* * * * *", "0 3 * * SUN", "0 4 * * *"] },
   "observability": { "enabled": true }
 }
