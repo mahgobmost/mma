@@ -75,9 +75,12 @@ export default function CouponsPage() {
     // A read that throws (no session, a network cut) left the screen on «بنقرا…» for ever: the promise
     // rejected, nothing set the state, and the merchant waited on a screen that had already given up.
     try {
+      // القايمة كانت بلا فلتر مساحة (الكتابة كانت مقيّدة): عضو في متجرين بيشوف أكواد وخدومات متجر تاني.
+      const { id: workspaceId } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
       const read = await supabase()
         .from("coupons")
         .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,ends_at,active,note")
+        .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: false })
         .limit(100);
       if (read.error) {

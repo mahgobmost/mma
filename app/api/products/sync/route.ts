@@ -16,6 +16,9 @@ import { RENDER_VERSION } from "@/lib/landing/render-version";
 import { syncBodyPatch, type SyncBody } from "@/lib/landing/sync-body";
 import { priceToWrite } from "@/lib/store/price-source";
 import { humanError } from "@/lib/ui/error-text";
+import { callerOf } from "@/lib/api/workspace-guard";
+import { resolveReportWorkspace } from "@/lib/api/report-workspace";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +47,35 @@ export async function POST(request: Request) {
   // Ids only. Reading every page's stored HTML back in one answer is what took this route over the
   // free Worker's CPU limit — it answered 503 before it read a single store page. The window's rows
   // are fetched after the window is known.
-  const list = await sb.from("landing_pages").select("id").order("created_at", { ascending: false }).limit(300);
+  // صفحة واحدة من متجر واحد: الراوت ده بيحدّث أسعار ويوقف صفحات، وكان بيقرا صفحات **كل** المساحات اللي
+  // المتصل عضو فيها (٣٠٠ صف) — فمحرر في متجرين كان بيزامن أسعار متجر تاني معاه.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const fallback = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const resolved = resolveReportWorkspace({
+    asked: new URL(request.url).searchParams.get("workspace"),
+    memberships: guard.caller.workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
+    })),
+    fallbackId: fallback.id,
+  });
+  if (!resolved.ok) return NextResponse.json({ ok: false, code: resolved.code, message: resolved.message, route: SYNC_CODE }, { status: resolved.status });
+  // «زامن الصفحة دي» بيسمّي صفحة، والصفحة هي مصدر متجرها — بشرط إن المتصل محرر فيه.
+  let workspaceId = resolved.id;
+  const askedPage = new URL(request.url).searchParams.get("sourceId") ?? "";
+  if (askedPage) {
+    const owner = await sb.from("landing_pages").select("workspace_id").eq("id", askedPage).maybeSingle();
+    const pageWorkspace = String((owner.data as { workspace_id?: string } | null)?.workspace_id ?? "");
+    if (pageWorkspace && pageWorkspace !== workspaceId) {
+      if (!(guard.caller.editorWorkspaceIds ?? []).includes(pageWorkspace)) {
+        return NextResponse.json({ ok: false, code: "page_forbidden", message: "الصفحة دي مش في متجر من متاجرك.", route: SYNC_CODE }, { status: 403 });
+      }
+      workspaceId = pageWorkspace;
+    }
+  }
+
+  const list = await sb.from("landing_pages").select("id").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(300);
   if (list.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(list.error, "مقدرناش نكمّل الطلب — جرّب تاني."), route: SYNC_CODE }, { status: 400 });
 
   // `catalog` is what happened to the shop's own row: a price written only into the page leaves the

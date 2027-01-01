@@ -6,11 +6,21 @@
 // Without the key the reader falls back to the anonymous client, which is the behaviour this
 // replaced; the migration that closes the anonymous read only lands after this code is live.
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
+import { SUPABASE_URL } from "../config";
 
+/**
+ * The reader, or a refusal that says what is missing.
+ *
+ * السقوط على مفتاح `anon` كان بيخلي المتجر يقول «مفيش حاجة هنا» بدل ما يقول إن الإعداد ناقص: الـRLS
+ * بيمنع `anon` من قراية الصفحة، فالقراية بترجع صفر صفوف — وهيبة غلط بلا أي أثر في اللوج. الرفض الصريح
+ * زي `lib/exports/store.ts`، والسبب مكتوب.
+ */
 export function publicReader() {
   const serviceKey = (process.env.SUPABASE_SERVICE_KEY ?? "").trim();
-  return createClient(SUPABASE_URL, serviceKey || SUPABASE_ANON_KEY, {
+  if (!serviceKey) {
+    throw new Error("service_key_missing: SUPABASE_SERVICE_KEY مش متضبط — القارئ العام محتاج مفتاح الخدمة، ومش بينزل على مفتاح anon في السكوت.");
+  }
+  return createClient(SUPABASE_URL, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

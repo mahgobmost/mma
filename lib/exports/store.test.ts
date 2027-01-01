@@ -63,3 +63,18 @@ describe("storing and signing", () => {
     expect(LINK_SECONDS).toBe(3600);
   });
 });
+
+// مفتاح الخدمة بيتخطى RLS الـbucket، فمفتاح مبني من ريكوست كان هيوقّع ملف تصدير مساحة تانية. التحقق من
+// إن المفتاح تابع للمساحة قبل التوقيع، مش بعده.
+describe("التوقيع لمين", () => {
+  it("بيرفض مفتاح مش تابع للمساحة", async () => {
+    const out = await signExport(fakeStorage(), "other-ws/p/export-x.json", 3600, "my-ws");
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain("export_key_foreign");
+  });
+
+  it("وبيوافق على مفتاح تابع ليها", async () => {
+    const out = await signExport(fakeStorage(), "my-ws/p/export-x.json", 3600, "my-ws");
+    expect(out.ok).toBe(true);
+  });
+});

@@ -185,7 +185,8 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<string>
     const put = await storeExport(storage, path, serialise(doc));
     if (!put.ok) throw new Error(`export_upload_failed: ${put.error ?? "بلا سبب"}`);
 
-    const link = await signExport(storage, path);
+    // المفتاح بيتوقّع للمساحة اللي المهمة نفسها بتقولها، ومش لأي مسار يتبعت.
+    const link = await signExport(storage, path, undefined, job.workspace_id);
     if (!link.ok || !link.url) throw new Error(`export_sign_failed: ${link.error ?? "بلا رابط"}`);
 
     await notify(sb as unknown as Parameters<typeof notify>[0], {

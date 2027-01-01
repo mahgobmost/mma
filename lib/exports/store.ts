@@ -40,8 +40,22 @@ export async function storeExport(sb: Storage, key: string, body: string): Promi
   return error ? { ok: false, error: error.message } : { ok: true, error: null };
 }
 
-/** Sign a link to the file that dies after an hour. */
-export async function signExport(sb: Storage, key: string, seconds = LINK_SECONDS): Promise<{ ok: boolean; url: string | null; error: string | null }> {
+/**
+ * Sign a link to the file that dies after an hour.
+ *
+ * `workspaceId` لما بيتبعت، المفتاح لازم يبدأ بـ`<workspaceId>/`: المفتاح بيتكوّن من صف المهمة، ومفتاح
+ * الخدمة بيتخطى RLS الـbucket — فمفتاح مبني من ريكوست كان هيوقّع ملف تصدير مساحة تانية. التحقق قبل
+ * التوقيع، مش بعده.
+ */
+export async function signExport(
+  sb: Storage,
+  key: string,
+  seconds = LINK_SECONDS,
+  workspaceId?: string,
+): Promise<{ ok: boolean; url: string | null; error: string | null }> {
+  if (workspaceId !== undefined && !key.startsWith(`${workspaceId}/`)) {
+    return { ok: false, url: null, error: "export_key_foreign: المفتاح مش تابع للمساحة اللي طلبته" };
+  }
   const { data, error } = await sb.storage.from(EXPORT_BUCKET).createSignedUrl(key, seconds);
   if (error) return { ok: false, url: null, error: error.message };
   return { ok: true, url: data?.signedUrl ?? null, error: null };

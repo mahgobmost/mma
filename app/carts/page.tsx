@@ -18,6 +18,7 @@ import { supabase } from "@/lib/supabase";
 import { shownPrice } from "@/lib/store/money";
 import { waNumber } from "@/lib/store/whatsapp";
 import { humanError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { money as moneyOf } from "@/lib/money/format";
 
 type Line = { productId: string; variantId?: string | null; qty: number };
@@ -85,8 +86,16 @@ function CartsPage() {
 
   const load = useCallback(async () => {
     void (async () => {
+      // السلال لكل متجر: القايمة كانت بتقرا `store_carts` بالـRLS بس، فالعضو في متجرين كان بيشوف أرقام
+      // موبايلات عملاء وبنود سلال من متجر تاني — وزر الواتساب كان بيفتح محادثة مع عميلة مش بتاعته.
+      const { id: workspaceId } = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      if (!workspaceId) {
+        setError("مفيش متجر مفتوح — اختار متجر من الأعلى الأول.");
+        setState("error");
+        return;
+      }
       // Filtered in the query, not on the page: a busy shop has more than the sixty carts that fit.
-      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id");
+      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id").eq("workspace_id", workspaceId);
       if (query.trim()) request = request.ilike("phone", `%${query.trim()}%`);
       if (only === "reachable") request = request.not("phone", "is", null).is("recovered_order_id", null);
       if (only === "recovered") request = request.not("recovered_order_id", "is", null);

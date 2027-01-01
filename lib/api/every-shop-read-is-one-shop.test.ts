@@ -15,7 +15,7 @@ const baseline = JSON.parse(readFileSync(join(root, "lib/api/workspace-scope-bas
 
 const TABLES = ["store_returns", "landing_orders", "store_products", "landing_pages", "product_costs", "carts", "order_contacts", "store_reviews", "store_variants", "stock_movements", "landing_order_items", "store_customers", "purchase_orders", "coupons"];
 const SCOPED = /\.eq\("workspace_id"/;
-const GUARD = /callerOf|resolveReportWorkspace|projectInMyShop|workspace-guard/;
+const GUARD = /callerOf|resolveReportWorkspace|projectInMyShop|workspace-guard|activeWorkspaceId/;
 const PUBLIC = new Set([
   "app/api/store/order/route.ts",
   "app/api/store/cart-order/route.ts",
