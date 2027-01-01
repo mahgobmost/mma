@@ -340,12 +340,15 @@ export default function BuyForm({
         </div>,
       )}
       <div style={{ display: "grid", gap: 6, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+        {/* اسم ظاهر فوق الخانة: الخانة كانت شبه غير مرئية (بلا ليبل وحدّ فاتح) جنب زرار «طبّقي»،
+            فاللي بيشوف الزرار بيدوس عليه من غير ما يعرف إن فيه خانة يكتب فيها الكود. */}
+        <span style={{ fontSize: 13, fontWeight: 700, color: theme.ink }}>كود الخصم</span>
         <div style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
           <input
             value={coupon}
             onChange={(e) => setCoupon(e.target.value)}
-            placeholder="كود الخصم (اختياري)"
-            style={{ ...input, flex: 1, minWidth: 0 }}
+            placeholder="اكتب الكود هنا (اختياري)"
+            style={{ ...input, flex: 1, minWidth: 0, border: `1px solid ${theme.ink}22`, background: theme.card }}
             aria-label="كود الخصم"
           />
           <button
