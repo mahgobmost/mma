@@ -98,13 +98,11 @@ export default async function ProductPage({
 
   const product = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock").is("deleted_at", null)
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock,active").is("deleted_at", null)
     .eq("id", id)
     .eq("workspace_id", store.workspace_id)
-    // A product the merchant switched off is not for sale: its page answers not-found rather than
-    // standing with a working ADD TO CART. The row stays in the database, so her old orders still say
-    // what was bought.
-    .eq("active", true)
+    // الموقوف بيتقرا زي الشغّال، والفرق في الرد: شاشة المنتجات بتوعد إن «موقوف» بيخلي صفحته تقول
+    // **إنه مش متاح**، مش 404. الـ404 بتخلي الزائر يفتكر إن اللينك غلط أو المنتج اتمسح.
     .maybeSingle();
   const row = product.data as {
     id: string;
@@ -121,6 +119,7 @@ export default async function ProductPage({
     images: unknown;
     // What the shop has counted. Null means it does not count stock for this product.
     stock: number | null;
+    active?: boolean | null;
   } | null;
   if (!row) return notFound();
 
@@ -205,6 +204,25 @@ export default async function ProductPage({
   const contactReady = Boolean(store.body?.options?.contact?.phone?.trim() || store.body?.options?.contact?.whatsapp?.trim());
   // The number the merchant published for her shop; no number, no button.
   const whatsapp = store.body?.options?.contact?.whatsapp ?? null;
+
+  // المنتج موجود بس موقوف: صفحة، مش 404. الكلام اللي شاشة المنتجات بيوعد بيه.
+  if (row.active === false) {
+    return (
+      <div className="st-page" dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
+        <main style={{ flex: 1, display: "grid", placeItems: "center", padding: 24 }}>
+          <div style={{ maxWidth: 460, textAlign: "center", display: "grid", gap: 10 }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>المنتج مش متاح حاليًا</h1>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.8, color: resolved.theme.muted }}>
+              «{row.name}» مش معروض للبيع دلوقتي. لو كنت لسه شايفه في إعلان أو لينك قديم، جرّب تشوف باقي المنتجات.
+            </p>
+            <a href={`/s/${slug}`} style={{ justifySelf: "center", marginTop: 6, padding: "11px 18px", borderRadius: resolved.theme.radius, background: resolved.theme.accent, color: resolved.theme.accentInk, textDecoration: "none", fontWeight: 700, fontSize: 14 }}>
+              رجوع للمتجر
+            </a>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>

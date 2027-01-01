@@ -4,11 +4,11 @@
 // الرقم لوحده مش كفاية: الشاشة بتعرض الكمية الحالية، وبتسمح بتعديل بسبب مكتوب (جرد/توريد/مرتجع)، وبتحت
 // كل صف سجل الحركات اللي وصلت الرقم للي هو عليه. المنتج اللي مالوش كمية متتبَّعة مكتوب عليه «غير متتبَّع»
 // مش «٠» — الاتنين مش نفس الحاجة.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { movementReason } from "../../lib/inventory/reasons";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, ErrorLine, Input, PageHeader, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { stockLevels } from "./levels";
@@ -32,6 +32,11 @@ export default function InventoryPage() {
   // the box she types in belongs to the number printed beside it.
   const [editing, setEditing] = useState<string | null>(null);
   const [delta, setDelta] = useState("");
+  // سبب الرفض جانب الحقل نفسه، مش في بانر فوق الصفحة: المستخدم داس «سجّلي» وواقف عند الخانة.
+  const [deltaError, setDeltaError] = useState<string | null>(null);
+  // قفل أثناء الطلب: `/api/inventory/adjust` كان بيتنادى مرتين لضغطة واحدة (ردّين 200 متطابقين).
+  // أي عملية مش idempotent كانت هتتكرر — القفل بيمنع الإرسال التاني مهما كان سببه.
+  const inFlight = useRef(false);
   const [reason, setReason] = useState("adjust");
   const [busy, setBusy] = useState(false);
   const [onlyLow, setOnlyLow] = useState(false);
@@ -123,11 +128,15 @@ export default function InventoryPage() {
   const countedLevels = rows.reduce((sum, row) => sum + row.levels.filter((level) => level.stock !== null).length, 0);
 
   const adjust = async (productId: string, variantId: string | null, levelLabel: string) => {
+    // ضغطة واحدة = نداء واحد. لو في طلب شغّال، الضغطة التانية بتتسقط بدل ما تعمل حركة مخزون تانية.
+    if (inFlight.current) return;
+    inFlight.current = true;
     try {
       await adjustInner(productId, variantId, levelLabel);
     } catch (caught) {
       setNote({ tone: "error", text: humanError(caught, "التعديل مامشيش — جرّب تاني.") });
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -138,10 +147,16 @@ export default function InventoryPage() {
       return;
     }
     const value = Math.round(Number(delta));
-    if (!Number.isFinite(value) || value === 0) {
-      setNote({ tone: "error", text: "اكتب رقم مش صفر (مثال: ‎+5 أو ‎-3)." });
+    if (!delta.trim() || !Number.isFinite(value) || value === 0) {
+      // الرسالة جانب الحقل + تعليمه + الفوكس عليه. قبل كده كانت بتتحط في بانر فوق الصفحة، والضغطة
+      // كانت بتبان كأنها ماعملتش حاجة.
+      setDeltaError(delta.trim() ? "اكتب رقم مش صفر (مثال: ‎+5 أو ‎-3)." : "اكتب الفرق الأول — رقم موجب للتوريد أو سالب للخصم.");
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
+      });
       return;
     }
+    setDeltaError(null);
     setBusy(true);
     setNote(null);
     const session = await supabase().auth.getSession();
@@ -273,6 +288,7 @@ export default function InventoryPage() {
                                   }
                                   setEditing(open ? null : key);
                                   setDelta("");
+                                  setDeltaError(null);
                                 }}
                                 style={{ marginInlineStart: "auto", minHeight: 30, padding: "0 10px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: canEdit ? "var(--text-secondary)" : "var(--text-muted)", fontSize: 12, fontWeight: 600, cursor: canEdit ? "pointer" : "not-allowed" }}
                               >
@@ -281,7 +297,20 @@ export default function InventoryPage() {
                             </div>
                             {open ? (
                               <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", alignItems: "end", paddingTop: 4 }}>
-                                <Input label="الفرق" value={delta} onChange={setDelta} placeholder="+5 أو -3" help="بالسالب للخصم، بالموجب للتوريد." />
+                                <div style={{ display: "grid", gap: 4 }}>
+                                  <Input
+                                    label="الفرق"
+                                    value={delta}
+                                    onChange={(next) => {
+                                      setDelta(next);
+                                      setDeltaError(null);
+                                    }}
+                                    placeholder="+5 أو -3"
+                                    help="بالسالب للخصم، بالموجب للتوريد."
+                                    invalid={Boolean(deltaError)}
+                                  />
+                                  {deltaError ? <ErrorLine>{deltaError}</ErrorLine> : null}
+                                </div>
                                 <label style={{ display: "grid", gap: 4 }}>
                                   <span style={{ fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>السبب</span>
                                   <select value={reason} onChange={(event) => setReason(event.target.value)} style={{ minHeight: 38, borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-primary)", padding: "0 10px", fontSize: 13 }}>
