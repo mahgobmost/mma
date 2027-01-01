@@ -38,10 +38,10 @@ function guardFields(): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const blocks = execute.split(/if \(agentKey === "(agent_\d+)"\)/);
   for (let i = 1; i < blocks.length; i += 2) {
-    const key = blocks[i];
+    const key = blocks[i] ?? "";
     const body = blocks[i + 1] ?? "";
-    const fields = [...new Set([...body.matchAll(/updateValue\("([a-z_]+\.[a-z_]+)"\)/g)].map((m) => m[1]))];
-    if (fields.length) out.set(key, (out.get(key) ?? []).concat(fields));
+    const fields = [...new Set([...body.matchAll(/updateValue\("([a-z_]+\.[a-z_]+)"\)/g)].map((m) => String(m[1] ?? "")))].filter(Boolean);
+    if (key && fields.length) out.set(key, (out.get(key) ?? []).concat(fields));
   }
   return out;
 }
@@ -50,7 +50,7 @@ function guardFields(): Map<string, string[]> {
 function writtenFields(prompt: string): string[] {
   const line = prompt.split("\n").find((row) => row.includes("brand_brain_updates:"));
   if (!line) return [];
-  return [...line.matchAll(/([a-z_]+\.[a-z_]+)/g)].map((m) => m[1]);
+  return [...line.matchAll(/([a-z_]+\.[a-z_]+)/g)].map((m) => String(m[1] ?? "")).filter(Boolean);
 }
 
 /**
