@@ -13,6 +13,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { normalizeStatus, stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 import { collectedInput, paymentAfterCollection } from "../../../../lib/cod/collection";
 import { paymentAfterReturn } from "@/lib/orders/return-money";
+import { auditRow } from "@/lib/audit/events";
 import { humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
@@ -199,6 +200,22 @@ export async function POST(request: Request) {
       );
     }
   }
+
+  // سجل تدقيق: «مين غيّر الحالة/التحصيل وامتى وقد إيه». `order_tracking_events` بيحكي للعميل،
+  // والسجل ده بيحكي للمالك والمراجع. الكتابة مش شرط لنجاح الحركة، بس فشلها بيتسجل بصوت عالي.
+  const who = await sb.auth.getUser();
+  const audited = await sb.from("audit_log").insert(
+    auditRow({
+      action: patch.status ? "order.status" : askedClear ? "order.collected_cleared" : patch.cod_collected !== undefined ? "order.collected" : "order.payment",
+      entity: "landing_order",
+      entityId: orderId,
+      before: { status: current.status, payment_status: current.payment_status, cod_collected: (current as { cod_collected?: number | null }).cod_collected ?? null },
+      after: patch,
+      actorId: who.data.user?.id ?? null,
+      workspaceId: current.workspace_id,
+    }),
+  ).select("id");
+  if (audited.error) console.error(`[orders/status] audit_not_written: ${audited.error.message}`);
 
   return NextResponse.json({
     ok: true,

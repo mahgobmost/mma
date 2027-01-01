@@ -30,6 +30,13 @@ describe("لينك المتجر الميت", () => {
     expect(meta).toContain("notFound()");
   });
 
+  it("منتج مش موجود جوه متجر موجود = 404 (soft-404 اتقفل)", () => {
+    expect(middleware).toContain("productExists(");
+    expect(middleware).toMatch(/alive === false[\s\S]{0,200}status: 404/);
+    // قراية فشلت = مش عارفين = الطلب بيعدّي.
+    expect(middleware).toContain("return null;");
+  });
+
   it("القراية من الجدول بتحترم المؤرشف", () => {
     expect(middleware).toContain('is("archived_at", null)');
     expect(middleware).toContain("limit(2000)");

@@ -54,6 +54,33 @@ async function knownSlugs(): Promise<Set<string> | null> {
   }
 }
 
+const PRODUCT_TTL_MS = 5 * 60 * 1000;
+const productCache = new Map<string, { at: number; alive: boolean }>();
+
+/**
+ * «المنتج ده موجود في المتجر ده؟» — قراية واحدة، وذاكرة خمس دقايق على الـisolate.
+ * `null` = مش عارفين (قراية فشلت) = الطلب بيعدّي، مابنحوّلش منتج شغّال لـ404 بسبب عطل قراية.
+ */
+async function productExists(slug: string, id: string): Promise<boolean | null> {
+  const key = `${slug}/${id}`;
+  const hit = productCache.get(key);
+  if (hit && Date.now() - hit.at < PRODUCT_TTL_MS) return hit.alive;
+  try {
+    const { publicReader } = await import("./lib/landing/public-reader");
+    const sb = publicReader();
+    const page = await sb.from("landing_pages").select("workspace_id").eq("body->>slug", slug).is("archived_at", null).limit(1).maybeSingle();
+    const workspaceId = String((page.data as { workspace_id?: string } | null)?.workspace_id ?? "");
+    if (page.error || !workspaceId) return null;
+    const product = await sb.from("store_products").select("id").eq("id", id).eq("workspace_id", workspaceId).is("deleted_at", null).limit(1).maybeSingle();
+    if (product.error) return null;
+    const alive = Boolean(product.data);
+    productCache.set(key, { at: Date.now(), alive });
+    return alive;
+  } catch {
+    return null;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   // A store page that does not exist is a real 404, and Next answers a 404 through the not-found
   // boundary — which receives no route params. The shop's slug rides along in a header so that page can
@@ -81,6 +108,19 @@ export async function middleware(request: NextRequest) {
     if (slug) {
       const slugs = await knownSlugs();
       if (slugs && !slugs.has(slug)) {
+        const url = request.nextUrl.clone();
+        url.pathname = `/s/${slug}/__not_found`;
+        const gone = NextResponse.rewrite(url, { status: 404 });
+        gone.headers.set("x-mw", "1");
+        return gone;
+      }
+    }
+
+    // منتج مش موجود جوه متجر موجود: الصفحة جوّاها بتقول «مش موجود» بس الحالة 200 (soft-404)، وجوجل
+    // بيفهرس صفحات منتجات مش موجودة. نفس القرار بيتاخد هنا، ومعاه ذاكرة خمس دقايق.
+    if (first === "p" && segments[3]) {
+      const alive = await productExists(slug, decodeURIComponent(segments[3]));
+      if (alive === false) {
         const url = request.nextUrl.clone();
         url.pathname = `/s/${slug}/__not_found`;
         const gone = NextResponse.rewrite(url, { status: 404 });
