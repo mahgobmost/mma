@@ -31,7 +31,17 @@ describe("migrations are numbered without a gap", () => {
       .sort((a, b) => a - b);
     expect(numbers.length).toBeGreaterThan(0);
     const highest = numbers[numbers.length - 1]!;
-    for (let n = 1; n <= highest; n += 1) expect(numbers).toContain(n);
+    // الفجوة الوحيدة المسموحة هي اللي معلنة في `supabase/migrations/BASELINE.md` بأرقامها. أي فجوة تانية
+    // (مايغريشن اتطبق بره الريبو من غير ما يتسجل) بتفشل — لأن الريبو ساعتها مابيبنيش القاعدة.
+    const declared = new Set<number>();
+    const baseline = readFileSync(join(root, "supabase/migrations/BASELINE.md"), "utf8");
+    for (const match of baseline.matchAll(/`(\d{4})`[–-]`(\d{4})`/g)) {
+      for (let n = Number(match[1]); n <= Number(match[2]); n += 1) declared.add(n);
+    }
+    for (let n = 1; n <= highest; n += 1) {
+      if (numbers.includes(n)) continue;
+      expect(declared.has(n), `مايغريشن ${n} ناقص ومش معلن في BASELINE.md`).toBe(true);
+    }
     expect(new Set(numbers).size).toBe(numbers.length);
   });
 
