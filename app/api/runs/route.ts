@@ -319,7 +319,10 @@ export async function POST(request: Request) {
   // run. `ensureAgentChain` reads and writes the same column the executor reads (`source_text`); the route
   // used to ask for `system_prompt`, which nothing in the product ever writes, so every agent on live read
   // as «مفيش نسخة مبنية» while all twenty were sitting there.
-  const chain = await ensureAgentChain(sb as unknown as ChainClient, {
+  // التجهيز بيتكتب بحساب السيرفر، زي باقي سجلات التشغيل: `agent_definitions`/`agent_versions` ملك
+  // المكتبة، و`RLS` بترفض كتابة العضو فيها — فالتجهيز كان بيرجع 403 «مقدرناش نجهّز الوكلاء» لعضو
+  // مسموح له يشغّل المشروع. الصلاحية على المشروع اتفحصت فوق؛ ده سجل، مش بيانات التاجر.
+  const chain = await ensureAgentChain(db as unknown as ChainClient, {
     workspaceId: row.workspace_id,
     organizationId: row.organization_id,
     keys: order,
