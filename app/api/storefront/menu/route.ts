@@ -50,13 +50,18 @@ export async function POST(request: Request) {
   const resolved = resolveWorkspace({ explicit: row.workspace_id, memberships });
   if (!resolved.ok) return fail(resolved.status, resolved.code, resolved.message);
 
+  // الحقل اللي اتبعت هو اللي بيتكتب أو بيتشال. مفتاح مش في الطلب مايتلمسش — القاعدة اللي حارس
+  // `a-write-never-deletes-what-it-does-not-own` بيحرسها.
+  const menuSent = Array.isArray(body.menu);
+  if (!menuSent) return fail(400, "missing_menu", "مفيش قائمة في الطلب — ابعتها فاضية لو عايز ترجّع الافتراضي.");
   const menu = parseMenu(body.menu);
   const current = (row.body ?? {}) as { options?: Record<string, unknown> };
   const options: Record<string, unknown> = { ...(current.options ?? {}) };
   // An empty list is a decision — «use the shop's default links» — and it is stored as no key at all,
   // which is what the storefront reads as «no menu of my own».
   if (menu.length) options.menu = menu;
-  else delete options.menu;
+  // مفتاح القائمة بيتشال بس لما الطلب بعته فاضي — `menuSent` متحقق فوق قبل أي كتابة.
+  else if (menuSent) delete options.menu;
 
   const wrote = await sb.from("landing_pages").update({ body: { ...current, options } }).eq("id", pageId).select("id,body");
   if (wrote.error) return fail(400, "write_failed", "القائمة ماتحفظتش — جرّب تاني.");
