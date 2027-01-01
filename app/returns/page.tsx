@@ -217,7 +217,7 @@ export default function ReturnsPage() {
           title="المرتجعات"
           description="كل حاجة راجعة من عميل: السبب، الكمية، وحالة الفلوس — ولما تستلمها بترجع للمخزون لوحدها."
           actions={
-            <Button onClick={() => setOpen(true)}>سجّل مرتجع</Button>
+            <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>
           }
         />
 
@@ -359,7 +359,7 @@ export default function ReturnsPage() {
                     ? "جرّب رقم تليفون تاني، أو امسح البحث تشوف كل المرتجعات."
                     : "لما عميل يرجّع حاجة، سجّلها هنا: بتفضل في القايمة لحد ما تستلمها وترجّع الكمية للمخزون."
                 }
-                action={search.trim() ? <Button kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل مرتجع</Button>}
+                action={search.trim() ? <Button kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
               />
             }
           />
@@ -423,6 +423,9 @@ export default function ReturnsPage() {
   );
 }
 
+/** سطر فاضي جاهز: مكان واحد للشكل اللي الفورم بيفتح بيه، ونسخة جديدة كل مرة. */
+const emptyLine = () => ({ productId: "", variantId: "", title: "", quantity: 1, restock: true });
+
 function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<OrderHit[]>([]);
@@ -443,6 +446,9 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
 
   useEffect(() => {
     if (!open) return;
+    // الفورم بيفتح بسطر واحد فاضي: فتحه بلا سطور خلى «سجّل المرتجع» مرفوض قبل ما التاجر يلمس حاجة،
+    // وبعد أول مرتجع (اللي بيفضّي السطور) الشاشة كانت بتفتح فاضية تاني.
+    setLines((current) => (current.length ? current : [emptyLine()]));
     void (async () => {
       try {
         const t = await token();
@@ -531,7 +537,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
       bundle: withItems.bundle,
       items,
     }).filter((line) => Boolean(line.productId || line.title.trim()));
-    setLines(filled.length ? filled : [{ productId: "", variantId: "", title: "", quantity: 1, restock: true }]);
+    setLines(filled.length ? filled : [emptyLine()]);
   }
 
   async function submit() {
@@ -607,7 +613,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           {blocked ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end" }}>{blocked}</span> : null}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
             <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-            <Button loading={saving} disabled={Boolean(blocked)} onClick={() => void submit()}>أكّد المرتجع</Button>
+            <Button loading={saving} disabled={Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
           </div>
         </div>
       }
@@ -623,7 +629,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", border: "1px solid var(--border-hair)", borderRadius: "var(--radius-card)", padding: "10px 12px" }}>
             <span>
               <strong style={{ marginInlineEnd: 6 }}>✓ متختار</strong>
-              {picked.order_no ? `أوردر #${picked.order_no}` : "أوردر قديم"} · {picked.name || "من غير اسم"} · {picked.phone || "من غير رقم"}
+              {picked.order_no ? `أوردر #${picked.order_no}` : "أوردر قديم"} · {picked.name || "من غير اسم"} · {picked.phone || "من غير رقم"}{typeof picked.total === "number" ? ` · ${egp(roundMoney(picked.total))}` : ""}
             </span>
             <Button kind="tertiary" size="sm" onClick={() => { setPicked(null); setHits([]); }}>غيّر الأوردر</Button>
           </div>
@@ -763,12 +769,12 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                 </label>
                 {/* The last row cannot be removed: pressing «شيل» on it left the form with nothing to
                     describe and the merchant with the typing gone. One row stays, and «زوّد صنف» adds more. */}
-                <Button kind="tertiary" size="sm" disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
+                <Button kind="tertiary" size="sm" disabled={lines.length === 1} title={lines.length === 1 ? "سطر واحد على الأقل — زوّد صنف قبل ما تشيل" : undefined} onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
               </div>
             </div>
           ))}
           <div>
-            <Button kind="secondary" size="sm" onClick={() => setLines((current) => [...current, { productId: "", variantId: "", title: "", quantity: 1, restock: true }])}>
+            <Button kind="secondary" size="sm" onClick={() => setLines((current) => [...current, emptyLine()])}>
               زوّد صنف
             </Button>
           </div>

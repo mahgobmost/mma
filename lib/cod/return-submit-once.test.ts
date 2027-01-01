@@ -16,10 +16,11 @@ describe("تسجيل المرتجع", () => {
     expect(page).toContain("loading={saving} disabled={Boolean(blocked)}");
   });
 
-  it("زرار المودال مختلف بوضوح عن زرار الصفحة", () => {
-    expect(page).toContain("أكّد المرتجع");
-    // The page's own button keeps its name; the modal's no longer differs by one letter.
-    const modal = page.slice(page.indexOf("أكّد المرتجع") - 200, page.indexOf("أكّد المرتجع") + 40);
-    expect(modal).not.toContain("سجّل المرتجع");
+  // The name was the fault: «سجّل مرتجع» on the page and «أكّد المرتجع» inside were two names for one
+  // action, and a merchant who read the first went looking for it on the second. One verb, one noun, and
+  // the old name is gone rather than kept beside the new one.
+  it("اسم واحد للفعل: الصفحة والمودال بيقولوا «سجّل المرتجع»", () => {
+    expect(page).not.toContain("أكّد المرتجع");
+    expect(page.split("سجّل المرتجع").length - 1).toBeGreaterThanOrEqual(2);
   });
 });
