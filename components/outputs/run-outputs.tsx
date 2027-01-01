@@ -17,7 +17,7 @@ import { pauseReason } from "@/lib/runs/pause-reason";
 import { STALL_MINUTES, runVerdict } from "@/lib/runs/run-verdict";
 
 type RunRow = { id: string; status: string; created_at: string | null };
-type StageRow = { id: string; stage_no: number; agent_key: string; status: string; score: number | null; updated_at?: string | null };
+type StageRow = { id: string; stage_no: number; agent_key: string; status: string; score: number | null; updated_at?: string | null; last_error?: string | null };
 type Claim = { text?: string; source?: string | null; tag?: string | null; confidence?: number | null };
 type OutputRow = {
   run_stage_id: string;
@@ -119,7 +119,7 @@ export function RunOutputs({ projectId }: { projectId: string }) {
       return;
     }
     {
-      const read = await supabase().from("run_stages").select("id,stage_no,agent_key,status,score,updated_at").eq("run_id", runId).order("stage_no", { ascending: true });
+      const read = await supabase().from("run_stages").select("id,stage_no,agent_key,status,score,updated_at,last_error").eq("run_id", runId).order("stage_no", { ascending: true });
       if (read.error) {
         setError(humanError(read.error));
         return;
@@ -175,6 +175,8 @@ export function RunOutputs({ projectId }: { projectId: string }) {
     flaggedStageNo: flagged?.stage_no ?? null,
     flaggedMissing: flagged ? outputs.get(flagged.id)?.missing ?? null : null,
     flaggedHasOutput: flagged ? outputs.has(flagged.id) : undefined,
+    // السبب اللي المرحلة سابته بنفسها وقت الرفض.
+    flaggedError: flagged?.last_error ?? null,
     // الكوتة مش بتتخمين: بتتقال بس لما المرحلة اللي وقفت مالهاش مخرج خالص (النداء مارجعش).
   });
 

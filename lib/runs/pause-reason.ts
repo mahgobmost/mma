@@ -23,11 +23,22 @@ export function pauseReason(input: {
    * سببها اللي في المخرج مش الكوتة.
    */
   flaggedHasOutput?: boolean;
+  /**
+   * السبب اللي المرحلة سابته على صفها (`run_stages.last_error`). من `8f8c140` بقى بيتحفظ على كل مسار
+   * بيقفل مرحلة — فالشاشة تقرا اللي اتكتب فعلًا بدل ما تقول «السبب مش مسجّل».
+   */
+  flaggedError?: string | null;
 }): PauseReason {
+  const saved = String(input.flaggedError ?? "").trim();
   const fields = blockingMissing(input.flaggedMissing ?? null, []);
   if (fields.length > 0) {
     const labels = fields.map((need) => need.label).join(" و");
     return { kind: "needs_input", fields, text: `التشغيلة موقوفة: المرحلة محتاجة ${labels} قبل ما تكمّل — املأهم من شاشة التشغيل، والتشغيل بيكمّل من نفس المرحلة.` };
+  }
+  // السبب المحفوظ على الصف أصدق من أي استنتاج: البوابة كتبته بنفسها وقت الرفض.
+  if (saved) {
+    const where = typeof input.flaggedStageNo === "number" ? `المرحلة ${input.flaggedStageNo}: ` : "";
+    return { kind: "unknown", text: `التشغيلة وقفت — ${where}${saved}` };
   }
   if (input.flaggedHasOutput === false) {
     return { kind: "quota", text: "الكوتة خلصت في النص — التشغيل بيكمّل من المرحلة اللي وقفت عندها، مش من الأول." };

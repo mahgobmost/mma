@@ -59,3 +59,23 @@ describe("موقوفة مش فاشلة", () => {
     expect(verdict).toContain("موقوفة ومعاها مخرج");
   });
 });
+
+describe("السبب المحفوظ على الصف", () => {
+  it("بيتقال زي ما هو بدل «السبب مش مسجّل»", () => {
+    const reason = pauseReason({
+      status: "failed",
+      flaggedStageNo: 5,
+      flaggedMissing: null,
+      flaggedHasOutput: true,
+      flaggedError: "المخرج مش مقبول: tagline_missing ( مفيش messaging.tagline )",
+    });
+    expect(reason.text).toContain("tagline_missing");
+    expect(reason.text).not.toContain("مش مسجّل");
+  });
+
+  it("و/outputs بيقرا السبب من صف المرحلة", () => {
+    const ui = readFileSync(join(process.cwd(), "components/outputs/run-outputs.tsx"), "utf8");
+    expect(ui).toContain("last_error");
+    expect(ui).toContain("flaggedError");
+  });
+});
