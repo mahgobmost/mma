@@ -79,12 +79,18 @@ export async function GET(request: Request) {
   const workspaceId = resolved.id;
 
   // ---------- the orders ----------
+  // `shipping_cost` (0336) مش على القاعدة لحد ما الوكيل يطبّقها. الكود بيشتغل على الحالتين: بيجرّب
+  // العمود، ولو القاعدة رفضته بيرجع للأعمدة القديمة — مش بيسقط التقرير كله عشان ميجريشن لسه.
+  const ORDER_COLUMNS = "id,status,payment_status,total,cod_collected,shipping,cod_fee,created_at";
+  const probe = await sb.from("landing_orders").select(`${ORDER_COLUMNS},shipping_cost`).eq("workspace_id", workspaceId).limit(1);
+  const hasShippingCost = !probe.error;
+  const orderColumns = hasShippingCost ? `${ORDER_COLUMNS},shipping_cost` : ORDER_COLUMNS;
   const orders: RawOrder[] = [];
   let capped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const read = await sb
       .from("landing_orders")
-      .select("id,status,payment_status,total,cod_collected,shipping,cod_fee,created_at")
+      .select(orderColumns)
       .eq("workspace_id", workspaceId)
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
@@ -178,6 +184,8 @@ export async function GET(request: Request) {
     },
     // التكاليف: الخطأ بيتقال، مش بيتاكل. `error` مش null يعني الأرقام ناقصة ومش مقاسة.
     costs: { error: costRead.error, rows: costRead.map.size },
+    // تكلفة الشحن الفعلية: لو العمود لسه مش متطبّق، الرد بيقول كده بدل ما يبان كأن الشحن مقاس.
+    shippingCost: { column: hasShippingCost, measured: report.lines.filter((line) => line.marginBasis === "carrier_cost").length },
     coverage: data.coverage,
     totals: report.totals,
     lines: report.lines.slice(0, LINES_ON_SCREEN),

@@ -22,6 +22,8 @@ export type RawOrder = {
   shipping: number | null;
   /** العمولة المسجّلة على الأوردر وقت التحصيل، لو اتسجلت. */
   cod_fee?: number | null;
+  /** تكلفة الشحن الفعلية (0336). مش موجودة على أوردرات قبل الميجريشن، وساعتها `undefined`. */
+  shipping_cost?: number | null;
 };
 
 export type RawLine = {
@@ -125,6 +127,7 @@ export function buildProfitOrders(orders: RawOrder[], lines: RawLine[], refunds:
       collectedNote: refundUnknownHere ? "مبلغ المردود مش مسجّل" : null,
       cost,
       shipping: typeof order.shipping === "number" && Number.isFinite(order.shipping) ? order.shipping : null,
+      carrierCost: typeof order.shipping_cost === "number" && Number.isFinite(order.shipping_cost) ? order.shipping_cost : null,
       recordedFee: typeof order.cod_fee === "number" && Number.isFinite(order.cod_fee) ? order.cod_fee : null,
     };
   });

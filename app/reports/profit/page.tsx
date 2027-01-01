@@ -22,6 +22,8 @@ type Line = {
   feeSource: "order" | "settings" | null;
   feeNote: string;
   margin: number | null;
+  /** الهامش محسوب على تكلفة الشحن الفعلية ولا على اللي اتحصّل من العميل. */
+  marginBasis?: "carrier_cost" | "collected_shipping" | null;
   missing: string[];
 };
 
@@ -40,6 +42,14 @@ type Report = {
 };
 
 const NOT_MEASURED = "مش مقاس";
+
+/**
+ * اسم كارت الهامش: «هامش بعد الشحن المحصّل» طالما فيه سطر واحد بيخصم الشحن اللي العميل دفعه بدل تكلفته
+ * الحقيقية. تسميته «ربح» ساعتها وعد مش حقيقي.
+ */
+function marginTitle(lines: Line[]): string {
+  return lines.some((line) => line.marginBasis === "collected_shipping") ? "هامش بعد الشحن المحصّل" : "الهامش";
+}
 
 /** رقم الفلوس أو «مش مقاس» — الصفر مش بديل عن «مش عارف». */
 const moneyOrUnknown = (value: number | null) => (value === null ? NOT_MEASURED : money(value));
@@ -145,8 +155,15 @@ function ProfitView() {
                 <Card title="تكلفة المنتجات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.cost)}</div></Card>
                 <Card title="الشحن"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.shipping)}</div></Card>
                 <Card title="عمولة التحصيل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.codFee)}</div></Card>
-                <Card title="الهامش">
+                <Card title={marginTitle(report.lines)}>
                   <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.margin)}</div>
+                  {/* الشحن اللي بيتخصم هو اللي العميل دفعه، مش اللي شركة الشحن خدته — الفرق بينهم مكسب
+                      وهمي، فالسطر بيتسمى على حقيقته والجملة بتقول إيه الناقص. */}
+                  {report.lines.some((line) => line.marginBasis === "collected_shipping") ? (
+                    <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }} data-margin-basis>
+                      الشحن المحسوب هو اللي اتحصّل من العميل، مش تكلفته. سجّل تكلفة الشحن الفعلية على الأوردر عشان الرقم يبقى ربح.
+                    </div>
+                  ) : null}
                   {/* المجموع على الأوردرات المقاسة بس، واللي اتشال مكتوب عدده — رقم على جزء من الأوردرات
                       من غير ما يقول إنه جزء بيقرا كأنه الكل. */}
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 4 }}>

@@ -50,6 +50,24 @@ describe("التقرير مايكدبش على التاجر", () => {
     expect(line.missing.join(" ")).toContain("المردود");
   });
 
+  it("الشحن: تكلفة فعلية لو مسجّلة، وإلا الشحن المحصّل والهامش بيتسمى على حقيقته", () => {
+    const withCarrier = orderProfit(order({ collected: 550, collectedGross: 550, cost: 300, shipping: 50, carrierCost: 65 }), { cod_fee_percent: 2.5, cod_fee_fixed: 0 });
+    expect(withCarrier.margin).toBe(171.25); // 550 − 300 − 65 − 13.75
+    expect(withCarrier.marginBasis).toBe("carrier_cost");
+
+    const withoutCarrier = orderProfit(order({ collected: 550, collectedGross: 550, cost: 300, shipping: 50 }), { cod_fee_percent: 2.5, cod_fee_fixed: 0 });
+    expect(withoutCarrier.margin).toBe(186.25); // خصم 50 المحصّلة مش 65 الحقيقية
+    expect(withoutCarrier.marginBasis).toBe("collected_shipping");
+  });
+
+  it("العمود الجديد بيتقرا من الصف، والكود بيشتغل قبل ما الميجريشن تتطبّق", () => {
+    const route = readFileSync("app/api/reports/profit/route.ts", "utf8");
+    expect(route).toContain("shipping_cost");
+    expect(route).toContain("hasShippingCost");
+    const data = readFileSync("lib/reports/profit-data.ts", "utf8");
+    expect(data).toContain("shipping_cost");
+  });
+
   it("التكاليف بتتقرا من product_costs، والخطأ بيوصل مش بيتاكل", async () => {
     const route = readFileSync("app/api/reports/profit/route.ts", "utf8");
     expect(route).toContain("costMapWithError");

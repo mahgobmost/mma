@@ -32,8 +32,14 @@ export type ProfitOrder = {
   collectedNote?: string | null;
   /** تكلفة المنتجات اللي اتباعت: مجموع كمية × تكلفة منتجها. Null لما منتج مش مسعّر. */
   cost: number | null;
-  /** الشحن اللي اتحمّله التاجر. Null لما مش مسجّل. */
+  /** الشحن اللي العميل دفعه. Null لما مش مسجّل. */
   shipping: number | null;
+  /**
+   * تكلفة الشحن الفعلية اللي شركة الشحن خدتها (`landing_orders.shipping_cost`, ميجريشن 0336).
+   * Null = مش مسجّلة — والتقرير ساعتها بيخصم اللي العميل دفعه **وبيقول كده**، لأن الفرق بين الاتنين
+   * مكسب وهمي على كل أوردر.
+   */
+  carrierCost?: number | null;
   /**
    * العمولة اللي اتسجلت على الأوردر وقت التحصيل (`landing_orders.cod_fee`). دي النسخة الصح: العمولة
    * اتفاق بيتغير، وحساب أوردر قديم بإعداد النهاردة رقم غلط بثقة. Null على الأوردرات اللي اتصلت قبل
@@ -51,6 +57,11 @@ export type ProfitLine = ProfitOrder & {
   feeNote: string;
   /** اللي فضل، أو null لو أي مكوّن مش معروف. */
   margin: number | null;
+  /**
+   * الهامش محسوب على إيه: تكلفة الشحن الفعلية، أو الشحن اللي اتحصّل من العميل. التاني **مش ربح**،
+   * وبيتسمى على الشاشة «هامش بعد الشحن المحصّل».
+   */
+  marginBasis: "carrier_cost" | "collected_shipping" | null;
   /** أسماء المكوّنات الناقصة، بالعربي، للشاشة. */
   missing: string[];
 };
@@ -119,12 +130,22 @@ export function orderProfit(order: ProfitOrder, settings: FinanceSettings): Prof
         : (fromSettings.reason ?? "عمولة التحصيل مش معروفة");
   if (feeValue === null) missing.push("عمولة التحصيل");
 
+  const carrier = typeof order.carrierCost === "number" && Number.isFinite(order.carrierCost) ? order.carrierCost : null;
+  const shippingUsed = carrier ?? order.shipping;
   const margin =
-    order.collected !== null && order.cost !== null && order.shipping !== null && feeValue !== null
-      ? round(order.collected - order.cost - order.shipping - feeValue)
+    order.collected !== null && order.cost !== null && shippingUsed !== null && feeValue !== null
+      ? round(order.collected - order.cost - shippingUsed - feeValue)
       : null;
 
-  return { ...order, codFee: feeValue, feeSource, feeNote, margin, missing };
+  return {
+    ...order,
+    codFee: feeValue,
+    feeSource,
+    feeNote,
+    margin,
+    marginBasis: margin === null ? null : carrier !== null ? "carrier_cost" : "collected_shipping",
+    missing,
+  };
 }
 
 /** التقرير: كل أوردر بسطوره، ومجاميع على المقاس بس. */

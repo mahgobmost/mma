@@ -27,6 +27,8 @@ type Order = {
   notes: string | null;
   total: number | null;
   shipping: number | null;
+  /** تكلفة الشحن الفعلية (0336). مش موجودة على القواعد اللي لسه ماتطبّقتش. */
+  shipping_cost?: number | null;
   quantity: number | null;
   unit_price: number | null;
 };
@@ -40,6 +42,11 @@ function EditOrder() {
   const [amount, setAmount] = useState({ quantity: "", unitPrice: "" });
   // الرفض بيتقال جنب الحقل اللي اتكتب غلط، مش في بانر فوق: «-١» في السعر مش مشكلة في الموبايل.
   const [amountError, setAmountError] = useState<{ field: "quantity" | "unitPrice"; message: string } | null>(null);
+  // تكلفة الشحن الفعلية (اللي شركة الشحن خدتها). ليها زرارها ونداءها: مش جزء من حساب الإجمالي،
+  // وخلطها مع حفظ الكمية/السعر كان هيخلي غلطة في واحد تلغي التاني.
+  const [shippingCost, setShippingCost] = useState("");
+  const [shippingCostNote, setShippingCostNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [shippingCostBusy, setShippingCostBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,11 +58,18 @@ function EditOrder() {
     if (!id) { setLoading(false); return; }
     setLoading(true);
     const { supabase } = await import("@/lib/supabase");
-    const { data, error: readError } = await supabase()
+    // `shipping_cost` (0336) مش على القاعدة لحد ما الوكيل يطبّقها. لو القراءة رفضت العمود، بنقرا
+    // الأعمدة القديمة بدل ما الشاشة كلها تفشل عشان ميجريشن لسه.
+    const COLUMNS = "id,order_no,name,phone,governorate,address,bundle,notes,total,shipping,quantity,unit_price";
+    let read = await supabase()
       .from("landing_orders")
-      .select("id,order_no,name,phone,governorate,address,bundle,notes,total,shipping,quantity,unit_price")
+      .select(`${COLUMNS},shipping_cost`)
       .eq("id", id)
       .maybeSingle();
+    if (read.error && /shipping_cost/.test(read.error.message)) {
+      read = await supabase().from("landing_orders").select(COLUMNS).eq("id", id).maybeSingle();
+    }
+    const { data, error: readError } = read;
     if (readError) {
       setError(humanError(readError));
       setLoading(false);
@@ -78,6 +92,7 @@ function EditOrder() {
         quantity: row.quantity === null ? "" : String(row.quantity),
         unitPrice: row.unit_price === null ? "" : String(row.unit_price),
       });
+      setShippingCost(row.shipping_cost === null || row.shipping_cost === undefined ? "" : String(row.shipping_cost));
     }
     setLoading(false);
   }, [id]);
@@ -247,6 +262,52 @@ function EditOrder() {
                 <Banner tone="info">
                   {`الإجمالي المسجّل ${order.total === null ? "مش متسجل" : egp(order.total)}${order.shipping === null ? " (الشحن مش مسجّل)" : order.shipping === 0 ? " (شحن مجاني)" : ` (منها شحن ${egp(order.shipping)})`}. الإجمالي بيتحسب لوحده من الكمية × سعر الوحدة + الشحن، والتعديل بيتسجل في سجل الأوردر بالسطر.`}
                 </Banner>
+
+                <div style={{ display: "grid", gap: 8, borderTop: "1px solid var(--line)", paddingTop: "var(--space-3)" }}>
+                  {/* رقم بيغيّر تقرير فلوس: بيتحفظ لوحده، والرسالة بتقول اتحفظ ولا لأ. الفاضي معناه
+                      «مش مسجّلة» — والتقرير ساعتها بيقول كده بدل ما يخصم صفر. */}
+                  <Input
+                    label="تكلفة الشحن الفعلية (ج.م)"
+                    value={shippingCost}
+                    onChange={(next) => { setShippingCost(next); setShippingCostNote(null); }}
+                    placeholder="اللي شركة الشحن خدته — سيبها فاضية لو مش مسجّلة"
+                    inputMode="text"
+                    error={shippingCostNote?.tone === "bad" ? shippingCostNote.text : undefined}
+                  />
+                  {shippingCostNote?.tone === "ok" ? (
+                    <span role="status" data-shipping-cost-note style={{ fontSize: "var(--text-13)", color: "var(--accent-text, #00674d)", fontWeight: 700 }}>{shippingCostNote.text}</span>
+                  ) : null}
+                  <div>
+                    <Button
+                      kind="secondary"
+                      loading={shippingCostBusy}
+                      onClick={async () => {
+                        setShippingCostBusy(true);
+                        setShippingCostNote(null);
+                        try {
+                          const { supabase } = await import("@/lib/supabase");
+                          const bearer = (await supabase().auth.getSession()).data.session?.access_token ?? "";
+                          const res = await fetch("/api/orders/shipping-cost", {
+                            method: "POST",
+                            headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+                            body: JSON.stringify({ orderId: order.id, shippingCost }),
+                          });
+                          const out = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; shippingCost?: number | null };
+                          if (!res.ok || !out.ok) {
+                            setShippingCostNote({ tone: "bad", text: out.message ?? "تكلفة الشحن ماتحفظتش — جرّب تاني." });
+                            return;
+                          }
+                          setShippingCost(out.shippingCost === null || out.shippingCost === undefined ? "" : String(out.shippingCost));
+                          setShippingCostNote({ tone: "ok", text: out.shippingCost === null || out.shippingCost === undefined ? "اتشالت — التقرير هيقول «مش مسجّلة»" : `اتحفظت: ${egp(out.shippingCost)}` });
+                        } finally {
+                          setShippingCostBusy(false);
+                        }
+                      }}
+                    >
+                      احفظ تكلفة الشحن
+                    </Button>
+                  </div>
+                </div>
 
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {/* الزرار مقفول بسبب مكتوب: القيمة الغلط بتوقف الحفظ قبل ما يتبعت أي نداء، والرسالة
