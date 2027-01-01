@@ -66,5 +66,6 @@ export function actionsFor(flags: CustomerFlags): { spam: BlockAction; block: Bl
 /** What the banner under the customer card says, or nothing when the number is not blocked. */
 export function blockedNotice(flags: CustomerFlags): string {
   if (!flags.blocked) return "";
-  return "الرقم ده محظور في المتجر — أي أوردر جديد منه هيتعلّم «محظور» تلقائيًا، ومفيش أوردر بيتلغي أو بيتمسح.";
+  // 0302: الحظر بقى بيمنع الأوردر الجديد فعلًا في القاعدة (trigger على landing_orders)، مش علامة على الشاشة بس.
+  return "الرقم ده محظور في المتجر — أي أوردر جديد من الرقم ده مابيتقبلش، وصاحبه بيشوف رسالة إن الأوردر ماتقبلش. الأوردر الحالي زي ما هو، ومفيش حاجة اتلغت.";
 }

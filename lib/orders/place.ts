@@ -50,6 +50,26 @@ export function placeFailure(reply: PlaceReply): PlaceFailure | null {
     `count=${answer?.count ?? "(none)"}`,
   ].join(" · ");
 
+  // 0302: الرقم محظور عند التاجر. الرسالة ما تقولش «محظور» — الحظر قرار التاجر، وإبلاغ الزائر بيه
+  // بيحوّل الحظر لمواجهة. بتقول إن الأوردر ماتقبلش وإنه يراجع المتجر، وبس.
+  if (code === "phone_blocked") {
+    // 0302: الرقم محظور عند التاجر. الرسالة ما تقولش «محظور»: الحظر قرار التاجر، وإبلاغ الزائر بيه
+    // بيحوّل الحظر لمواجهة. بتقول إن الأوردر ماتقبلش وإنه يكلّم المتجر.
+    return {
+      code: "blocked_phone",
+      status: 403,
+      message: "الرقم ده مابيسجلش أوردر. لو في حاجة محتاج تحلها، كلّم المتجر وهو هيساعدك.",
+      log,
+    };
+  }
+  if (/order_blocked_phone/.test(error?.message ?? "")) {
+    return {
+      code: "blocked_phone",
+      status: 403,
+      message: "الأوردر ده ماتقبلش. لو في حاجة غلط في البيانات، كلّم المتجر وهو هيساعدك.",
+      log,
+    };
+  }
   if (code === "too_many_orders") {
     return {
       code,

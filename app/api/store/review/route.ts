@@ -10,7 +10,7 @@ import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
 import { parseMoney } from "@/lib/store/price";
 import { isConfigured } from "../../../../lib/config";
-import { publicReader } from "../../../../lib/landing/public-reader";
+import { publicReader, publicWriter } from "../../../../lib/landing/public-reader";
 import { reviewName, reviewProblems } from "../../../../lib/store/reviews";
 
 export const dynamic = "force-dynamic";
@@ -109,7 +109,10 @@ export async function POST(request: Request) {
     return fail(409, "product_not_in_order", "الأوردر ده مفيهوش المنتج دا. التقييم بيتكتب على المنتج اللي اشتريته.");
   }
 
-  const inserted = await sb
+  // الكتابة بمفتاح عام: سياسة `store_reviews_anon_insert` هي اللي بتتحقق إن المتجر منشور وإن الأوردر
+  // فيه المنتج ده، وبتولّد الحالة `pending`. بمفتاح الخدمة كل ده بيتخطى — والتقييم كان بيتنشر فورًا،
+  // يعني أي حد يكتب أي حاجة على متجر شغّال. النشر قرار صاحب المتجر، من `/reviews`.
+  const inserted = await publicWriter()
     .from("store_reviews")
     .insert({
       workspace_id: shop.workspace_id,
@@ -118,14 +121,15 @@ export async function POST(request: Request) {
       customer_name: reviewName(String(body.name ?? "").trim() || "عميل"),
       rating,
       body: text || null,
-      status: "published",
-    })
-    .select("id")
-    .maybeSingle();
+      status: "pending",
+    });
+  // مفيش `.select("id")` بعد الإدخال: الزائر مالوش سياسة قراية على `store_reviews`، فطلب الصف
+  // المرجوع بيفشل بـ42501 — والتقييم يكون اتسجل فعلًا والتاجر يشوف «التقييم ماتسجّلش». الإدخال
+  // نجاحه = مفيش خطأ.
   if (inserted.error) {
     // 23505 is the unique (order_id, product_id): this order already rated this product.
     if (inserted.error.code === "23505") return fail(409, "already_reviewed", "انت قيّمت المنتج ده من الأوردر ده قبل كده.");
     return fail(500, "review_write_failed", "التقييم ماتسجّلش — جرّب تاني.");
   }
-  return NextResponse.json({ ok: true, id: (inserted.data as { id?: string } | null)?.id ?? null });
+  return NextResponse.json({ ok: true, pending: true });
 }

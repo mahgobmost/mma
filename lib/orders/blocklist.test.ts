@@ -48,10 +48,13 @@ describe("the badges an order wears", () => {
     expect(badgesOf({ blocked: false, spam: false })).toEqual([]);
   });
 
-  it("says out loud that a block does not cancel or delete an order", () => {
+  it("says out loud what a block does — and what it does not do", () => {
     const notice = blockedNotice({ blocked: true, spam: false });
     expect(notice).toContain("محظور");
-    expect(notice).toContain("مفيش أوردر بيتلغي");
+    // 0302: الحظر بيمنع أوردر جديد فعلًا (trigger في القاعدة) — الكلام بقى يقول ده.
+    expect(notice).toContain("مابيتقبلش");
+    // ومالوش علاقة بالأوردر اللي في إيده: مايتلغي ولا يتمسح.
+    expect(notice).toContain("مفيش حاجة اتلغت");
     expect(blockedNotice({ blocked: false, spam: true })).toBe("");
   });
 });

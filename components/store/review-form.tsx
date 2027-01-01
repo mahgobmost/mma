@@ -57,7 +57,7 @@ export function ReviewForm({ slug, productId, theme }: { slug: string; productId
   if (done) {
     return (
       <p style={{ margin: 0, fontSize: 13, color: theme.ink, fontWeight: 700 }}>
-        شكرًا — التقييم اتسجل وظهر على الصفحة.
+        شكرًا — تقييمك وصل، وهيتنشر بعد مراجعة المتجر.
       </p>
     );
   }

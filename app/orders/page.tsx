@@ -912,9 +912,13 @@ function OrdersDesk() {
           {menu === "status" && (
             <div id="orders-bulk-status" className="eo-pop eo-pop-status" role="dialog" aria-label="حالة جديدة">
               {allowedMoves.length === 0 ? (
-                <p role="status" style={{ margin: 0, padding: "8px 10px", fontSize: "var(--text-12)", color: "var(--text-secondary)" }}>
-                  مفيش انتقال مسموح من الحالة اللي الأوردر واقف فيها — دي حالة نهائية.
-                </p>
+                <div style={{ display: "grid", gap: 8, padding: "8px 10px" }}>
+                  <p role="status" style={{ margin: 0, fontSize: "var(--text-12)", color: "var(--text-secondary)" }}>
+                    مفيش انتقال مسموح من الحالة اللي الأوردر واقف فيها — دي حالة نهائية. لو الأوردر اتسلّم واتحصّل، مفيش شغل عليه.
+                  </p>
+                  {/* مخرج ظاهر: قايمة من غير أزرار = مودال مقفول على المستخدم. */}
+                  <button type="button" className="eo-btn" onClick={() => setMenu(null)}>تمام</button>
+                </div>
               ) : (
                 allowedMoves.map((target) => (
                   <button key={target.key} type="button" role="menuitem" onClick={() => void moveSelected(target.key)}>

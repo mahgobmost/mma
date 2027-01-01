@@ -81,52 +81,42 @@ export async function POST(request: Request) {
   }
 
   if (action === "block") {
-    const write = await sb
-      .from("blocked_phones")
-      .upsert(
-        {
-          workspace_id: order.workspace_id,
-          phone,
-          reason: reason || null,
-          source_order_id: orderId,
-          blocked_by: userId,
-        },
-        { onConflict: "workspace_id,phone", ignoreDuplicates: true },
-      )
-      // Read back: ignoreDuplicates answers with no row both when the number was already blocked and
-      // when the write was refused, so "blocked" has to be proven by a row that is really there.
-      .select("phone");
-    if (write.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
-    if (!write.data || write.data.length === 0) {
-      const already = await sb
-        .from("blocked_phones")
-        .select("phone")
-        .eq("workspace_id", order.workspace_id)
-        .eq("phone", phone)
-        .maybeSingle();
-      if (already.error) return NextResponse.json({ ok: false, code: "block_write_failed", message: humanError(already.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
-      if (!already.data) {
-        return NextResponse.json({ ok: false, code: "block_refused", message: "الحظر ماتسجلش — مش من حقك تحظر الرقم ده." }, { status: 403 });
-      }
+    // الدالة في القاعدة هي المصدر: بتطبّع الرقم بـ`phone_key` (آخر ١٠ أرقام)، وبتسجّل الحدث في
+    // `audit_log` من trigger، وبتشتغل تحت RLS بحساب المستخدم — مش بتحديث محلي في الواجهة.
+    const write = await sb.rpc("block_phone", {
+      p_workspace: order.workspace_id,
+      p_phone: phone,
+      p_reason: reason || null,
+      p_source_order: orderId,
+    });
+    if (write.error) {
+      return NextResponse.json(
+        { ok: false, code: "block_write_failed", message: humanError(write.error, "مقدرناش نكمل الطلب — جرّب تاني.") },
+        { status: 400 },
+      );
+    }
+    if (!write.data) {
+      // دالة بترجّع صف واحد دايمًا؛ رجوع فاضي = الحظر مامسكش. الرسالة بتقول كده بدل ما تدّعي نجاح.
+      return NextResponse.json(
+        { ok: false, code: "block_refused", message: "الحظر ماتسجلش — جرّب تاني أو كلّم مالك المساحة." },
+        { status: 403 },
+      );
     }
     return NextResponse.json({ ok: true, action, blocked: true, phone, cancelledOrder: false, deletedOrder: false });
   }
 
-  const remove = await sb
-    .from("blocked_phones")
-    .delete()
-    .eq("workspace_id", order.workspace_id)
-    .eq("phone", phone)
-    .select("phone");
-  if (remove.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: humanError(remove.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
-  if (!remove.data || remove.data.length === 0) {
-    // Nothing was deleted. Either the number was not blocked — which is the end state this answer
-    // promises — or the delete was refused. Read the row back so the answer is about the database.
-    const still = await sb.from("blocked_phones").select("phone").eq("workspace_id", order.workspace_id).eq("phone", phone).maybeSingle();
-    if (still.error) return NextResponse.json({ ok: false, code: "unblock_failed", message: humanError(still.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
-    if (still.data) {
-      return NextResponse.json({ ok: false, code: "unblock_refused", message: "الحظر لسه على الرقم — مش من حقك تشيله." }, { status: 403 });
-    }
+  const remove = await sb.rpc("unblock_phone", { p_workspace: order.workspace_id, p_phone: phone });
+  if (remove.error) {
+    return NextResponse.json(
+      { ok: false, code: "unblock_failed", message: humanError(remove.error, "مقدرناش نكمل الطلب — جرّب تاني.") },
+      { status: 400 },
+    );
+  }
+  if (remove.data === false) {
+    return NextResponse.json(
+      { ok: false, code: "unblock_refused", message: "الحظر لسه على الرقم — يا إما مش من حقك تشيله، يا إما الرقم مش محظور أصلًا." },
+      { status: 403 },
+    );
   }
   return NextResponse.json({ ok: true, action, blocked: false, phone, cancelledOrder: false, deletedOrder: false });
 }

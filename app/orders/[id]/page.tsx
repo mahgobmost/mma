@@ -471,7 +471,7 @@ function OrderPage() {
       setFlags(next);
       setNote(
         action === "block"
-          ? "الرقم اتحظر — الأوردر نفسه زي ما هو، ومفيش حاجة اتلغت."
+          ? "الرقم اتحظر — أوردر جديد من الرقم ده مابيتقبلش. الأوردر الحالي زي ما هو، ومفيش حاجة اتلغت."
           : action === "unblock"
             ? "الحظر اتشال عن الرقم."
             : action === "spam"
@@ -673,7 +673,14 @@ function OrderPage() {
                 </button>
                 {menu === "status" && (
                   <div id="order-status-menu" className="eo-d-pop" role="dialog" aria-label="حالة الطلب">
-                    {moves.length === 0 && <p className="eo-d-pop-empty">الحالة نهائية — مفيش خطوة بعدها.</p>}
+                    {moves.length === 0 && (
+                      <>
+                        <p className="eo-d-pop-empty">الحالة نهائية — مفيش خطوة بعدها. لو الأوردر اتسلّم واتحصّل خلاص، مفيش شغل عليه.</p>
+                        {/* مخرج ظاهر: القايمة دي بتتفتح من زرار الحالة، ولما تكون فاضية مفيش جوّاها أي حاجة تتضغط،
+                            فالمستخدم كان بيتحبس (لا X ولا Escape). زرار «تمام» بيقفلها من غير ما يدوّر. */}
+                        <button type="button" className="eo-d-btn" onClick={() => setMenu(null)}>تمام</button>
+                      </>
+                    )}
                     {moves.map((key) => {
                       const next = orderStateOf(key);
                       return (

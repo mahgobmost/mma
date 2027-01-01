@@ -44,8 +44,10 @@ const CLAIMS: Claim[] = [
   {
     path: "app/api/orders/block/route.ts",
     what: "«الحظر اتشال»",
-    chain: /\.delete\(\)[\s\S]{0,220}?\.select\("phone"\)/,
-    guard: /still\.data/,
+    // الكتابة بقت دالة القاعدة (`unblock_phone`) — وهي بترجّع `true`/`false` بدل صفوف. «نجاح» هنا
+    // معناه إن الدالة رجّعت `true`، وأي حاجة تانية بتتعرض كرفض، مش كنجاح.
+    chain: /sb\.rpc\("unblock_phone"/,
+    guard: /remove\.data === false/,
   },
 ];
 
