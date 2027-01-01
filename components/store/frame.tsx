@@ -46,8 +46,10 @@ export async function StoreFrame({
   return (
     <div
       className="st-page"
-      dir="ltr"
-      lang="en"
+      // المتجر عربي RTL زي الرئيسية. كان `ltr/en` مثبّت هنا، فكل صفحة داخلية بتتقلب: الهيدر ينعكس
+      // واللوجو يقف على الناحية التانية، والنص يتداخل في السلة. `<html>` كان `rtl` صح، والغلاف هو الغلط.
+      dir="rtl"
+      lang="ar"
       data-ken={motion.kenBurns ? "1" : "0"}
       data-reveal={motion.reveal ? "1" : "0"}
       data-lift={motion.cardLift ? "1" : "0"}

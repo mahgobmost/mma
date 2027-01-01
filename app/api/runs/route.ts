@@ -724,6 +724,26 @@ export async function POST(request: Request) {
     // The day's allowance ran out. The run is not failed — it is paused, it says which stage it reached,
     // and the next press continues from there. Failing it would throw away the finished stages and invite
     // a restart that burns what is left of the quota.
+    // حصة المزوّد: كود ورسالة مختلفين عن كوتتنا. الرن بيقف `paused_approval` (قابل للاستكمال)، والمرحلة
+    // بتتقفل `flagged` — قيد `run_stage_status` مالوش حالة `paused`، والقيد مابيتلويش عشان رسالة.
+    if (result.status === "failed" && result.reason === "provider_quota") {
+      const quotaMessage = `حصة المزوّد خلصت عند المرحلة ${stageNo} من ${order.length}`;
+      await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message: quotaMessage });
+      await db.from("run_stages").update({ status: "flagged", finished_at: new Date().toISOString(), last_error: quotaMessage }).eq("id", stageId).select("id").maybeSingle();
+      await db.from("runs").update({ status: "paused_approval", last_error: quotaMessage }).eq("id", runId).select("id").maybeSingle();
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "provider_quota",
+          message: `حصة مزوّد الذكاء الاصطناعي خلصت عند المرحلة ${stageNo} من ${order.length} — الرن محفوظ وهيكمّل من نفس المرحلة لما تتجدد، أو غيّر المزوّد من الإعدادات.`,
+          runId,
+          stoppedAtStage: stageNo,
+          stagesPlanned: order.length,
+          stages: done,
+        },
+        { status: 429 },
+      );
+    }
     if (result.status === "failed" && result.reason === "quota_exhausted") {
       const quotaMessage = `الكوتة خلصت عند المرحلة ${stageNo} من ${order.length}`;
       await keepLastAttempt(db, row, { projectId, stageId, createdBy: me.data.user.id, result, message: quotaMessage });

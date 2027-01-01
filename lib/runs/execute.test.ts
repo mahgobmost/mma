@@ -166,7 +166,7 @@ describe("the executor keeps the prompt verbatim", () => {
     expect(result.status).toBe("needs_retry");
   });
 
-  it("says the allowance is gone in the user's words, not with a 429", async () => {
+  it("says the provider's allowance is gone in the user's words, and names the provider", async () => {
     const spent: ModelProvider = {
       key: "cloudflare_ai",
       async generate() { throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons"); },
@@ -174,8 +174,9 @@ describe("the executor keeps the prompt verbatim", () => {
     const result = await executeStage(input, { provider: spent, judge: judgeStub(), limit: dailyLimitState(0) });
     expect(result.status).toBe("failed");
     if (result.status === "failed") {
-      expect(result.reason).toBe("quota_exhausted");
-      expect(result.error).toMatch(/الكوتة|الحصة/);
+      // حصة المزوّد (4006 من Cloudflare) مش كوتتنا: كود منفصل ورسالة بتقول المزوّد.
+      expect(result.reason).toBe("provider_quota");
+      expect(result.error).toMatch(/مزوّد/);
       // The message no longer promises a time: the reset did not happen at 00:00 UTC.
       expect(result.error).not.toContain("00:00 UTC");
     }

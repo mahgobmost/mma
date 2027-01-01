@@ -99,3 +99,20 @@ export function dailySpendRefusal(state: LimitState, needed = 1): SpendRefusal |
     limit: state.limit,
   };
 }
+
+/**
+ * الحصة اللي خلصت **بتاعة المزوّد**، مش بتاعتنا.
+ *
+ * رسالة Cloudflare: «4006: you have used up your daily free allocation of 10,000 neurons…». الشاشة كانت
+ * بتقول «الكوتة خلصت» وكأنها كوتة المنصة، والتاجر يدوّر في إعدادات ميزانية مالها علاقة. النوعين
+ * بيتفصلوا هنا: المزوّد بيرفض → كود `provider_quota` برسالة تقول استنى أو غيّر المزوّد؛ وحصة المنصة
+ * تفضل `quota_exhausted`.
+ */
+export function isProviderQuota(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("4006") || text.includes("daily free allocation") || text.includes("neuron");
+}
+
+/** رسالة المزوّد لما حصته تخلص — مكتوبة بلسان الحقيقة، مش بلسان كوتتنا. */
+export const PROVIDER_QUOTA_MESSAGE =
+  "حصة مزوّد الذكاء الاصطناعي خلصت للنهارده — الرن محفوظ وهيكمّل من نفس المرحلة لما تتجدد، أو غيّر المزوّد من الإعدادات.";

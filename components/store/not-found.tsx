@@ -96,7 +96,7 @@ export function StoreNotFound({
   };
 
   return (
-    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="st-page" dir="rtl" lang="ar" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <header style={{ borderBottom: `1px solid ${theme.line}` }}>
         <div style={{ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, minHeight: 64, display: "flex", alignItems: "center" }}>
           <Link href={shop} style={{ color: theme.ink, textDecoration: "none", fontSize: 19, fontWeight: theme.h2.weight, letterSpacing: "-0.2px" }}>

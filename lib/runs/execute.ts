@@ -9,7 +9,7 @@
 // named stub provider and a real database writer is the only thing left to wire.
 import type { ModelProvider } from "../ai/provider";
 import { NoModelKeyError } from "../ai/provider";
-import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
+import { isProviderQuota, isQuotaError, PROVIDER_QUOTA_MESSAGE, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { issueSpendPermit } from "../ai/spend";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
@@ -603,7 +603,7 @@ function tokenOrNull(v: unknown): number | null {
 export type StageResult =
   | { status: "done"; output: AgentOutput; judge: JudgeVerdict; tokensIn: number; tokensOut: number; provider: string; calls?: StageCall[]; toolDecisions?: ToolDecision[] }
   | { status: "needs_retry"; reason: "invalid_output" | "quality_gate" | "self_score_floor"; errors: string[]; raw: string; percent?: number | null; judge?: JudgeVerdict; output?: AgentOutput; tokensIn: number; tokensOut: number; calls?: StageCall[] }
-  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "org_budget_exceeded" | "quota_exhausted" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
+  | { status: "failed"; reason: "no_model_key" | "daily_limit_reached" | "org_budget_exceeded" | "quota_exhausted" | "provider_quota" | "model_error" | "unparseable" | "judge_error"; error: string; tokensIn: number; tokensOut: number; calls?: StageCall[] };
 
 /**
  * The model's own score is not a gate — it is unstable, and a writer marking itself low is not
@@ -1066,7 +1066,11 @@ export async function executeStage(
     if (err instanceof NoModelKeyError) {
       return { status: "failed", reason: "no_model_key", error: err.message, tokensIn: 0, tokensOut: 0, calls };
     }
-    // A spent allowance is not the model being wrong: it says when it comes back.
+    // A spent allowance is not the model being wrong: it says when it comes back. وحصة المزوّد مش حصتنا:
+    // كود مختلف ورسالة مختلفة، عشان التاجر مايدوّرش في ميزانية مالها علاقة.
+    if (isProviderQuota(message)) {
+      return { status: "failed", reason: "provider_quota", error: `${PROVIDER_QUOTA_MESSAGE} [${message}]`, tokensIn: 0, tokensOut: 0, calls };
+    }
     if (isQuotaError(message)) {
       return { status: "failed", reason: "quota_exhausted", error: `${QUOTA_MESSAGE} [${message}]`, tokensIn: 0, tokensOut: 0, calls };
     }

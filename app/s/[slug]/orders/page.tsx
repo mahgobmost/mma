@@ -107,8 +107,8 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
           aria-invalid={refusal ? true : undefined}
           aria-describedby={refusal ? "phone-refusal" : undefined}
           autoFocus={refusal ? true : undefined}
-          dir="ltr"
-          style={refusal ? { ...field, border: "1px solid var(--error-line, #b42318)" } : field}
+          dir="rtl"
+          lang="ar"          style={refusal ? { ...field, border: "1px solid var(--error-line, #b42318)" } : field}
         />
         <button
           type="submit"

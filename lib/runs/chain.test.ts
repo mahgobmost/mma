@@ -115,7 +115,8 @@ describe("a whole run, with a mock model", () => {
     });
 
     expect(result.status).toBe("failed");
-    if (result.status === "failed") expect(result.reason).toBe("quota_exhausted");
+    // رفض المزوّد بحصته (4006) ليه سببه الخاص، والرن بيقف ويتكمّل من نفس المرحلة.
+    if (result.status === "failed") expect(result.reason).toBe("provider_quota");
 
     // What the route writes back: the stage returns to the status it had, and nothing
     // before it is lost — the next press of "next" lands on 18 again.

@@ -11,8 +11,9 @@ const paid = { status: "delivered", payment_status: "paid", total: 390, cod_coll
 const unpaid = { status: "delivered", payment_status: "unpaid", total: 390, cod_collected: null };
 
 describe("الاسترداد مايمسحش التحصيل", () => {
-  it("refund_pending محسوب إنه محصّل", () => {
+  it("refund_pending وrefunded محسوبين إنهم محصّلين", () => {
     expect(isCollected(refunded)).toBe(true);
+    expect(isCollected({ ...refunded, payment_status: "refunded" })).toBe(true);
     expect(isCollected(paid)).toBe(true);
     expect(isCollected(unpaid)).toBe(false);
   });

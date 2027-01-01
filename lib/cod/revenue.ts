@@ -109,7 +109,9 @@ export function isPaid(order: { payment_status?: string | null }): boolean {
  */
 export function isCollected(order: { payment_status?: string | null }): boolean {
   const state = normalizePaymentState(String(order.payment_status ?? "")).trim().toLowerCase();
-  return state === "paid" || state === "refund_pending";
+  // `refunded` كمان: الفلوس اتحصّلت فعلًا وبعدين اتردّت — والمردود بيتخصم في `netOfRefunds`. اتقاس على
+  // الحي: أوردر ٣٩٠ محصّل واترد، وطلع من عمود التحصيل فبقي «٢٦٠ محصّل · صافي −١٣٠» بدل ٦٥٠/٣٩٠/٢٦٠.
+  return state === "paid" || state === "refund_pending" || state === "refunded";
 }
 
 /**
