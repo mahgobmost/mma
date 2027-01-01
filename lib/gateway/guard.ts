@@ -5,6 +5,7 @@
 // ask for. A caller who is over the limit gets 429 with the headers that say when to come back; an
 // unknown version gets 400 that names the versions that exist. Anything else passes through.
 import { limitFor, limitHeaders, take, type BucketState } from "./rate-limit";
+import { checkApiKey, rejectionResponse, verifyWithDatabase } from "./api-key";
 import { resolveVersion, versionHeaders } from "./version";
 
 const buckets = new Map<string, BucketState>();
@@ -50,4 +51,17 @@ export function guard(request: Request, route: string, caller: string, now = Dat
 /** Only for tests: the buckets live in memory, so a test needs a clean slate. */
 export function resetBuckets(): void {
   buckets.clear();
+}
+
+/**
+ * The key gate, for the middleware: null when the request carries no key (nothing changes for a
+ * session call), a refusal when it carries one that does not stand, and the organization it belongs to
+ * when it does. Awaited because the answer is a database question — the middleware calls it before
+ * `guard()` and returns the response when it is not null.
+ */
+export async function guardApiKey(request: Request): Promise<{ response: Response } | { organizationId: string; prefix: string } | null> {
+  const verdict = await checkApiKey(request, verifyWithDatabase);
+  if (verdict.kind === "none") return null;
+  if (verdict.kind === "rejected") return { response: rejectionResponse(verdict) };
+  return { organizationId: verdict.organizationId, prefix: verdict.prefix };
 }

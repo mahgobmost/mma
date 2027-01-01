@@ -6,7 +6,7 @@
 // change a single response. Turning it on is a config change after the smoke passes; turning it off
 // again is the same change, and if the smoke shows any route differing, the guard stays off.
 import { NextResponse, type NextRequest } from "next/server";
-import { guard } from "./lib/gateway/guard";
+import { guard, guardApiKey } from "./lib/gateway/guard";
 import { closedAccount } from "./lib/auth/closed-account";
 
 /** كل مسار حقيقي تحت متجر: اللي بعده بيبقى معرّف أو صفحة. أي أول مقطع مش هنا = لينك ميت. */
@@ -146,6 +146,13 @@ export async function middleware(request: NextRequest) {
       { status: 403 },
     );
   }
+
+  // A request that carries an API key is answered by the key: checked here once, so no route has to
+  // repeat it, and a refusal is the whole response. A request with no key header costs nothing — the
+  // check returns before it touches the network — and every session call takes exactly the path it
+  // took before.
+  const keyed = await guardApiKey(request);
+  if (keyed && "response" in keyed) return keyed.response;
 
   if ((process.env.GATEWAY_GUARD ?? "").trim().toLowerCase() !== "on") return NextResponse.next();
 
