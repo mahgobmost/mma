@@ -12,6 +12,7 @@ import { notify } from "../../../../lib/notify/notify";
 import { dispatchPending } from "../../../../lib/push/dispatch";
 import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
 import { buildExport, serialise } from "../../../../lib/exports/pack";
+import { reapStalledExports } from "../../../../lib/exports/reap";
 import { exportEnabled, exportKey, serviceKey, signExport, storeExport } from "../../../../lib/exports/store";
 import { authorized, internalCron } from "../../../../lib/gateway/cron-auth";
 import { SALES_CSV_HEADER, salesCsvCell, salesCsvCells, type SalesCsvRow } from "../../../../lib/reports/sales-csv";
@@ -438,6 +439,19 @@ export async function POST(request: Request) {
   }
 
   const now = new Date();
+  // قبل أي شغل جديد: المهام اللي وقفت في النص بتتقفل. مهمة `running` من نص ساعة مابتاخدش دورة —
+  // بتاخد صف `failed` وسبب، ودفعاتها بتتمسح. ولو الكنس نفسه فشل، الدورة بتكمّل والخطأ بيتكتب في اللوج:
+  // تعطيل الطابور كله عشان الكنس باظ أسوأ من تأجيله دورة.
+  let reaped: string[] = [];
+  let chunksCleared = 0;
+  try {
+    const swept = await reapStalledExports(sb as unknown as Parameters<typeof reapStalledExports>[0], { now });
+    reaped = swept.reaped;
+    chunksCleared = swept.chunksCleared;
+  } catch (failure) {
+    console.error(`jobs/tick: reap_failed: ${failure instanceof Error ? failure.message : String(failure)}`);
+  }
+
   const { data, error } = await sb
     .from("jobs")
     .select("id,kind,status,priority,attempts,max_attempts,run_after,created_at,workspace_id,organization_id,project_id,payload")
@@ -449,11 +463,11 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ ok: false, code: "job_read_failed", message: humanError(error, "مقدرناش نقرا الشغل المستني — جرّب تاني.") }, { status: 400 });
 
   const job = nextJob((data ?? []) as Row[], now);
-  if (!job) return NextResponse.json({ ok: true, ran: null, message: "مفيش شغل مستني." });
+  if (!job) return NextResponse.json({ ok: true, ran: null, reaped, chunksCleared, message: "مفيش شغل مستني." });
 
   const row = (data ?? []).find((candidate) => candidate.id === job.id) as Row;
   const claimed = await sb.from("jobs").update({ status: "running", started_at: now.toISOString() }).eq("id", row.id).eq("status", "queued").select("id").maybeSingle();
-  if (!claimed.data) return NextResponse.json({ ok: true, ran: null, message: "حد تاني خد الشغلانة." });
+  if (!claimed.data) return NextResponse.json({ ok: true, ran: null, reaped, chunksCleared, message: "حد تاني خد الشغلانة." });
 
   // A tick is also the moment to carry any alert that never reached a phone: a push service that
   // refused earlier is tried again here, before the job itself.

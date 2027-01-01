@@ -7,7 +7,7 @@
 import { moneyLabel, moneyNote } from "@/lib/reports/money-labels";
 import { METRIC_CARD_MIN_WIDTH } from "@/lib/reports/metric-card";
 import { coverageLine } from "@/lib/reports/coverage";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -100,6 +100,10 @@ function ReportView() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  // تصدير الملف بقى مهمة في الخلفية: الملف الكبير (100 ألف صف) بيتقطع في رد واحد. الشاشة بتتابع
+  // رقم المهمة وتقول «N من M» — ومابتسيبش سبينر أبدي لو المهمة ماتت.
+  const [exporting, setExporting] = useState<{ job: string; rows: number; total: number | null } | null>(null);
+  const pollRef = useRef<number | null>(null);
   // التنزيل بيقول إنه حصل — نجاح في سطر عادي، مش في بانر أحمر.
   const [downloaded, setDownloaded] = useState<string | null>(null);
 
@@ -142,29 +146,128 @@ function ReportView() {
     void load();
   }, [load]);
 
-  const download = async () => {
-    setDownloading(true);
-    // زر التنزيل كان بيسكت تمامًا لما الشبكة تقطع: الرابط بيرمي قبل ما الرد يرجع، فمفيش ملف ومفيش كلمة.
-    try {
-    const access = await token();
-    const response = await fetch(`/api/reports/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&workspace=${encodeURIComponent(chosenWorkspace() ?? "")}&format=csv`, {
-      headers: { Authorization: `Bearer ${access}` },
-    });
-    if (!response.ok) {
-      setError("تنزيل الملف فشل — جرّبي تاني.");
+  const stopPoll = () => {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  };
+  useEffect(() => stopPoll, []);
+
+  /** تنزيل الملف الجاهز: لينك موقّع بيتفتح، أو راوت التصدير اللي محتاج الجلسة. */
+  const saveExport = async (url: string, name?: string) => {
+    if (/^https?:/i.test(url)) {
+      window.open(url, "_blank", "noopener");
+      setDownloaded(`الملف جاهز — ${name ?? "ملف التصدير"}. اللينك اتفتح في تاب جديد وصالح ساعة.`);
       return;
     }
-    const blob = await response.blob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `sales-${from}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-    // التنزيل الصامت: الملف بينزل فعلًا ومفيش حاجة بتقول كده — والمستخدم على موبايل مش هيعرف راح فين.
-    setDownloaded(`الملف نزل على جهازك — ${link.download}`);
+    try {
+      const access = await token();
+      const file = await fetch(url, { headers: { Authorization: `Bearer ${access}` } });
+      if (!file.ok) {
+        setError("الملف جاهز بس تنزيله فشل — جرّب تاني.");
+        return;
+      }
+      const blob = await file.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = name ?? `sales-${from}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setDownloaded(`الملف نزل على جهازك — ${link.download}`);
+    } catch (failure) {
+      setError(humanWriteError(failure, "الملف جاهز بس تنزيله فشل — جرّب تاني."));
+    }
+  };
+
+  /**
+   * التصدير: تسجيل مهمة → متابعة رقمها → تنزيل. أي رد بيقول «فشل» بيوقف المتابعة ويقول السبب؛
+   * والشاشة مابتعلّقش على «بيتجهّز» أكتر من دقيقتين ونص — بعدها بتقول جرّب تاني.
+   */
+  const startExport = async () => {
+    setDownloading(true);
+    setError(null);
+    setDownloaded(null);
+    stopPoll();
+    try {
+      const access = await token();
+      const range = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&workspace=${encodeURIComponent(chosenWorkspace() ?? "")}`;
+      const started = await fetch(`/api/reports/sales/export?${range}`, { method: "POST", headers: { Authorization: `Bearer ${access}` } });
+      const created = (await started.json().catch(() => ({}))) as { ok?: boolean; job?: string; total?: number; message?: string };
+      if (!started.ok || !created.ok || !created.job) {
+        setError(created.message || "التصدير ماسجّلش — جرّب تاني.");
+        setDownloading(false);
+        return;
+      }
+      const job = created.job;
+      setExporting({ job, rows: 0, total: typeof created.total === "number" ? created.total : null });
+
+      let tries = 0;
+      pollRef.current = window.setInterval(() => {
+        tries += 1;
+        if (tries > 60) {
+          stopPoll();
+          setExporting(null);
+          setDownloading(false);
+          setError("التصدير خد وقت أطول من المتوقع — جرّب تصدير تاني، ولو اتكرر قسّم الفترة على شهور.");
+          return;
+        }
+        void (async () => {
+          try {
+            const reply = await fetch(`/api/reports/sales/export?job=${encodeURIComponent(job)}`, { headers: { Authorization: `Bearer ${access}` } });
+            const state = (await reply.json().catch(() => ({}))) as {
+              ok?: boolean;
+              status?: string;
+              rows?: number;
+              total?: number | null;
+              url?: string;
+              name?: string;
+              message?: string;
+            };
+            if (!reply.ok || state.ok !== true) {
+              // المتجمّد والميت بيوصلوا هنا برسالة من السيرفر — مش سبينر بلا نهاية.
+              stopPoll();
+              setExporting(null);
+              setDownloading(false);
+              setError(state.message || "التصدير فشل — جرّب تاني.");
+              return;
+            }
+            if (state.status === "building") {
+              setExporting({ job, rows: state.rows ?? 0, total: state.total ?? null });
+              return;
+            }
+            if (state.status === "ready" && state.url) {
+              stopPoll();
+              setExporting(null);
+              await saveExport(state.url, state.name);
+              setDownloading(false);
+            }
+          } catch (failure) {
+            stopPoll();
+            setExporting(null);
+            setDownloading(false);
+            setError(humanWriteError(failure, "المتابعة اتقطعت — جرّب تصدير تاني."));
+          }
+        })();
+      }, 2500);
     } catch (thrown) {
-      setError(`تنزيل الملف مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+      setError(`التصدير مامشيش — ${humanWriteError(thrown, "جرّب تاني.")}`);
+      setDownloading(false);
+    }
+  };
+
+  /** إيقاف التصدير: مهمة بتقرا وتكتب ومفيش طريقة توقفها = زرار مفقود. */
+  const cancelExport = async () => {
+    if (!exporting) return;
+    stopPoll();
+    try {
+      const access = await token();
+      await fetch(`/api/reports/sales/export?job=${encodeURIComponent(exporting.job)}`, { method: "DELETE", headers: { Authorization: `Bearer ${access}` } });
+      setDownloaded("التصدير اتوقف — مفيش ملف نزل.");
+    } catch {
+      setDownloaded("التصدير اتوقف من الشاشة — ولو لسه شغال في الخلفية هيتقفل لوحده بعد 10 دقايق.");
     } finally {
+      setExporting(null);
       setDownloading(false);
     }
   };
@@ -190,12 +293,17 @@ function ReportView() {
               <Button
                 kind="secondary"
                 loading={downloading}
-                onClick={() => void download()}
+                onClick={() => void startExport()}
                 disabled={state !== "ready" || empty}
                 data-why={empty ? "مفيش أوردرات في الفترة دي — مفيش ملف يتنزّل." : state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل." : undefined}
               >
-                نزّل CSV
+                {exporting ? `بيتجهّز — ${exporting.rows}${exporting.total === null ? "" : ` من ${exporting.total}`}` : "نزّل CSV"}
               </Button>
+              {exporting ? (
+                <Button kind="tertiary" size="sm" onClick={() => void cancelExport()}>
+                  وقّف التصدير
+                </Button>
+              ) : null}
               <span data-why={empty ? "مفيش أوردرات — مفيش ورقة تتطبع." : state !== "ready" ? "الطباعة بتفتح بعد ما التقرير يتحمّل." : undefined} />
               <PrintReportButton disabled={state !== "ready" || empty} />
             </div>
