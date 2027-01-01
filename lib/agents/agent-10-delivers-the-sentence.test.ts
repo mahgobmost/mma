@@ -2,6 +2,7 @@
 // بتقول الشكل المطلوب، مش تخفيف للحارس.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 const catalog = readFileSync(join(process.cwd(), "lib/agents/catalog.ts"), "utf8");
@@ -37,10 +38,14 @@ describe("وكيل التموضع بيكتب الجملة نفسها", () => {
     expect(guard).toContain("announces_instead_of_delivers");
   });
 
-  it("والمايغريشن بتحمل نفس النص اللي في الكتالوج بالحرف", () => {
-    const fromCatalog = promptOf(catalog).trim();
-    const fromMigration = promptOf(migration).trim();
-    expect(fromMigration).toBe(fromCatalog);
+  // بايت ببايت، مش نص بعد `trim`: تعليمة الوكيل اللي القاعدة بتقراها واللي الحارس بيقارنها لازم يكونوا نفس
+  // الحاجة بالظبط. `trim` كان بيمسح نيوالين زيادة في الآخر، فالحارس بيعدّي والفرق الحقيقي مخفي.
+  it("والمايغريشن بتحمل نفس بايتات الكتالوج", () => {
+    const fromCatalog = Buffer.from(promptOf(catalog), "utf8");
+    const fromMigration = Buffer.from(promptOf(migration), "utf8");
+    expect(fromMigration.length).toBe(fromCatalog.length);
+    const md5 = (b: Buffer) => createHash("md5").update(b).digest("hex");
+    expect(md5(fromMigration)).toBe(md5(fromCatalog));
   });
 
   it("والمايغريشن بترجع النسخة القديمة في الـrollback بدل ما تمسحها", () => {
