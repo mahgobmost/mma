@@ -13,7 +13,7 @@ import { isQuotaError, QUOTA_MESSAGE, type LimitState } from "../ai/limits";
 import { issueSpendPermit } from "../ai/spend";
 import { OUTPUT_FIELDS, selfTest, validateOutput, type AgentOutput } from "./output-contract";
 import { passesQualityGate } from "./scoring";
-import { extractJson, lenientJson, repairTruncatedJson } from "./json";
+import { extractJson, parseModelJson } from "./json";
 import { STAGE_ORDERS, orderLines } from "./stage-orders";
 import { crossStageViolations, type PriorOutput } from "./consistency";
 import { brainLine } from "./brain-text";
@@ -731,6 +731,9 @@ function withLoadedSkills(parsed: unknown, input: StageInput): unknown {
 export function contractInstruction(agentKey?: string): string {
   return [
     "Output ONE JSON object and nothing else. No prose before or after it, no ``` fences.",
+    // مفتاح واحد من غير تنصيص (`confidence: 100`) كسر رد كامل ٣,٢١٢ حرف في جولة التصحيح، مرتين في
+    // وكيلين. السطر ده صريح لأن الموديل بيكتب الشكل اللي شافه، مش اللي اتقال له.
+    "كل مفتاح بين علامتي تنصيص، من غير استثناء: \"confidence\": 100 مش confidence: 100. وممنوع فاصلة زايدة قبل قوس الإغلاق.",
     "The object has exactly these keys, all present:",
     OUTPUT_FIELDS.join(", "),
     "",
@@ -984,7 +987,10 @@ export async function executeStage(
   }
 
   // رد اتقطع في نصه بيتقفل ويتحفظ بدل ما يضيع: `repairTruncatedJson` بتكمّل الأقواس الناقصة.
-  let parsed = extractJson(text) ?? lenientJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(text);
+  // قارئ واحد للرد: بيسمّي الإصلاح اللي احتاجه («مفتاح من غير تنصيص» غير «كائن مش مغلق»)، لأن
+  // «unparseable» وحدها بعتت ساعتين ورا رد مقطوع ماكانش موجود.
+  const firstRead = parseModelJson(text);
+  let parsed = firstRead.value;
   // Which skills this stage loaded is a fact the code owns: the same list goes into the prompt and
   // into the log. It is filled the moment the object exists — before any check reads it — because a
   // stage was refused for skills_not_declared on every attempt while the load was known exactly.
@@ -1056,7 +1062,8 @@ export async function executeStage(
       // حاجة عندنا، ورميه كان بيخلّي محاولة الإنقاذ الأخيرة (كائن صغير) هي اللي بترسم رسالة الفشل —
       // فالمستخدم يقرا «حقل مطلوب ناقص (business_goal)» عن كائن مالهوش علاقة برد الموديل.
       const beforeRepair = parsed;
-      const repaired = withLoadedSkills(extractJson(second.text) ?? lenientJson(second.text.slice(second.text.indexOf("{"), second.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(second.text), input);
+      const secondRead = parseModelJson(second.text);
+      const repaired = withLoadedSkills(secondRead.value, input);
       parsed = repaired ?? beforeRepair;
       errors = [];
       if (repaired === null) {
@@ -1115,7 +1122,7 @@ export async function executeStage(
       tokensIn += fill.tokensIn;
       tokensOut += fill.tokensOut;
       calls.push({ kind: "repair", round: 4, model: fill.provider ?? null, promptTokens: tokenOrNull(fill.tokensIn), completionTokens: tokenOrNull(fill.tokensOut), durationMs: Date.now() - fillStart, outcome: "ok", errorText: null, ...rawOf(fill.text) });
-      const extra = (extractJson(fill.text) ?? lenientJson(fill.text.slice(fill.text.indexOf("{"), fill.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(fill.text)) as Record<string, unknown> | null;
+      const extra = parseModelJson(fill.text).value as Record<string, unknown> | null;
       if (extra && typeof extra === "object") {
         parsed = { ...(parsed as Record<string, unknown>), ...extra };
         const v4 = validateOutput(parsed);
@@ -1230,7 +1237,7 @@ export async function executeStage(
       tokensOut += third.tokensOut;
       calls.push({ kind: "repair", round: 3, model: third.provider ?? null, promptTokens: tokenOrNull(third.tokensIn), completionTokens: tokenOrNull(third.tokensOut), durationMs: Date.now() - lastStart, outcome: "ok", errorText: null, ...rawOf(third.text) });
       text = third.text;
-      parsed = withLoadedSkills(extractJson(third.text) ?? lenientJson(third.text.slice(third.text.indexOf("{"), third.text.lastIndexOf("}") + 1)) ?? repairTruncatedJson(third.text), input);
+      parsed = withLoadedSkills(parseModelJson(third.text).value, input);
       // الأخطاء بتتحسب من جديد على الرد التالت. من غير كده الرد المصلَّح كان بيعدّي وفيه «unparseable»
       // قديم من المحاولة اللي قبله، فالمرحلة تترفض بردّ اتصلح فعلًا.
       if (parsed !== null) {

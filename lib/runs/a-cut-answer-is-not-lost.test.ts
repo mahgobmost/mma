@@ -1,9 +1,9 @@
 // مرحلة التموضع وقفت بـ`unparseable` تلات مرات، والرد كان كائن JSON طويل بيتقطع عند سقف التوكِنات — فكل
 // الشغل اللي فيه بيضيع. الرد المقطوع بيتقفل ويتحفظ بدل ما يترمي.
-import { describe, expect, it } from "vitest";
-import { repairTruncatedJson } from "./json";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { repairTruncatedJson } from "./json";
 
 describe("الرد المقطوع", () => {
   it("كائن اتقطع في نصه بيتقفل ويتقرا", () => {
@@ -32,9 +32,12 @@ describe("الرد المقطوع", () => {
 
   it("والراوت بيستخدمها قبل ما يقول unparseable", () => {
     const source = readFileSync(join(process.cwd(), "lib/runs/execute.ts"), "utf8");
-    expect(source).toContain("repairTruncatedJson(text)");
-    expect(source).toContain("repairTruncatedJson(second.text)");
-    expect(source).toContain("الطول");
+    // التكميل بقى جوه القارئ الواحد، والسلسلة كلها (الرد الأول والتصحيح والنداء الأدنى) بتعدّي عليه.
+    expect(source).toContain("parseModelJson(text)");
+    expect(source).toContain("parseModelJson(second.text)");
+    expect(source).toContain("parseModelJson(third.text)");
+    const json = readFileSync(join(process.cwd(), "lib/runs/json.ts"), "utf8");
+    expect(json).toContain("repairTruncatedJson(text)");
   });
 });
 

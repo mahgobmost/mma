@@ -83,7 +83,9 @@ describe("كل فورم في المتجر بيقول ليه", () => {
 
   it("«اعرض طلباتي» بيفرّق بين «لسه ماسألش» و«سأل برقم غلط»", () => {
     const page = readFileSync(join(process.cwd(), "app/s/[slug]/orders/page.tsx"), "utf8");
-    expect(page).toContain("const asked = phoneRaw !== undefined");
+    // حقل فاضي بيتشال من عنوان الـGET، فالسؤال بيتعرف عليه من حقل مخفي بيتبعت دايمًا.
+    expect(page).toContain('name="asked"');
+    expect(page).toContain("const asked = askedRaw !== undefined || phoneRaw !== undefined");
     expect(page).toContain('role="alert"');
     expect(page).toContain("aria-invalid={refusal ? true : undefined}");
     expect(page).toContain("اكتب رقم الموبايل اللي طلبت بيه.");

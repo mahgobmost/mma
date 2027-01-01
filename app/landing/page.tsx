@@ -149,13 +149,17 @@ function Landing() {
                 ابنِ الصفحة في المحرر
               </Link>
             ) : (
-              <span
+              // زرار حقيقي معطّل، مش `<span>`: الزرار اللي بيتحوّل لعنصر نصي بيبان في أي فحص كأنه
+              // مش موجود — والقاعدة إن الصلاحية تتعطّل مش تختفي.
+              <button
+                type="button"
+                disabled
                 aria-disabled="true"
                 title={roleLoading ? CHECKING_ROLE : roleWhy ?? VIEWER_WHY}
                 style={{ ...quietLink, color: "var(--text-muted)", borderColor: "var(--border-default)", background: "var(--surface-sunken)", cursor: "not-allowed" }}
               >
                 ابنِ الصفحة في المحرر
-              </span>
+              </button>
             )}
           </>
         }

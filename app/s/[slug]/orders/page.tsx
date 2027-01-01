@@ -38,13 +38,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function MyOrdersPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ phone?: string }> }) {
   const { slug } = await params;
-  const { phone: phoneRaw } = await searchParams;
+  const { phone: phoneRaw, asked: askedRaw } = await searchParams as { phone?: string; asked?: string };
   const phone = (phoneRaw ?? "").replace(/[\s-]/g, "");
   const valid = /^0?1[0-9]{9}$/.test(phone);
   // «اتسأل» مش زي «لسه ماسألش». الفورم GET بيرجع لنفس الصفحة بالرقم في العنوان: قبل كده فاضي = نفس
   // الصفحة بالحرف، فالزرار كان بيبان شغال ومابيعملش حاجة ومابيقولش ليه. `phone` موجود في العنوان يعني
   // الشخص دوس فعلًا، وساعتها الرقم الغلط بيتقال تحت الحقل.
-  const asked = phoneRaw !== undefined;
+  // حقل فاضي بيتشال من عنوان الـGET، فالصفحة كانت بترجع بنفس العنوان بالحرف ومش عارفة إن حد دوس.
+  // `asked` حقل مخفي بيتبعت دايمًا، فالسؤال بيتعرف عليه من العنوان مش من وجود الرقم.
+  const asked = askedRaw !== undefined || phoneRaw !== undefined;
   const refusal = !asked || valid ? "" : phone ? "الرقم مش مظبوط — اكتب 11 رقم يبدأوا بـ 01." : "اكتب رقم الموبايل اللي طلبت بيه.";
   const store = await storePage(slug);
   if (!store) return notFound();
@@ -92,6 +94,7 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
       </p>
 
       <form action={storePath(slug, "orders")} method="get" style={{ display: "flex", gap: 8, paddingTop: 14, flexWrap: "wrap" }}>
+        <input type="hidden" name="asked" value="1" />
         <input
           name="phone"
           defaultValue={phone}
