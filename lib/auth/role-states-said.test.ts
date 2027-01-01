@@ -27,9 +27,12 @@ describe("سبب تعطيل زرار الصلاحية", () => {
     });
   }
 
-  it("وكل شاشة بتقول حالتها في العنوان، مش جملة واحدة", () => {
+  it("وكل شاشة بتقول حالتها، مش جملة واحدة", () => {
     expect(files.settings).toMatch(/title=\{canManage \? undefined : roleWhy\}/);
-    expect(files.products).toMatch(/title=\{canManage \? undefined : roleWhy\}/);
     expect(files.invites).toMatch(/title=\{canManage \? undefined : roleWhy\}/);
+    // `/products` بقى **يخفي** أزرار الكتابة عن المشاهد بدل ما يعطّلها: الزرار المقفول بيوعد بفعل،
+    // والصلاحية بتتقال في بانر ظاهر. الحارس بيتأكد من الإخفاء ومن إن السبب لسه مكتوب.
+    expect(files.products).toMatch(/roleLoading \|\| !canManage \? undefined/);
+    expect(files.products).toContain("roleWhy");
   });
 });

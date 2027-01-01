@@ -137,7 +137,7 @@ function ProductsPage() {
     const COLUMNS = "id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
     const COLUMNS_WITH_TAGS = `${COLUMNS},tags`;
     // `count: "exact"` على نفس الفلاتر: العدد اللي الشاشة بتقوله هو عدد القاعدة، مش عدد الصفوف اللي
-    // النداء جابهم. متجر فيه ١٠٠٠ منتج كان بيقرا «200 منتج» ويسكت — والـ٢٠٠ هي سقف النداء.
+    // النداء جابهم. متجر فيه 1000 منتج كان بيقرا «200 منتج» ويسكت — والـ200 هي سقف النداء.
     const buildRequest = (columns: string) =>
       supabase().from("store_products").select(columns, { count: "exact" }).eq("workspace_id", workspaceId);
     let request = buildRequest(COLUMNS_WITH_TAGS);
@@ -330,7 +330,7 @@ function ProductsPage() {
           <Badge tone="neutral">
             {state === "loading" ? "بنقرا…" : totalCount === null ? `${rows.length} منتج (العدد الكلي مش معروف)` : `${totalCount.toLocaleString("en-US")} منتج`}
           </Badge>
-          {/* القايمة بتعرض أول ٢٠٠ صف؛ لو العدد أكبر، الشاشة بتقول «من كام» بدل ما تسكت على القص. */}
+          {/* القايمة بتعرض أول 200 صف؛ لو العدد أكبر، الشاشة بتقول «من كام» بدل ما تسكت على القص. */}
           {state === "ready" && totalCount !== null && totalCount > rows.length ? (
             <Badge tone="warning" >معروض {rows.length} من {totalCount.toLocaleString("en-US")} — ضيّق بالبحث أو الفلتر</Badge>
           ) : null}

@@ -216,7 +216,9 @@ export default function CollectionsPage() {
                 // مجموع عدود القاعدة لما تكون معروفة، وعدد الصفوف اللي وصلت لما لأ — والفرق بينهم ظاهر
                 // كمان، عشان مايبقاش في قص صامت.
                 const known = groups.every((group) => group.total !== null);
-                const total = known ? groups.reduce((sum, group) => sum + (group.total ?? 0), 0) : rows.length - ungrouped;
+                // `known` معناه كل مجموعة عندها عدد من القاعدة، فمفيش `?? 0` هنا: لو واحدة مش معروفة
+                // بنروح للفرع التاني بدل ما نجمع صفر مكانها.
+                const total = known ? groups.reduce((sum, group) => sum + (group.total as number), 0) : rows.length - ungrouped;
                 const loaded = rows.length - ungrouped;
                 return total > loaded ? `${toArabicDigits(String(total))} منتج في مجموعات — معروض ${toArabicDigits(String(loaded))}` : `${toArabicDigits(String(total))} منتج في مجموعات`;
               })()}
