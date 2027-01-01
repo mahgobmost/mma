@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXPORT_PAGES_PER_CALL, EXPORT_STALL_MS, exportProgressMessage, exportStalled } from "@/lib/exports/sales-job";
+import { EXPORT_PAGES_PER_CALL, EXPORT_ROWS_PER_CHUNK, EXPORT_STALL_MS, exportProgressMessage, exportStalled } from "@/lib/exports/sales-job";
 
 const root = process.cwd();
 const tick = readFileSync(join(root, "app/api/jobs/tick/route.ts"), "utf8");
@@ -26,6 +26,17 @@ describe("الطلب الطويل بيتقسم على سقف نداءات", () =
   it("وكل دفعة بتعمل نبضة على صف المهمة", () => {
     expect(tick).toContain("export_heartbeat_failed");
     expect(tick).toContain("updated_at: new Date().toISOString()");
+  });
+
+  it("والعدّاد بيتكتب مع كل دفعة، مش في آخر الدورة", () => {
+    // اتقاس: الدورة كتبت ٥ دفعات / ٩٧٨ كيلو والرسالة قالت «آخر صف اتكتب: 0».
+    expect(tick).toContain("payload: { ...base, rows_done: written }");
+    expect(tick).toContain("await heartbeat(rowsDone)");
+  });
+
+  it("والدفعة صغيرة: ٥٠٠ صف، مش ٢٠٠٠", () => {
+    expect(EXPORT_ROWS_PER_CHUNK).toBeLessThanOrEqual(500);
+    expect(EXPORT_PAGES_PER_CALL).toBeLessThanOrEqual(5);
   });
 });
 

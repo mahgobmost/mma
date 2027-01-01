@@ -17,6 +17,14 @@ export type ReadAll<T> = {
   error: string | null;
   /** Every row came back. False means the list is a prefix and must not be treated as the table. */
   complete: boolean;
+  /**
+   * عدد الموجات اللي اتبعتت، وأكبر عدد صفحات كان في الهوا في نفس اللحظة. الاتنين بيتقاسوا مش بيتفترضوا:
+   * لما الموجة تبقى مش شغالة (أو الـruntime بيسلسل الطلبات) الرقم `maxInFlight` بيقول كده، ومش بنخمّن.
+   */
+  waves: number;
+  maxInFlight: number;
+  /** الزمن الكلي بالمللي ثانية — عشان الشاشة تقول الوقت ده بيتصرف فين. */
+  ms: number;
 };
 
 export async function readAllRows<T>(
@@ -29,10 +37,15 @@ export async function readAllRows<T>(
   parallel = 1,
 ): Promise<ReadAll<T>> {
   const rows: T[] = [];
+  const startedAt = Date.now();
+  let waves = 0;
+  let maxInFlight = 0;
   const size = Math.max(1, Math.floor(pageSize));
   const width = Math.max(1, Math.min(Math.floor(parallel), maxPages));
   for (let start = 0; start < maxPages; start += width) {
     const count = Math.min(width, maxPages - start);
+    waves += 1;
+    maxInFlight = Math.max(maxInFlight, count);
     // كل صفحات الموجة بتتبعت مع بعض. الترتيب محفوظ: الصفوف بتتجمّع بترتيب الصفحة، مش بترتيب الرد.
     const reads = await Promise.all(
       Array.from({ length: count }, (_, index) => {
@@ -47,18 +60,18 @@ export async function readAllRows<T>(
         // ناجح على ٥٠٠). الصفحة اللي فشلت بتتعاد **لوحدها** قبل ما نقول إن القراية فشلت.
         const page = start + offset;
         const retry = await Promise.resolve(readPage(page * size, page * size + size - 1));
-        if (retry.error) return { rows, error: retry.error.message, complete: false };
+        if (retry.error) return { rows, error: retry.error.message, complete: false, waves, maxInFlight, ms: Date.now() - startedAt };
         const chunk = Array.isArray(retry.data) ? (retry.data as T[]) : [];
         rows.push(...chunk);
-        if (chunk.length < size) return { rows, error: null, complete: true };
+        if (chunk.length < size) return { rows, error: null, complete: true, waves, maxInFlight, ms: Date.now() - startedAt };
         continue;
       }
       const chunk = Array.isArray(read.data) ? (read.data as T[]) : [];
       rows.push(...chunk);
       // A short page is the end of the table: Postgres returned everything it had left. أي صفحة بعدها
       // في نفس الموجة اتقرت على الفاضي وبتترمي — مش بتتحسب صفوف ولا بتكمّل قراية.
-      if (chunk.length < size) return { rows, error: null, complete: true };
+      if (chunk.length < size) return { rows, error: null, complete: true, waves, maxInFlight, ms: Date.now() - startedAt };
     }
   }
-  return { rows, error: null, complete: false };
+  return { rows, error: null, complete: false, waves, maxInFlight, ms: Date.now() - startedAt };
 }

@@ -62,6 +62,10 @@ describe("قراءة الجدول كله", () => {
     expect(waved.rows).toEqual(sequential.rows);
     expect(waved.complete).toBe(true);
     expect(peak).toBe(4);
+    // القياس نفسه بيتقاس: عدد الموجات وأقصى صفحات في الهوا — مش بنفترض إن الموجة شغالة.
+    expect(waved.waves).toBeLessThan(sequential.waves);
+    expect(waved.maxInFlight).toBe(4);
+    expect(typeof waved.ms).toBe("number");
   });
 
   it("موجة فيها صفحة ناقصة: بتوقف عندها ومبتاخدش اللي بعدها", async () => {

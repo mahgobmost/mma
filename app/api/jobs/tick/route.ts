@@ -278,8 +278,14 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
     let chars = 0;
     // نبضة: كل دفعة بتتكتب، صف المهمة بيقول «لسه شغال» — من غيرها مهمة ماتت بتفضل `running` للأبد
     // والشاشة تقول «بيتجهّز».
-    const heartbeat = async () => {
-      const beat = await sb.from("jobs").update({ updated_at: new Date().toISOString() }).eq("id", job.id).select("id");
+    // العدّاد بيتكتب مع **كل دفعة**، مش في آخر الدورة: دورة ماتت في النص كانت بتقول «آخر صف اتكتب: 0»
+    // وهي كتبت ٥ دفعات — رقم بيكدب على الشغل اللي اتعمل.
+    const heartbeat = async (written: number) => {
+      const beat = await sb
+        .from("jobs")
+        .update({ updated_at: new Date().toISOString(), payload: { ...base, rows_done: written } })
+        .eq("id", job.id)
+        .select("id");
       if (beat.error) console.error(`jobs/tick: export_heartbeat_failed: ${beat.error.message} (${job.id})`);
     };
     const flush = async (force: boolean) => {
@@ -292,7 +298,7 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
       seq += 1;
       pending = [];
       chars = 0;
-      await heartbeat();
+      await heartbeat(rowsDone);
     };
 
     if (rowsDone === 0) {

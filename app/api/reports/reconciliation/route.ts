@@ -67,10 +67,26 @@ type LedgerPage<T> = PromiseLike<{ data: T[] | null; error: { message: string } 
 // الصفحات **بموجة** مش واحدة ورا التانية: الشاشة دي بتقرا ٣ دفاتر (مرتجعات، كوبونات، وأوردرات)،
 // وكل صفحة رحلة كاملة للقاعدة. بالتسلسل ٨ ثواني، والـWorker بيقطع الطلب قبلها. الموجة بتخلي رحلة
 // واحدة تجيب ٤ صفحات — نفس الصفوف بنفس الترتيب (الترتيب محفوظ في `readAllRows`).
-async function readAll<T>(page: (from: number, to: number) => LedgerPage<T>): Promise<{ rows: T[]; capped: boolean; error: string | null }> {
+async function readAll<T>(
+  page: (from: number, to: number) => LedgerPage<T>,
+): Promise<{ rows: T[]; capped: boolean; error: string | null; waves: number; maxInFlight: number; ms: number }> {
   const all = await readAllRows<T>(page, PAGE, MAX_PAGES, PARALLEL_PAGES);
   // سقف الصفحات اتضرب من غير خطأ = الرقم اللي فوقه أرضية، والرد بيقول كده.
-  return { rows: all.rows, capped: !all.complete && all.error === null, error: all.error };
+  return { rows: all.rows, capped: !all.complete && all.error === null, error: all.error, waves: all.waves, maxInFlight: all.maxInFlight, ms: all.ms };
+}
+
+/** ساعة واحدة للطلب كله: «٨ ثواني» تبقى مراحل، مش رقم واحد بلا مصدر. */
+function stopwatch() {
+  const start = Date.now();
+  const marks: Record<string, number> = {};
+  return {
+    mark(name: string) {
+      marks[name] = Date.now() - start;
+    },
+    done() {
+      return { ...marks, total: Date.now() - start };
+    },
+  };
 }
 
 export async function GET(request: Request) {
@@ -120,7 +136,9 @@ export async function GET(request: Request) {
     .eq("workspace_id", workspace.id)
     .gte("created_at", from.toISOString())
     .lt("created_at", until.toISOString());
+  const clock = stopwatch();
   const periodOrders = typeof countRead.count === "number" ? countRead.count : null;
+  clock.mark("ordersCount");
   const orders: OrderRow[] = [];
   let capped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -148,6 +166,7 @@ export async function GET(request: Request) {
   // filtering returns by the day they were typed compared two different sets and reported a
   // difference on every order that was placed at the end of a period and returned after it.
   type ReturnRow = { id: string; order_id: string; status: string; amount: number | null; refunded_at: string | null };
+  clock.mark("orders");
   const returnsRead = await readAll<ReturnRow>((offset, end) =>
     sb
       .from("store_returns")
@@ -178,6 +197,7 @@ export async function GET(request: Request) {
   // The ledger hit its own ceiling: the numbers below are a floor, and the reply says so.
   const returnsCapped = returnsRead.error ? Boolean(fallbackRead?.capped) : returnsRead.capped;
 
+  clock.mark("returns");
   const couponsRead = await readAll<{ id: string; order_id: string | null; amount: number | null }>((offset, end) =>
     sb
       .from("coupon_redemptions")
@@ -187,6 +207,7 @@ export async function GET(request: Request) {
       .lt("created_at", until.toISOString())
       .range(offset, end),
   );
+  clock.mark("coupons");
   const coupons = couponsRead.rows;
   const couponsAvailable = !couponsRead.error;
   const couponsCapped = couponsRead.capped;
@@ -304,6 +325,13 @@ export async function GET(request: Request) {
     periodOrders,
     // مقامات المرتجعات والكوبونات. الأوردرات في `periodOrders`.
     db,
+    // الزمن بيتصرف فين: كل دفتر بالمللي ثانية، وعدد الموجات وأقصى صفحات في الهوا — الرقم ده اللي
+    // بيقول إذا كانت الموجة شغالة في الـruntime ولا بتتحول لتسلسل.
+    timing: clock.done(),
+    reads: {
+      returns: { rows: returnsRead.rows.length, waves: returnsRead.waves, maxInFlight: returnsRead.maxInFlight, ms: returnsRead.ms },
+      coupons: { rows: couponsRead.rows.length, waves: couponsRead.waves, maxInFlight: couponsRead.maxInFlight, ms: couponsRead.ms },
+    },
     orders: {
       count: orders.length,
       total: allTotal,

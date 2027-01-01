@@ -61,6 +61,20 @@ function waveReader<T>(read: (from: number, to: number) => PromiseLike<{ data: u
     }));
 }
 
+/** ساعة واحدة للطلب كله: كل مرحلة بتسجّل وقتها، عشان «١١.٧ ثانية» تبقى مراحل مش رقم واحد. */
+function stopwatch() {
+  const start = Date.now();
+  const marks: Record<string, number> = {};
+  return {
+    mark(name: string) {
+      marks[name] = Date.now() - start;
+    },
+    done() {
+      return { ...marks, total: Date.now() - start };
+    },
+  };
+}
+
 function refused(code: string, error: { message?: string } | null, message: string) {
   if (typeof console !== "undefined") console.error(`[inventory report] ${code}`, error?.message ?? "");
   // النص الخام بيرجع في `detail` دايمًا: الكود لوحده مش تشخيص.
@@ -134,6 +148,7 @@ export async function GET(request: Request) {
 
   // A deleted product is not part of the catalogue the report values. Its stock is still on the shelf,
   // though, so it is counted on its own below rather than dropped in silence.
+  const clock = stopwatch();
   const productsRead = await readAllRows<Product>(
     waveReader((from, to) =>
       liveRows(
@@ -158,6 +173,7 @@ export async function GET(request: Request) {
     MAX_PAGES,
     PARALLEL_PAGES,
   );
+  clock.mark("products");
   if (productsRead.error) return refused("products_read_failed", { message: productsRead.error }, "مقدرناش نقرا منتجات المتجر.");
   const products: Product[] = productsRead.rows;
   // Whether the catalogue stopped at the read ceiling. It matters for the export and nothing else: the
@@ -198,6 +214,7 @@ export async function GET(request: Request) {
     MAX_PAGES,
     PARALLEL_PAGES,
   );
+  clock.mark("deleted");
   // فشل قراءة المنتجات الممسوحة معناه «مفيش قطع متشالة» في السكوت — وهو رقم مخزون. بيتقال مع الرد.
   if (goneRead.error) goneError = goneRead.error;
   // اللي رجع بيتحسب، والباقي بيتقال إنه مش مقروء — مش صفر.
@@ -248,6 +265,7 @@ export async function GET(request: Request) {
     at += slice.length;
   }
 
+  clock.mark("variants");
   // A movement now names its product as well as its option, so a product with no options can move stock
   // too. The column may not exist yet on a database that has not run the latest migration: probe once and
   // read what is there, instead of failing the whole report on a missing column.
@@ -269,6 +287,7 @@ export async function GET(request: Request) {
     MOVE_MAX_PAGES,
     PARALLEL_PAGES,
   );
+  clock.mark("moves");
   if (movesRead.error) return refused("moves_read_failed", { message: movesRead.error }, "مقدرناش نقرا حركة المخزون.");
   const moves: Move[] = movesRead.rows;
   const capped = !movesRead.complete;
@@ -439,6 +458,7 @@ export async function GET(request: Request) {
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString()),
   ]);
+  clock.mark("counts");
   const db = {
     variants: variantCount.error ? null : (variantCount.count ?? null),
     moves: moveCount.error ? null : (moveCount.count ?? null),
@@ -455,6 +475,14 @@ export async function GET(request: Request) {
     catalogue: { read: products.length, total: catalogueTotal, capped: productsCapped },
     // مقامات الدفاتر التانية (التغطية). المنتجات في `catalogue` فوق.
     db,
+    // الزمن بيتصرف فين: كل مرحلة بالمللي ثانية، وعدد الموجات وأقصى صفحات في الهوا لكل قراية.
+    // الرقم ده هو اللي بيقول إذا كانت الموجة شغالة فعلًا في الـruntime ولا بتتحول لتسلسل.
+    timing: clock.done(),
+    reads: {
+      products: { rows: productsRead.rows.length, waves: productsRead.waves, maxInFlight: productsRead.maxInFlight, ms: productsRead.ms },
+      deleted: { rows: goneRead.rows.length, waves: goneRead.waves, maxInFlight: goneRead.maxInFlight, ms: goneRead.ms },
+      moves: { rows: movesRead.rows.length, waves: movesRead.waves, maxInFlight: movesRead.maxInFlight, ms: movesRead.ms },
+    },
     totals: {
       products: products.length,
       // الخيارات اللي اتقرت فعلًا — التغطية بتقارن ده بـ`db.variants`. «متتبَّع» رقم تاني له معنى تاني.
