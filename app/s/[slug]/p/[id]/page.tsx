@@ -28,6 +28,7 @@ import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
 import { readSlugPage } from "@/lib/store/live-page";
 import { qtyLimitsFrom } from "@/lib/store/qty-limits";
+import RecentlyViewed from "../../../../../components/store/recently-viewed";
 
 export const dynamic = "force-dynamic";
 
@@ -509,6 +510,16 @@ export default async function ProductPage({
           )}
 
           <div style={{ marginTop: 16 }}>
+            {/* The visitor's own history, not the shop's: nothing here is sent anywhere. */}
+            <RecentlyViewed
+              slug={slug}
+              current={{ id: row.id, name: row.name, price: row.displayed_price ?? price, currency, image: row.image_url }}
+              accent={theme.accent}
+              ink={theme.ink}
+              muted={theme.muted}
+            />
+
+
             <ReviewForm slug={slug} productId={row.id} theme={theme} />
           </div>
         </section>

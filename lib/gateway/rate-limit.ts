@@ -47,6 +47,8 @@ export function take(state: BucketState | undefined, config: BucketConfig, now: 
 export const ROUTE_LIMITS: Record<string, BucketConfig> = {
   "POST /api/plan": { limit: 20, windowMs: 60_000 },
   "POST /api/landing/order": { limit: 10, windowMs: 60_000 },
+  // A password a script can guess a thousand times a minute is not a lock.
+  "POST /api/storefront/password": { limit: 5, windowMs: 60_000 },
   "default": { limit: 120, windowMs: 60_000 },
 };
 
