@@ -11,7 +11,7 @@ import { Icon, type IconName } from "./icons";
 import type { StoreMenuLink } from "../../lib/store/menu";
 import { StoreFooter, StoreHeader } from "./shell";
 import { StorePixels } from "./pixels";
-import { storePixels } from "../../app/s/pixels";
+import { storeOptions, storePixels } from "../../app/s/pixels";
 import { storeReturnsDays } from "../../lib/store/page";
 
 export async function StoreFrame({
@@ -44,7 +44,10 @@ export async function StoreFrame({
       <StorePixels pixels={await storePixels(slug)} />
       <StoreHeader slug={slug} brand={brand} theme={theme} hasContact={hasContact} collections={collections} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} />
       <main style={{ flex: 1, width: "100%", maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>{children}</main>
-      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} />
+      {/* الفوتر بيقول للعميل العملة اللي الأسعار بيها. الحقل ده كان بيتبعت فاضي من هنا، فكل صفحة
+          مش الرئيسية كانت تكتب «الأسعار بعملة غير محددة» — جملة كاذبة على متجر عملته محددة، وأسوأ من
+          مفيش جملة. القيمة من نفس المصدر اللي الأسعار بتتقرا منه، وبترجع للجنيه لو المتجر مختارش. */}
+      <StoreFooter slug={slug} brand={brand} theme={theme} hasContact={hasContact} menu={menu} returnsDays={returnsDays ?? (await storeReturnsDays(slug))} currency={(await storeOptions(slug)).currency} />
     </div>
   );
 }

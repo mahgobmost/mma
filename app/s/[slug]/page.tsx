@@ -9,7 +9,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StoreNotFound } from "../../../components/store/not-found";
 import { publicReader } from "../../../lib/landing/public-reader";
-import { storeCurrency, storePixels } from "../pixels";
+import { storeCurrency, storeOptions, storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
@@ -307,7 +307,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ]}
       />
       <StoreSections theme={theme} features={features} faqs={faqs} offer={offer} sections={readSections(store.body.sections)} />
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopCurrencyCode} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={(await storeOptions(slug)).currency} />
     </div>
   );
 }

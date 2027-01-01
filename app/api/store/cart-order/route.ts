@@ -297,6 +297,10 @@ export async function POST(request: Request) {
       // print and fell back to showing the total as the unit price, so a 450 product with 75 delivery
       // read as one line of 525 and «رسوم التوصيل مش متسجل» — a wrong number in the money screens.
       shipping,
+      // رسوم التحصيل. الإجمالي بيتحسب `بضاعة + شحن + رسوم − خصم`، والقيد في القاعدة بيقيس نفس المعادلة
+      // على الأعمدة. الصف ده كان بيبعت `shipping` و`total` ويسيب `fee`، فالقيد شاف ٣٩٩ مكان ٤١٤ ورفض
+      // الصف بـ23514 — يعني إحنا اللي قفلنا البيع على المتجر، مش العميل.
+      fee,
       quantity: pricing.lines.reduce((sum, line) => sum + line.qty, 0),
       // The unit price to the piastre: `landing_orders.unit_price` is numeric(12,2), and the pound
       // rounding here wrote a number the order detail then printed back as the charged price.
