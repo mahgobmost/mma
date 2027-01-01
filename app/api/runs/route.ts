@@ -200,8 +200,24 @@ export async function POST(request: Request) {
   // A run that stopped on the day's quota is not a run to throw away: it says where it stopped, and the
   // next press continues from the stage after it. Restarting from one would burn the finished stages a
   // second time and, on a quota that runs out mid-day, might never finish at all.
-  const resumeRunId =
+  let resumeRunId =
     busyRow?.status === "paused_approval" || (busyRow?.status === "running" && continuesItself) ? String(busyRow?.id ?? "") : "";
+  // تشغيلة وقفت على مرحلة مرفوضة بترجع تكمّل من اللي بعد آخر مرحلة اتسجلت — مش من الأول. الرن اللي فشل
+  // كان بيتقفل وخلاص، فأي إعادة كانت بتحرق المراحل اللي عدّت من جديد (٤ مراحل في كل محاولة).
+  if (!resumeRunId && !busyRow && askedRunId) {
+    const earlier = await sb
+      .from("runs")
+      .select("id,status")
+      .eq("id", askedRunId)
+      .eq("project_id", projectId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    const earlierRow = earlier.data as { id?: string; status?: string } | null;
+    if (earlierRow?.status === "failed") {
+      await db.from("runs").update({ status: "running", finished_at: null }).eq("id", askedRunId).select("id").maybeSingle();
+      resumeRunId = askedRunId;
+    }
+  }
 
   // The ceiling is asked before the first stage, with the real day's count.
   const today = await requestsToday(sb as never, row.workspace_id);
