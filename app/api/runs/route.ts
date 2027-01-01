@@ -479,7 +479,12 @@ export async function POST(request: Request) {
       ? await db.from("run_stages").update({ status: "running", started_at: new Date().toISOString(), finished_at: null }).eq("id", existingId).select("id").maybeSingle()
       : await sb
           .from("run_stages")
-          .insert({ workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id })
+          // upsert مش insert: إعادة المحاولة بتمر على نفس `(run_id, stage_no)`، والـinsert كان بيرتطم
+          // بـ`run_stages_run_id_stage_no_key` وبيقتل الرن — الإصلاح نفسه بقى هو العطل.
+          .upsert(
+            { workspace_id: row.workspace_id, organization_id: row.organization_id, run_id: runId, stage_no: stageNo, agent_key: agentKey, status: "running", started_at: new Date().toISOString(), created_by: me.data.user.id },
+            { onConflict: "run_id,stage_no" },
+          )
           .select("id")
           .maybeSingle();
     const stageId = (stage.data as { id?: string } | null)?.id ?? "";
@@ -487,6 +492,9 @@ export async function POST(request: Request) {
       failure = { agentKey, message: writeFailure("المرحلة ماتسجلتش", stage.error) };
       break;
     }
+    // الرقم بيتسجل في الخريطة على طول: المحاولة التانية في نفس الاستدعاء بتلاقي الصف وتحدّثه،
+    // مش بتحاول تكتب صف تاني بنفس الرقم.
+    stageIdOf.set(stageNo, stageId);
 
     const result = await executeStage(
       {
@@ -735,6 +743,13 @@ export async function POST(request: Request) {
   if (failure) {
     // رن فاشل من غير سبب في الداتابيز: أي مراقبة أو تقرير بعدين بيقرا من الصف مش من رد HTTP.
     await db.from("runs").update({ status: "failed", last_error: `${failure.agentKey}: ${failure.message}`.slice(0, 2000) }).eq("id", runId).select("id").maybeSingle();
+    // مرحلة فضلت `running` على رن مقفول بتقعد `running` للأبد، وأي شاشة أو تقرير بيقراها بيفتكرها شغالة.
+    await db
+      .from("run_stages")
+      .update({ status: "flagged", finished_at: new Date().toISOString(), last_error: `الرن اتقفل: ${failure.message}`.slice(0, 2000) })
+      .eq("run_id", runId)
+      .eq("status", "running")
+      .select("id");
     return NextResponse.json(
       { ok: false, code: "stage_failed", message: `التشغيل وقف عند ${failure.agentKey}: ${failure.message}`, runId, stoppedAtStage: failure.stageNo ?? lastStageNo, stagesPlanned: order.length, stagesDone: done.length, stages: done },
       { status: 502 },

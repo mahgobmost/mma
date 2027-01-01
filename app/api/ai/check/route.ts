@@ -64,10 +64,8 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-  const allowance = await readAllowance(
-    sb as never,
-    String((org.data as { organization_id?: string | null } | null)?.organization_id ?? ""),
-  );
+  const organizationId = String((org.data as { organization_id?: string | null } | null)?.organization_id ?? "");
+  const allowance = await readAllowance(sb as never, organizationId);
   if (allowance.state === "refused") {
     return NextResponse.json({ ok: false, code: allowance.code, message: allowance.message }, { status: refusalStatus(allowance.code) });
   }
@@ -137,6 +135,33 @@ export async function POST(request: Request) {
     }
   }
 
+  // النداءات دي بتتصرف فعلًا (مفاتيح المؤسسة، ومزوّدين بيتحاسبوا بالنداء)، والعدّاد اليومي بيقرا
+  // `stage_calls` + `prompt_runs` — مش `usage`. من غير السطر ده الراوت بيعدّي على البوّابة وبيصرف
+  // بلا ما العدّاد يشوفه، فأي حلقة عليه مالهاش سقف. كل نداء بيتسجل صف.
+  let recorded = true;
+  if (organizationId) {
+    const rows = checks.map((check) => ({
+      workspace_id: space.id,
+      organization_id: organizationId,
+      project_id: null,
+      agent_key: null,
+      prompt_text: "فحص مزوّد من شاشة التشخيص",
+      model: check.model,
+      output_text: check.ok ? (check.answer ?? "تم") : (check.error ?? "فشل"),
+      tokens_in: 0,
+      tokens_out: 0,
+    }));
+    if (rows.length) {
+      const written = await sb.from("prompt_runs").insert(rows).select("id");
+      if (written.error) {
+        recorded = false;
+        console.error("[ai/check] النداءات ماتسجلتش في عدّاد اليوم", written.error.message);
+      }
+    }
+  } else {
+    recorded = false;
+  }
+
   const working = checks.filter((c) => c.ok).map((c) => c.provider);
-  return NextResponse.json({ ok: working.length > 0, checked: checks.length, working, checks });
+  return NextResponse.json({ ok: working.length > 0, checked: checks.length, working, checks, recorded });
 }
