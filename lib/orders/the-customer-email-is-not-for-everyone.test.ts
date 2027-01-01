@@ -64,3 +64,13 @@ describe("إيميل العميل", () => {
     expect(page).not.toContain('.select("email")');
   });
 });
+
+// «اتنقل ٥، و٢ اترفضوا: new row violates row-level security policy» — رسالة الراوت الخام في ملاحظة
+// الأوردرات. اللي بيتكتب للتاجر جملة عربية، والنص الإنجليزي بيروح للوج.
+describe("رفض النقل الجماعي", () => {
+  it("بيتحول لجملة عربية مش رسالة القاعدة", () => {
+    const page = readFileSync(join(process.cwd(), "app/orders/page.tsx"), "utf8");
+    expect(page).toContain("refused.push(sentence(json.code, json.message))");
+    expect(page).not.toContain('refused.push(json.message ?? "مرفوض")');
+  });
+});

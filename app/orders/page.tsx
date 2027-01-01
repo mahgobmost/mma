@@ -31,6 +31,7 @@ import {
   stampParts,
   type Risk,
 } from "@/lib/orders/parity";
+import { sentence } from "@/lib/ui/messages";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { useTeamRole } from "@/lib/auth/role";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
@@ -360,9 +361,11 @@ function OrdersDesk() {
           headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
           body: JSON.stringify({ orderId: id, status: next }),
         });
-        const json = (await res.json()) as { ok?: boolean; message?: string };
+        const json = (await res.json()) as { ok?: boolean; message?: string; code?: string };
         if (json.ok) moved += 1;
-        else refused.push(json.message ?? "مرفوض");
+        // رسالة الراوت ممكن تكون كلام القاعدة الإنجليزي. اللي بيتكتب في الملاحظة جملة عربية،
+        // والنص الخام بيروح للوج — قايمة رفض بالإنجليزي جنب أوردرات اتنقلت مش بتقول للتاجر حاجة.
+        else refused.push(sentence(json.code, json.message));
       }
       const label = MOVE_TARGETS.find((target) => target.key === next)?.label ?? next;
       setNote(
