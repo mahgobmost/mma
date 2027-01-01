@@ -8,6 +8,7 @@
 // A product sold in sizes or colours is ordered by its variant: the option's own price is charged, the
 // option's own count is taken down, and an order that names no option on a product that has options is
 // refused — a parcel packed without the size the customer chose is the shop's mistake to prevent.
+import { checkCartOrderBody } from "@/lib/store/cart-order-body";
 import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
 import { parseMoney } from "@/lib/store/price";
@@ -48,7 +49,10 @@ export async function POST(request: Request) {
   // A preview prices the order without placing it: the shopper types a code and sees the total before
   // she commits, and nothing is written. The customer's own fields are only required to place it.
   const preview = body.preview === true;
-  const couponInput = normalizeCode(String(body.coupon ?? ""));
+  // نفس اسمين الكود في مسار السلة: `coupon` أو `couponCode` — حقل مش مفهوم مايتبلّعش.
+  const couponShape = checkCartOrderBody(body);
+  if (couponShape.couponConflict) return fail(400, "coupon_conflict", "الطلب فيه كودين كمبيون مختلفين (`coupon` و`couponCode`) — ابعت واحد بس.");
+  const couponInput = normalizeCode(couponShape.coupon);
   const variantId = String(body.variantId ?? "").trim();
   if (!slug || !productId) return fail(400, "missing_target", "مفيش متجر أو منتج في الطلب.");
   if (!preview) {

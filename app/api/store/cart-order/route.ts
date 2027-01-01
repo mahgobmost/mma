@@ -3,6 +3,7 @@
 //
 // The cart travels as ids and quantities only — see lib/store/cart — so a shopper cannot edit a price
 // into the form, and a product that went off sale between the cart and the order is refused by name.
+import { CART_ORDER_KEYS, checkCartOrderBody } from "@/lib/store/cart-order-body";
 import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
 import { roundMoney } from "@/lib/money/round";
@@ -42,6 +43,14 @@ export async function POST(request: Request) {
   } catch {
     return fail(400, "bad_body", "الطلب مش JSON صالح.");
   }
+  // شكل الجسم الأول: أي حقل مش في الجرد بيترفض بـ400، والكود بيتقري من `coupon` أو `couponCode`.
+  const shape = checkCartOrderBody(body);
+  if (shape.unknownKeys.length) {
+    return fail(400, "unknown_field", `الطلب فيه حقل مش معروف: «${shape.unknownKeys[0]}» — مش هنعدّيه وأنا مش فاهمه. الحقول المقبولة: ${CART_ORDER_KEYS.join(" · ")}.`);
+  }
+  if (shape.couponConflict) {
+    return fail(400, "coupon_conflict", "الطلب فيه كودين كمبيون مختلفين (`coupon` و`couponCode`) — ابعت واحد بس.");
+  }
   const slug = String(body.slug ?? "").trim();
   const governorate = String(body.governorate ?? "").trim();
   const name = String(body.name ?? "").trim();
@@ -61,7 +70,7 @@ export async function POST(request: Request) {
   if (!isEgyptMobile(phone) && (!preview || phoneTyped)) {
     return fail(422, "bad_phone", "اكتب رقم موبايل صح (11 رقم يبدأ بـ01).");
   }
-  const couponInput = normalizeCode(String(body.coupon ?? ""));
+  const couponInput = normalizeCode(shape.coupon);
   const lines = normalizeCart(body.items);
   if (!slug) return fail(400, "missing_target", "مفيش متجر في الطلب.");
   if (!lines.length) return fail(400, "empty_cart", "السلة فاضية.");

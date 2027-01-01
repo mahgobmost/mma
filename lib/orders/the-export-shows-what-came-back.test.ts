@@ -26,7 +26,8 @@ describe("تصدير الأوردرات", () => {
   it("حالة الدفع بتحسب الصافي، بدالة واحدة مش بنص مكتوب في الشاشة", () => {
     // التسميات مكانها `paymentStateWithRefunds` — التصدير بيسألها بدل ما يكتب نسخة تانية من القاعدة.
     expect(fn).toContain("paymentStateWithRefunds(");
-    expect(fn).toContain("roundMoney(total - refunded)");
+    // الصافي = محصّل − مردود (تعريف `0324`)، مش إجمالي − مردود: الإجمالي قيمة طلبات مش فلوس دخلت.
+    expect(fn).toContain("roundMoney(collected - refunded)");
   });
 
   it("BOM موجود، والعدّاد بيقول هيصدّر كام", () => {
