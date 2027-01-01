@@ -12,7 +12,7 @@ import type { StoreMenuLink } from "../../lib/store/menu";
 import { StoreFooter, StoreHeader } from "./shell";
 import { StorePixels } from "./pixels";
 import { storeOptions, storePixels } from "../../app/s/pixels";
-import { storeReturnsDays } from "../../lib/store/page";
+import { storeMotion, storeReturnsDays } from "../../lib/store/page";
 
 export async function StoreFrame({
   slug,
@@ -37,8 +37,18 @@ export async function StoreFrame({
   maxWidth: number;
   children: ReactNode;
 }) {
+  // الحركة من نفس صف المتجر: سمات على الجذر، والقواعد في ستايل المتجر — مفيش JS بيتحمّل قبل الصورة.
+  const motion = await storeMotion(slug);
   return (
-    <div className="st-page" dir="ltr" lang="en" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div
+      className="st-page"
+      dir="ltr"
+      lang="en"
+      data-ken={motion.kenBurns ? "1" : "0"}
+      data-reveal={motion.reveal ? "1" : "0"}
+      data-lift={motion.cardLift ? "1" : "0"}
+      style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}
+    >
       {/* The ad pixels belong to the shop, not to its home page: a shopper who lands on a collection,
           a policy or the tracking form was bought with the same money as one who lands on the front. */}
       <StorePixels pixels={await storePixels(slug)} />

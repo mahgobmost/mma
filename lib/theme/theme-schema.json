@@ -4760,6 +4760,52 @@
     "description": "الفوتر — حشو تحت (px)",
     "default": 64,
     "group": "الأقسام — الفوتر"
+   },
+   {
+    "name": "motion_ken_burns",
+    "_key": "motion.kenBurns",
+    "type": "boolean",
+    "description": "صورة الهيرو تتكبّر بهدوء أول ما المتجر يفتح",
+    "default": false,
+    "group": "الحركة",
+    "_css_var": "--st-motion-ken",
+    "_selector": ".st-page[data-ken=\"1\"] .st-hero img",
+    "_exists_today": true
+   },
+   {
+    "name": "motion_ken_burns_seconds",
+    "_key": "motion.kenBurnsSeconds",
+    "type": "number",
+    "description": "مدة التكبير بالثواني",
+    "default": 16,
+    "min": 12,
+    "max": 20,
+    "group": "الحركة",
+    "_css_var": "--st-motion-ken-duration",
+    "_selector": "animation-duration",
+    "_exists_today": true
+   },
+   {
+    "name": "motion_reveal",
+    "_key": "motion.reveal",
+    "type": "boolean",
+    "description": "الأقسام تظهر وهي داخلة الشاشة",
+    "default": false,
+    "group": "الحركة",
+    "_css_var": "--st-motion-reveal",
+    "_selector": ".st-page[data-reveal=\"1\"] main>section",
+    "_exists_today": true
+   },
+   {
+    "name": "motion_card_lift",
+    "_key": "motion.cardLift",
+    "type": "boolean",
+    "description": "كارت المنتج يرتفع شوية تحت الماوس",
+    "default": false,
+    "group": "الحركة",
+    "_css_var": "--st-motion-lift",
+    "_selector": ".st-page[data-lift=\"1\"] .st-tile:hover",
+    "_exists_today": true
    }
   ]
  },

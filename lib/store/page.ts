@@ -8,6 +8,8 @@ import { hasStoreSlug, liveStore } from "./published";
 import { readSlugPage } from "./live-page";
 import { publicReader } from "../landing/public-reader";
 import { applyOverrides, themeById, type StoreTheme } from "./themes";
+import { resolveMotion, type Motion } from "../theme/motion";
+import type { Overrides } from "../theme/tokens";
 import { readMenu, type StoreMenuLink } from "./menu";
 
 export type StoreContact = { phone?: string; whatsapp?: string };
@@ -100,3 +102,23 @@ export async function storeIsLive(slug: string): Promise<boolean> {
 }
 
 export { hasStoreSlug, liveStore };
+
+/**
+ * حركة المتجر، من نفس الصف اللي بيتقرا منه كل حاجة تانية.
+ *
+ * الصفحة بتقرا إعداداتها بنفسها بدل ما كل صفحة تمرّرها: تسع صفحات بتستخدم نفس الإطار، وتاسعة بتنسى
+ * تمرّر حاجة زي دي — وده بالظبط اللي حصل مع مدة الاسترجاع قبل كده.
+ */
+export async function storeMotion(slug: string): Promise<Motion> {
+  const sb = publicReader();
+  const page = await sb
+    .from("landing_pages")
+    .select("body")
+    .eq("body->>slug", slug)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const body = (page.data as { body?: StoreBody } | null)?.body;
+  const overrides = (body?.themeOverrides ?? (body?.options as { themeOverrides?: Overrides } | undefined)?.themeOverrides) ?? null;
+  return resolveMotion(overrides);
+}

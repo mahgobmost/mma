@@ -348,6 +348,26 @@ main>section{border-top:1px solid var(--st-line)}
   footer a{padding-block:11px;margin-block:-11px}
 }
 
+/* ── 7. الحركة (اختيارية من لوحة التاجر) ─────────────────────────────────────
+   القيم بتوصل كسمات على «.st-page« من «storeMotion«، والقواعد هنا. مفيش مكتبة ومفيش سكربت: الـKen Burns
+   والرفعة transitions عادية، والظهور عند السكرول بـ«animation-timeline: view()« اللي بيشتغل من غير JS.
+   «prefers-reduced-motion« بيقفل التلاتة — الحركة مش ميزة لو بتضايق. */
+@keyframes st-ken{from{transform:scale(1)}to{transform:scale(1.08)}}
+@keyframes st-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.st-page[data-ken="1"] .st-hero img,
+.st-page[data-ken="1"] .st-hero-media img{animation:st-ken var(--st-motion-ken-duration,16s) ease-out both;will-change:transform}
+.st-page[data-lift="1"] .st-tile{transition:transform .2s ease,box-shadow .2s ease}
+.st-page[data-lift="1"] .st-tile:hover{transform:translateY(-4px);box-shadow:0 12px 26px rgba(20,19,15,.12)}
+@supports (animation-timeline: view()){
+  .st-page[data-reveal="1"] main>section{animation:st-rise both;animation-timeline:view();animation-range:entry 0% cover 25%}
+}
+@media (prefers-reduced-motion: reduce){
+  .st-page[data-ken="1"] .st-hero img,
+  .st-page[data-ken="1"] .st-hero-media img,
+  .st-page[data-reveal="1"] main>section{animation:none!important}
+  .st-page[data-lift="1"] .st-tile:hover{transform:none;box-shadow:none}
+}
+
 `}</style>
       {/* The shop's promise, said once at the top the way the theme's own demo says its sale: a strip
           that costs one line and answers the three questions a cash-on-delivery buyer asks first. */}

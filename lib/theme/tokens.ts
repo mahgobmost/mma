@@ -260,6 +260,8 @@ export function resolveType(t: Theme, overrides?: Overrides | null) {
   return type;
 }
 
+import { motionVars, resolveMotion } from "./motion";
+
 // ------------------------------------------------------------------ layout + sections
 export type Layout = {
   pageWidth: number; gutter: number; sectionPaddingTop: number; sectionPaddingBottom: number;
@@ -505,5 +507,6 @@ export function resolveTheme(base: Theme, overrides?: Overrides | null) {
   const layout = resolveLayout(theme, overrides);
   const schemes = resolveSchemes(theme, overrides);
   const sections = resolveSections(overrides);
-  return { theme, tokens, type, layout, schemes, sections, vars: toCssVars(theme, tokens, layout, type, base, overrides) };
+  const motion = resolveMotion(overrides);
+  return { theme, tokens, type, layout, schemes, sections, motion, vars: { ...toCssVars(theme, tokens, layout, type, base, overrides), ...motionVars(motion) } };
 }
