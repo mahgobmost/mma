@@ -367,3 +367,40 @@ export function netCollected(orders: RevenueOrder[], refunds: RefundRow[]): NetC
     unmeasured: refunded.unmeasured,
   };
 }
+
+/**
+ * الاسترداد بيتقسم نصين: اللي غطّته فلوس دخلت فعلًا، واللي اترد على أوردر **ما اتحصّلش**.
+ *
+ * العطل المقيس: أوردرات مسلّمة محصّلها صفر اترد عليها 1,600 من 1,900، والصافي طلع **−535**. الصافي
+ * السالب مش رقم إيراد — هو أثر استرداد على فلوس مادخلتش. فالخصم بيتحسب على المغطّى بس، والباقي
+ * بيتقال في خانة منفصلة اسمها صريح.
+ */
+export type RefundSplit = {
+  /** استرداد على أوردر دخل منه فلوس — ده اللي بيتخصم من الصافي. */
+  covered: number;
+  /** استرداد على أوردر محصّله صفر أو مجهول — بيتقال، مابيتخصمش من الصافي. */
+  uncollected: number;
+  /** صفوف استرداد من غير مبلغ — العدد، مش الصفر. */
+  unmeasured: number;
+};
+
+export function splitRefunds(
+  refunds: Array<RefundRow & { order_id?: string | null }>,
+  collectedByOrder: Map<string, number | null>,
+): RefundSplit {
+  let covered = 0;
+  let uncollected = 0;
+  let unmeasured = 0;
+  for (const row of refunds) {
+    if (typeof row.amount !== "number" || !Number.isFinite(row.amount)) {
+      unmeasured += 1;
+      continue;
+    }
+    const orderId = row.order_id ?? "";
+    const collected = orderId ? collectedByOrder.get(orderId) ?? null : null;
+    // المغطّى: الأوردر دخل منه فلوس. الباقي: مفيش فلوس دخلت، أو الأوردر مش في القايمة (مجهول ⇒ مانخصمش).
+    if (typeof collected === "number" && collected > 0) covered += row.amount;
+    else uncollected += row.amount;
+  }
+  return { covered: roundMoney(covered), uncollected: roundMoney(uncollected), unmeasured };
+}

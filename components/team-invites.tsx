@@ -177,8 +177,10 @@ export function TeamInvites({ workspaceId }: { workspaceId: string }) {
     <section className="panel">
       <h2 className="mb-1">الفريق</h2>
       <p className="mb-3 text-xs text-muted">
-        دورين بس: <strong>مدير</strong> بيدير الحساب كله، و<strong>أوبريدر</strong> بيحدّث الأوردرات.
-        الدعوة بتشتغل بس للإيميل اللي اتبعتت له.
+        {/* الأدوار بأسمائها اللي في القايمة فعلًا. «مدير» و«أوبريدر» كلمات مفيش عمود بيحملها،
+            ونص بيوصف أدوار مش موجودة بيخلي التاجر يدوّر على حاجة مش هناك. */}
+        الأدوار: <strong>مالك</strong> بيدير الحساب كله، و<strong>محرر</strong> بيحدّث الأوردرات والمنتجات،
+        و<strong>مشاهد</strong> بيقرا ومابيغيّرش. الدعوة بتشتغل بس للإيميل اللي اتبعتت له.
       </p>
       {error && <p role="alert" className="mb-2 text-xs" style={{ color: "var(--destructive)" }}>{error}</p>}
       {note && <p className="mb-2 text-xs text-muted">{note}</p>}

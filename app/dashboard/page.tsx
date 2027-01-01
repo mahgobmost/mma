@@ -13,6 +13,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 import { moneyLabel } from "@/lib/reports/money-labels";
+import { splitRefunds } from "@/lib/cod/revenue";
 import { UNCOLLECTED_VIEW, ageLine, owedOf, owedTotal, type UncollectedRow } from "@/lib/cod/uncollected";
 import { collectedAmountOf, isCollectedStatus, isLostStatus, isPaid, netCollected, paidRevenue, withCourierRevenue } from "@/lib/cod/revenue";
 import { salesTotals } from "@/lib/dashboard/sales";
@@ -75,7 +76,7 @@ const SHOW_EMPTY_NOTE = false;
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   // Money that left the shop in the same window. Without it «اتحصّل» was a number that only grew.
-  const [refunds, setRefunds] = useState<Array<{ amount: number | null }>>([]);
+  const [refunds, setRefunds] = useState<Array<{ order_id?: string | null; amount: number | null }>>([]);
   // فلوس لسه ماتحصّلتش: من الفيو `v_store_uncollected` (`0324`) — نفس مصدر الحقيقة، مش حساب تاني.
   const [uncollected, setUncollected] = useState<UncollectedRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -144,11 +145,11 @@ export default function DashboardPage() {
           .limit(ORDERS_MAX);
         const refundRows = await client
           .from("store_returns")
-          .select("amount")
+          .select("order_id,amount")
           .eq("workspace_id", workspace.id)
           .eq("status", "refunded")
           .gte("refunded_at", since);
-        if (alive) setRefunds((refundRows.data ?? []) as Array<{ amount: number | null }>);
+        if (alive) setRefunds((refundRows.data ?? []) as Array<{ order_id?: string | null; amount: number | null }>);
         // اللي لسه ماتحصّل: الفيو بيحسب المستحق ويستثني المرتجع المستلَم. قراية، مش حساب.
         const owedRows = await client
           .from(UNCOLLECTED_VIEW)
@@ -211,6 +212,13 @@ export default function DashboardPage() {
       orders.map((order) => ({ status: order.status, total: order.total ?? null, payment_status: order.payment_status ?? null, collected: order.cod_collected ?? null })),
       refunds,
     );
+    // الاسترداد بيتقسم: اللي غطّته فلوس دخلت (بيتخصم) واللي اترد على أوردر ما اتحصّلش (بيتقال لوحده).
+    // الصافي السالب كان أثر استرداد على فلوس مادخلتش — مش إيراد سالب.
+    const collectedByOrder = new Map<string, number | null>(
+      orders.map((order) => [order.id, typeof order.cod_collected === "number" ? order.cod_collected : null]),
+    );
+    const split = splitRefunds(refunds, collectedByOrder);
+    const net = money.collected === null ? null : Math.max(0, money.collected - split.covered);
     return {
       count: orders.length,
       sales,
@@ -219,7 +227,10 @@ export default function DashboardPage() {
       withCourier: withCourier.value,
       withCourierOrders: withCourier.orders,
       refunded: money.refunded,
-      net: money.net,
+      net,
+      refundsCovered: split.covered,
+      refundsUncollected: split.uncollected,
+      refundsUnmeasured: split.unmeasured,
       refundsUnknown: money.refunded === null || refunds === null,
       collectedCount,
       today,
@@ -485,7 +496,19 @@ export default function DashboardPage() {
                 label={moneyLabel("net")}
                 value={stats ? money(stats.net) : DASH}
                 // دخل − مرتجع. الرقم ده هو اللي يتحسب «إيراد»؛ «قيمة الأوردرات» فوق مش فلوس.
-                note={stats ? (stats.refundsUnknown ? "المرتجعات مش مقروءة، فالصافي مش معروف" : `الفلوس اللي دخلت ${money(stats.collected)} − مردود ${money(stats.refunded)}`) : undefined}
+                note={
+                  stats
+                    ? stats.refundsUnknown
+                      ? "المرتجعات مش مقروءة، فالصافي مش معروف"
+                      : [
+                          `الفلوس اللي دخلت ${money(stats.collected)} − مردود ${money(stats.refundsCovered)}`,
+                          stats.refundsUncollected > 0 ? `استرداد على أوردرات غير محصّلة ${money(stats.refundsUncollected)} (برّه الصافي)` : null,
+                          stats.refundsUnmeasured > 0 ? `${stats.refundsUnmeasured} استرداد من غير مبلغ` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                    : undefined
+                }
               />
               <Stat
                 label="متوسط الأوردر"

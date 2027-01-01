@@ -59,10 +59,13 @@ export default function ReviewsPage() {
   const summary = useMemo(() => {
     const published = rows.filter((row) => row.status === "published");
     const sum = published.reduce((total, row) => total + row.rating, 0);
+    // كل عدّاد بيعدّ حالته هو. «مخفية» كانت `rows - published` — يعني المستني كان بيتحسب مخفي،
+    // فمراجعة واحدة مستنية وصفر مخفية كانت الشاشة تقول «1 مخفية» والتاب يبقى فاضي.
     return {
       total: rows.length,
       published: published.length,
-      hidden: rows.length - published.length,
+      hidden: rows.filter((row) => row.status === "hidden").length,
+      pending: rows.filter((row) => row.status === "pending").length,
       average: published.length ? sum / published.length : null,
     };
   }, [rows]);
@@ -124,7 +127,7 @@ export default function ReviewsPage() {
         ) : (
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
             {note ? <p style={{ margin: 0, fontSize: "var(--text-13)", color: note.tone === "error" ? "var(--danger-text, #b42318)" : "var(--text-secondary)" }}>{note.text}</p> : null}
-            <Card title={`${toArabicDigits(String(summary.total))} مراجعة`} description={summary.average === null ? "مفيش مراجعة منشورة بعد." : `المتوسط ${toArabicDigits(summary.average.toFixed(1))} من 5 · ${toArabicDigits(String(summary.published))} منشورة · ${toArabicDigits(String(summary.hidden))} مخفية`}>
+            <Card title={`${toArabicDigits(String(summary.total))} مراجعة`} description={summary.average === null ? "مفيش مراجعة منشورة بعد." : `المتوسط ${toArabicDigits(summary.average.toFixed(1))} من 5 · ${toArabicDigits(String(summary.published))} منشورة · ${toArabicDigits(String(summary.pending))} مستنية نشر · ${toArabicDigits(String(summary.hidden))} مخفية`}>
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.7 }}>
                   التقييم بيتسجل «مستني نشر» ومش بيظهر في المتجر لحد ما تنشره. العدد المستني: {toArabicDigits(String(pending))}.
