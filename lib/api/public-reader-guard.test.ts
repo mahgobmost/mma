@@ -32,7 +32,7 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "app/api/store/review/route.ts": "public storefront review: same rule",
   "app/api/store/track/route.ts": "public order tracking: slug -> landing page row -> workspace",
   "app/l/[id]/route.ts": "public landing page by id or slug; serves published HTML only",
-  "app/sitemap.ts": "public sitemap: published pages only",
+  "lib/landing/sitemap-entries.ts": "public sitemap: published pages only",
   "app/s/metadata.ts": "store page metadata; the slug decides the store",
   "app/s/pixels.ts": "store pixel config; the slug decides the store",
   "app/s/collections.ts": "store collections; the slug decides the store",

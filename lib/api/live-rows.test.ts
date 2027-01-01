@@ -59,7 +59,7 @@ describe("the soft-delete filter survives its own migration", () => {
       "app/api/store/review/route.ts",
       "app/api/products/sync/route.ts",
       "app/api/inventory/adjust/route.ts",
-      "app/sitemap.ts",
+      "lib/landing/sitemap-entries.ts",
     ];
     for (const file of files) {
       const source = readFileSync(join(process.cwd(), file), "utf8");

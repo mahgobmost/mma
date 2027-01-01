@@ -7,21 +7,17 @@
 // `updated_at`, a column `landing_pages` does not have, and the failure was caught and dropped. The
 // table has `created_at`; that is what a sitemap's lastModified gets, and any read error is now named
 // instead of being turned into a one-link sitemap that looks like a success.
-import type { MetadataRoute } from "next";
-import { liveRows } from "@/lib/api/live-rows";
-import { publicReader } from "@/lib/landing/public-reader";
-import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
+import { liveRows } from "../api/live-rows";
+import { publicReader } from "./public-reader";
+import { pageHtml, pageSlug, type PageRow } from "./page-rows";
 
-// A build must never need a runtime secret.
+// The entries, not the route.
 //
-// `publicReader()` refuses without `SUPABASE_SERVICE_KEY` — the right rule at runtime, and a build-killer
-// at build time: the key is a Worker secret, the build environment does not have it, Next prerendered this
-// route because of `revalidate`, the throw failed the build, and the live Worker kept serving the last
-// version it had managed to publish. Fourteen commits sat on main while the site was hours old.
-//
-// So the route renders per request (where the secret exists), and a missing key answers with the root
-// entry and a line in the log instead of taking the build down with it.
-export const dynamic = "force-dynamic";
+// They lived in `app/sitemap.ts`, which Next prerenders at build time — and `publicReader()` refuses
+// without `SUPABASE_SERVICE_KEY`, a Worker secret the build environment does not have. The throw failed
+// every build and the live Worker kept serving the last version it had published: fourteen commits sat on
+// main while the site was hours old. The route is now a handler (`app/sitemap.xml/route.ts`) that renders
+// per request and carries its own cache header, and the entries live here where they are plain data.
 
 const COLUMNS = ["id,workspace_id,created_at,slug,body", "id,workspace_id,created_at,body"];
 
@@ -43,9 +39,12 @@ async function readPages(): Promise<{ rows: PageRow[]; error: string | null }> {
   return { rows: [], error: lastError };
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+export type SitemapEntry = { url: string; lastModified?: string; changeFrequency: string; priority: number };
+
+/** كل لينك في خريطة الموقع، بالترتيب اللي بيتكتب في الملف. */
+export async function sitemapEntries(): Promise<SitemapEntry[]> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mma.mahgobmost.workers.dev").replace(/\/$/, "");
-  const entries: MetadataRoute.Sitemap = [{ url: `${base}/`, changeFrequency: "weekly", priority: 1 }];
+  const entries: SitemapEntry[] = [{ url: `${base}/`, changeFrequency: "weekly", priority: 1 }];
 
   const { rows, error } = await readPages();
   if (error) {
@@ -100,4 +99,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
   return entries;
+}
+
+const escapeXml = (value: string): string =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+
+/** الملف نفسه كنص. دالة نضيفة، فالاختبار بيسألها من غير قاعدة ولا شبكة. */
+export function sitemapXml(entries: SitemapEntry[]): string {
+  return [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+    ...entries.map((entry) =>
+      [
+        `  <url>`,
+        `    <loc>${escapeXml(entry.url)}</loc>`,
+        entry.lastModified ? `    <lastmod>${escapeXml(entry.lastModified)}</lastmod>` : "",
+        `    <changefreq>${entry.changeFrequency}</changefreq>`,
+        `    <priority>${entry.priority}</priority>`,
+        `  </url>`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    ),
+    `</urlset>`,
+    ``,
+  ].join("\n");
 }

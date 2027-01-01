@@ -8,19 +8,25 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sitemapXml } from "../landing/sitemap-entries";
 
 const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 describe("البناء مايحتاجش سر وقت التشغيل", () => {
   it("خريطة الموقع بتتولد عند الطلب، مش وقت البناء", () => {
-    const sitemap = read("app/sitemap.ts");
-    expect(sitemap).toContain('export const dynamic = "force-dynamic"');
-    expect(sitemap).not.toContain("export const revalidate");
+    const route = read("app/sitemap.xml/route.ts");
+    expect(route).toContain('export const dynamic = "force-dynamic"');
+    expect(route).not.toContain("export const revalidate");
+    // والكاش على الحافة: الراوت مش بيتلمس الداتابيز مع كل زائر.
+    expect(route).toContain("s-maxage=3600");
+    expect(route).toContain("stale-while-revalidate=86400");
+    // والمصدر القديم اللي كان بيفشل البناء مابقاش موجود.
+    expect(() => read("app/sitemap.ts")).toThrow();
   });
 
   it("ومفتاح الخدمة الغائب بيرجع سبب، مش بيرمي", () => {
-    const sitemap = read("app/sitemap.ts");
+    const sitemap = read("lib/landing/sitemap-entries.ts");
     const call = sitemap.indexOf("sb = publicReader()");
     const guard = sitemap.lastIndexOf("try {", call);
     expect(guard).toBeGreaterThan(-1);
@@ -44,5 +50,20 @@ describe("البناء مايحتاجش سر وقت التشغيل", () => {
     };
     walk(join(root, "app"));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("ملف خريطة الموقع", () => {
+  it("بيطلع XML صالح، واللينك اللي فيه فيه & بيتعمله escape", () => {
+    const xml = sitemapXml([
+      { url: "https://shop.example/s/a&b", changeFrequency: "daily", priority: 0.9, lastModified: "2026-12-31T00:00:00Z" },
+      { url: "https://shop.example/", changeFrequency: "weekly", priority: 1 },
+    ]);
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain("<loc>https://shop.example/s/a&amp;b</loc>");
+    expect(xml).toContain("<lastmod>2026-12-31T00:00:00Z</lastmod>");
+    // اللينك اللي مالهوش تاريخ مابيكتبش سطر lastmod فاضي.
+    expect(xml.match(/<lastmod>/g)?.length).toBe(1);
+    expect(xml.trim().endsWith("</urlset>")).toBe(true);
   });
 });
