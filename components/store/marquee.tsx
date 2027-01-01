@@ -42,7 +42,7 @@ export function StoreMarquee({ items }: { theme?: StoreTheme; items: string[] })
       <style>{`
 .st-marquee{background:var(--st-accent);color:var(--st-accent-ink);overflow:hidden;border-block:1px solid color-mix(in srgb,var(--st-accent) 70%,#000)}
 .st-marquee-track{display:flex;width:max-content;animation:st-marquee 34s linear infinite}
-.st-marquee-track span{display:inline-flex;align-items:center;gap:14px;padding:12px 22px;font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;white-space:nowrap}
+.st-marquee-track span{display:inline-flex;align-items:center;gap:14px;padding:12px 22px;font-size:11px;font-weight:700;letter-spacing:0;text-transform:uppercase;white-space:nowrap}
 .st-marquee-track span::after{content:"";width:5px;height:5px;border-radius:999px;background:currentColor;opacity:.55}
 @keyframes st-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .st-marquee:hover .st-marquee-track{animation-play-state:paused}

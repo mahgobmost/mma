@@ -230,7 +230,11 @@ export const THEME_ORDER: ThemeId[] = ["prestige", "tadafuq", "dawn", "sense", "
  *  page from before the choice existed, and it should still open. */
 export function themeById(id: string | null | undefined): StoreTheme {
   const key = (id ?? "") as ThemeId;
-  return ALL_THEMES[key] ?? DEFAULT_THEME;
+  const theme = ALL_THEMES[key] ?? DEFAULT_THEME;
+  // العربي مابيتتباعدش: `letter-spacing` بيفصل الحروف الموصولة، فالكلمة بتتقرا حروف ورا بعض. الثيمات
+  // الجديدة كانت بتحط 2.4px على الليبل، والليبل ده بيوصل inline على الـJSX في ست صفحات — يعني قاعدة CSS
+  // مش هتغلبه. التصفير هنا بيغطيهم كلهم من مكان واحد، وأي تعديل صريح من التاجر في اللوحة لسه بيغلب.
+  return theme.label.letter === "0" || theme.label.letter === "0px" ? theme : { ...theme, label: { ...theme.label, letter: "0" } };
 }
 
 /**
