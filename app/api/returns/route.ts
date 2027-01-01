@@ -14,6 +14,9 @@ import { humanWriteError } from "@/lib/ui/error-text";
 import { stripQuantity } from "@/lib/cod/return-caps";
 import { amountProblem, quantityProblem, refundRoom, soldLines, type RefundRoom } from "../../../lib/cod/return-caps";
 import { roundMoney } from "@/lib/money/round";
+import { callerOf } from "@/lib/api/workspace-guard";
+import { resolveReportWorkspace } from "@/lib/api/report-workspace";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 export const dynamic = "force-dynamic";
 
@@ -81,11 +84,29 @@ export async function GET(request: Request) {
   const q = (url.searchParams.get("q") ?? "").trim();
 
   const sb = client(token);
+  // المرتجعات لكل متجر: السياسة بتسمح للأعضاء يقراوا، والعضو في متجرين كان بيقرا مرتجعات الاتنين في
+  // قايمة واحدة تحت اسم متجر واحد (اتقاس على اللايف: ٧ مرتجعات من مساحة تانية ظهرت جوه qa.store.complete).
+  // المساحة بتتحل من نفس دالة التقارير، والفلتر في الاستعلام نفسه.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const fallback = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+  const resolved = resolveReportWorkspace({
+    asked: url.searchParams.get("workspace"),
+    memberships: guard.caller.workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      role: (guard.caller.editorWorkspaceIds ?? []).includes(workspaceId) ? "editor" : "viewer",
+    })),
+    fallbackId: fallback.id,
+  });
+  if (!resolved.ok) return NextResponse.json({ ok: false, code: resolved.code, message: resolved.message }, { status: resolved.status });
+  const workspaceId = resolved.id;
+
   let query = sb
     .from("store_returns")
     .select(
       "id,order_id,status,reason,note,amount,requested_at,approved_at,received_at,refunded_at,created_at,landing_orders(order_no,name,phone,total,source),store_return_items(id,title,quantity,restock,product_id,variant_id)",
     )
+    .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(200);
 
@@ -94,7 +115,7 @@ export async function GET(request: Request) {
   // matching orders are found first and the returns are narrowed to them, so the search is still the
   // database's own and not a filter over whatever happened to load.
   if (q) {
-    const matched = await sb.from("landing_orders").select("id").or(`phone.ilike.%${q}%,name.ilike.%${q}%`).limit(200);
+    const matched = await sb.from("landing_orders").select("id").eq("workspace_id", workspaceId).or(`phone.ilike.%${q}%,name.ilike.%${q}%`).limit(200);
     if (matched.error) return NextResponse.json({ ok: false, code: "order_search_failed", message: humanWriteError(matched.error) }, { status: 400 });
     const ids = ((matched.data ?? []) as Array<{ id: string }>).map((row) => row.id);
     if (ids.length === 0) return NextResponse.json({ ok: true, returns: [] });

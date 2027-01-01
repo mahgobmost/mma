@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { PushToggle } from "@/components/push-toggle";
 import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Notification = {
   id: string;
@@ -72,9 +73,16 @@ function Feed() {
       return;
     }
     setError(null);
+    // الإشعارات بتاعة المستخدم ده في المتجر المفتوح: القايمة كانت بتقرا بالـRLS بس، فالعضو في متجرين
+    // كان بيشوف إشعارات الاتنين في قايمة واحدة.
+    const who = await sb.auth.getUser();
+    const uid = who.data.user?.id ?? "";
+    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     const { data, error: readError } = await sb
       .from("notifications")
       .select("id,event,title,body,status,created_at")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .limit(100);
     if (readError) setError(humanError(readError));
@@ -88,10 +96,15 @@ function Feed() {
     const sb = supabase();
     // Read back: a refused update answers with no error and no row, so the row went grey on this screen
     // and came back unread on the next load — the badge kept counting a notification already dealt with.
+    const who = await sb.auth.getUser();
+    const uid = who.data.user?.id ?? "";
+    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     const { data: wrote, error: writeError } = await sb
       .from("notifications")
       .update({ status: "read", read_at: new Date().toISOString() })
       .eq("id", id)
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", uid)
       .select("id");
     if (writeError) setError(humanWriteError(writeError));
     else if (!((wrote ?? []) as unknown[]).length) setError("الإشعار ماتعلّمش كمقروء — مش من حقك تعدّله.");
@@ -113,10 +126,22 @@ function Feed() {
     const token = session.session?.access_token ?? "";
     // Only this person's unread rows, and the write is verified: an update that matches nothing is a
     // refusal, not a success.
+    // «علّم الكل» كان بيمشي على `status = pending` بس: بيعلّم إشعارات كل مساحات المستخدم، ومعاهم إشعارات
+    // الزمايل — فإشعار «أوردر جديد» بيختفي من قدام حد تاني. الفلتر بقى المساحة + المستخدم نفسه.
+    const who = await sb.auth.getUser();
+    const uid = who.data.user?.id ?? "";
+    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!uid || !workspaceId) {
+      setError("مقدرناش نحدد المتجر أو الحساب — الإشعارات ماتغيّرتش.");
+      setClearing(false);
+      return;
+    }
     const write = await sb
       .from("notifications")
       .update({ status: "read", read_at: new Date().toISOString() })
       .eq("status", "pending")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", uid)
       .select("id");
     if (write.error) setError(humanWriteError(write.error));
     else {

@@ -122,6 +122,11 @@ export default function ReturnsPage() {
       const params = new URLSearchParams();
       if (tab !== "all") params.set("status", tab);
       if (search.trim()) params.set("q", search.trim());
+      // المتجر المفتوح بيتبعت مع الطلب: من غيره الـAPI بيرجع لمساحة الحساب، والعضو في متجرين كان
+      // بيشوف مرتجعات متجر تاني تحت اسم المتجر ده.
+      const { chosenWorkspace } = await import("@/lib/workspaces/active");
+      const opened = chosenWorkspace() ?? "";
+      if (opened) params.set("workspace", opened);
       const res = await fetch(`/api/returns?${params.toString()}`, { headers: { authorization: `Bearer ${t}` } });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; returns?: ReturnRow[]; message?: string };
       if (!res.ok || body.ok === false) throw new Error(body.message || "المرتجعات مجابتش.");
@@ -421,12 +426,13 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     void (async () => {
       try {
         const t = await token();
-        const res = await fetch("/api/returns/catalog", { headers: { authorization: `Bearer ${t}` } });
+        const { supabase } = await import("@/lib/supabase");
+        const { listWorkspaces, pickActive, chosenWorkspace } = await import("@/lib/workspaces/active");
+        const opened = chosenWorkspace() ?? "";
+        const res = await fetch(`/api/returns/catalog${opened ? `?workspace=${encodeURIComponent(opened)}` : ""}`, { headers: { authorization: `Bearer ${t}` } });
         const body = (await res.json().catch(() => ({}))) as { ok?: boolean; products?: Product[] };
         setProducts(body.products ?? []);
         // The last ten orders of the shop this screen is working on, so a return can start by picking one.
-        const { supabase } = await import("@/lib/supabase");
-        const { listWorkspaces, pickActive, chosenWorkspace } = await import("@/lib/workspaces/active");
         const sb = supabase();
         const { rows: workspaces } = await listWorkspaces(sb as unknown as Parameters<typeof listWorkspaces>[0]);
         const workspaceId = pickActive(workspaces, chosenWorkspace()) ?? "";
@@ -459,7 +465,9 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
         setSearching(true);
         try {
           const t = await token();
-          const res = await fetch(`/api/returns/orders?q=${encodeURIComponent(typed)}`, { headers: { authorization: `Bearer ${t}` } });
+          const { chosenWorkspace } = await import("@/lib/workspaces/active");
+          const opened = chosenWorkspace() ?? "";
+          const res = await fetch(`/api/returns/orders?q=${encodeURIComponent(typed)}${opened ? `&workspace=${encodeURIComponent(opened)}` : ""}`, { headers: { authorization: `Bearer ${t}` } });
           const body = (await res.json().catch(() => ({}))) as { orders?: OrderHit[] };
           setHits(body.orders ?? []);
         } catch {

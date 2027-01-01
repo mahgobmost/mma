@@ -5,6 +5,7 @@
 // worth showing. That is nine places that can drift, and a tenth page that forgets one of them is a
 // page in the wrong clothes. This module owns the read, so a page's job is its own content.
 import { hasStoreSlug, liveStore } from "./published";
+import { readSlugPage } from "./live-page";
 import { publicReader } from "../landing/public-reader";
 import { applyOverrides, themeById, type StoreTheme } from "./themes";
 import { readMenu, type StoreMenuLink } from "./menu";
@@ -46,14 +47,12 @@ export type StorePageData = {
 
 export async function storePage(slug: string, previewTheme?: string | null): Promise<StorePageData | null> {
   const sb = publicReader();
-  const page = await sb
-    .from("landing_pages")
-    .select("id,workspace_id,headline,body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const row = page.data as { id: string; workspace_id: string; headline: string | null; body?: StoreBody } | null;
+  // المؤرشف مش متجر شغّال: الفلتر في الاستعلام نفسه (`readSlugPage`)، مش في طبقة فوقه.
+  const row = await readSlugPage<{ id: string; workspace_id: string; headline: string | null; body?: StoreBody }>(
+    sb as never,
+    slug,
+    "id,workspace_id,headline,body",
+  );
   if (!row) return null;
   const body = row.body ?? {};
   // `?theme=` renders the store in another look without writing anything; an unknown name falls back

@@ -3,6 +3,7 @@
 import { publicReader } from "../../lib/landing/public-reader";
 import { cleanPixels, type Pixels } from "../../lib/store/pixels";
 import { isValidCurrency, readStoreOptions, type StoreOptions } from "../../lib/store/store-options";
+import { readSlugPage } from "../../lib/store/live-page";
 
 /**
  * The pixels a storefront reports to, read at request time from the store's own page.
@@ -12,38 +13,20 @@ import { isValidCurrency, readStoreOptions, type StoreOptions } from "../../lib/
  * publish time, so the pixel inside it moves only when the page is republished. Two paths, two rules.
  */
 export async function storePixels(slug: string): Promise<Pixels> {
-  const page = await publicReader()
-    .from("landing_pages")
-    .select("body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const raw = (page.data as { body?: { options?: { pixels?: Pixels } } } | null)?.body?.options?.pixels ?? null;
+  const page = await readSlugPage<{ body?: { options?: { pixels?: Pixels } } }>(publicReader() as never, slug, "body");
+  const raw = page?.body?.options?.pixels ?? null;
   return cleanPixels(raw);
 }
 
 /** The pixels and the currency the merchant saved, for the storefront. */
 export async function storeOptions(slug: string): Promise<StoreOptions> {
-  const page = await publicReader()
-    .from("landing_pages")
-    .select("body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return readStoreOptions((page.data as { body?: { options?: unknown } } | null)?.body?.options);
+  const page = await readSlugPage<{ body?: { options?: unknown } }>(publicReader() as never, slug, "body");
+  return readStoreOptions(page?.body?.options);
 }
 
 /** The currency only when the merchant actually saved one: null means «use the product's». */
 export async function storeCurrency(slug: string): Promise<string | null> {
-  const page = await publicReader()
-    .from("landing_pages")
-    .select("body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const options = (page.data as { body?: { options?: { currency?: unknown } } } | null)?.body?.options;
+  const page = await readSlugPage<{ body?: { options?: { currency?: unknown } } }>(publicReader() as never, slug, "body");
+  const options = page?.body?.options;
   return typeof options?.currency === "string" && isValidCurrency(options.currency) ? options.currency.trim().toUpperCase() : null;
 }

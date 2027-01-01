@@ -151,6 +151,9 @@ export async function GET(request: Request) {
     sb
       .from("store_returns")
       .select("id,order_id,status,amount,refunded_at,landing_orders!inner(created_at)")
+      // المرتجعات لكل متجر: السياسة بتسمح للأعضاء، والعضو في متجرين كان بيقرا مرتجعات الاتنين — والمطابقة
+      // بتجمع المردود والصافي، فالخلط هنا بيدّي رقم فلوس مش بتاع المتجر المفتوح.
+      .eq("workspace_id", workspace.id)
       .gte("landing_orders.created_at", from.toISOString())
       .lt("landing_orders.created_at", until.toISOString())
       .range(offset, end),
@@ -162,6 +165,7 @@ export async function GET(request: Request) {
         sb
           .from("store_returns")
           .select("id,order_id,status,amount,refunded_at")
+          .eq("workspace_id", workspace.id)
           .gte("requested_at", from.toISOString())
           .lt("requested_at", until.toISOString())
           .range(offset, end),
@@ -177,6 +181,7 @@ export async function GET(request: Request) {
     sb
       .from("coupon_redemptions")
       .select("id,order_id,amount,created_at")
+      .eq("workspace_id", workspace.id)
       .gte("created_at", from.toISOString())
       .lt("created_at", until.toISOString())
       .range(offset, end),

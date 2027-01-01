@@ -1738,7 +1738,9 @@ export default function StudioPage() {
         }}
       >
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: dirty ? "var(--warning)" : "var(--success)", flexShrink: 0 }} />
-        <span>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : versionNote ?? saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
+        {/* إعلان واحد لكل حدث: جملة الرجوع بتتعلن من البانر العائم، فالسطر ده بيعرضها من غير ما يعلنها
+            تاني — كان بيطلع `role=status` اتنين بنفس الجملة. */}
+        <span aria-hidden={versionNote ? "true" : undefined}>{dirty ? "فيه تعديلات مش محفوظة — اضغطي «حفظ»" : versionNote ?? saveNote ?? (saved ? `اتحفظ · ${saved}` : "مفيش تعديلات لسه")}</span>
       </div>
       {signedIn === false ? (
         <div
@@ -3116,8 +3118,9 @@ export default function StudioPage() {
             }}
           >
             <span style={{ flex: 1, minWidth: 0 }}>{versionNote}</span>
+            {/* الزرار كان مكتوب عليه «تم»، فقارئ الشاشة بيعلن الجملة + «تم» كأنها جزء منها. */}
             <button type="button" onClick={() => setVersionNote(null)} aria-label="إغلاق" style={{ ...barButton("outline"), height: 28, padding: "0 10px" }}>
-              تم
+              إغلاق
             </button>
           </div>
         ) : null}

@@ -26,6 +26,7 @@ import { GOVERNORATES } from "../../../../../lib/orders/governorates";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
+import { readSlugPage } from "@/lib/store/live-page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,14 +37,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // shop is not this shop's product, and the page body below already filters that way — the metadata did
   // not, so any slug could print the name and the picture of a product from a workspace that was never
   // published, in the tab title, the description and the share image.
-  const page = await publicReader()
-    .from("landing_pages")
-    .select("workspace_id")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const workspaceId = ((page.data as { workspace_id?: string } | null)?.workspace_id ?? "").trim();
+  const page = await readSlugPage<{ workspace_id?: string }>(publicReader() as never, slug, "workspace_id");
+  const workspaceId = (page?.workspace_id ?? "").trim();
   const read = workspaceId
     ? await publicReader()
         .from("store_products")
@@ -86,14 +81,9 @@ export default async function ProductPage({
   const { slug, id } = await params;
   const previewTheme = (await searchParams)?.theme ?? null;
   const sb = publicReader();
-  const page = await sb
-    .from("landing_pages")
-    .select("id,workspace_id,headline,body")
-    .eq("body->>slug", slug)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const store = page.data as {
+  // الصفحة المؤرشفة مش متجر: نفس القراية المشتركة، وإلا المنتج يفضل شغّال بعد أرشفة متجره.
+  const page = await readSlugPage<{ id: string; workspace_id: string; headline: string | null; body?: unknown }>(sb as never, slug, "id,workspace_id,headline,body");
+  const store = page as {
     id: string;
     workspace_id: string;
     headline: string | null;

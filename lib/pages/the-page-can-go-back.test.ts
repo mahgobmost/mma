@@ -147,3 +147,14 @@ describe("changed من الدالة", () => {
     expect(out.ok).toBe(true);
   });
 });
+
+// حدث رجوع واحد = إعلان واحد. السطر اللي فوق بيعرض الجملة من غير ما يعلنها (البانر العائم هو اللي بيعلن)،
+// والزرار اللي كان مكتوب عليه «تم» بقى «إغلاق» عشان مايتقراش كجزء من الرسالة.
+describe("إعلان واحد", () => {
+  it("جملة الرجوع مش بتتعلن من مكانين", () => {
+    const page = readFileSync(join(process.cwd(), "app/pages/edit/page.tsx"), "utf8");
+    expect(page).toContain('aria-hidden={versionNote ? "true" : undefined}');
+    const banner = page.slice(page.indexOf("{versionNote ? ("));
+    expect(banner.slice(0, 1800)).toContain('aria-label="إغلاق"');
+  });
+});
