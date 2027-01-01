@@ -194,7 +194,7 @@ export async function POST(request: Request) {
     .select("id");
     if (event.error || !((event.data ?? []) as unknown[]).length) {
       return NextResponse.json(
-        { ok: true, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: event.error ? humanWriteError(event.error) : "الحدث ماتسجّلش في سجل الشحنة" },
+        { ok: true, changed: 1, orderId, from: current.status, to: target, wrote: Object.keys(patch), tracking: false, trackingError: event.error ? humanWriteError(event.error) : "الحدث ماتسجّلش في سجل الشحنة" },
         { status: 200 },
       );
     }
@@ -202,6 +202,8 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    // عدد الصفوف اللي اتكتبت فعلًا — الشاشة بتحوّله جملة، وصفر بقى معناه كلام مش سكوت.
+    changed: 1,
     orderId,
     from: current.status,
     to: target ?? undefined,

@@ -16,6 +16,7 @@ import { nextStatuses } from "@/lib/cod/lifecycle";
 import { collectedInput, wholePounds } from "@/lib/cod/collection";
 import { moneyState } from "@/lib/validation/money-field";
 import { paymentAfterReturn } from "@/lib/orders/return-money";
+import { changeReport, changedFrom } from "@/lib/ui/change-report";
 import { collectedAmountOf, isCollectedStatus, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
 import {
   NOT_RECORDED,
@@ -319,7 +320,7 @@ function OrderPage() {
         headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
         body: JSON.stringify({ orderId: order.id, status: next, ...(why && why.trim() ? { note: why.trim() } : {}) }),
       });
-      const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string };
+      const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string; changed?: number };
       if (!json.ok) {
         setNote(sentence(json.code, json.message));
         return;
@@ -328,11 +329,11 @@ function OrderPage() {
       // الفلوس اللي اتحصّلت من أوردر رجع مستحقة الرجوع: السؤال بيتسأل هنا مرة واحدة، والحالة بتوصل
       // `refund_pending` من السيرفر (مش من الشاشة) فمفيش صف بيفضل «مدفوع» ورا ضهر حد.
       if (paymentAfterReturn(json.to ?? next, order.payment_status) === "refund_pending") {
-        setNote("اتغيّرت الحالة");
+        setNote(changeReport({ changed: changedFrom(json), what: "حالة الأوردر" }));
         // المبلغ اللي دخل فعلًا؛ لو مش معروف مابنكتبش صفر — السؤال بيتسأل من غير رقم.
         setRefundAsk({ amount: typeof order.cod_collected === "number" ? order.cod_collected : null });
       } else {
-        setNote("اتغيّرت الحالة");
+        setNote(changeReport({ changed: changedFrom(json), what: "حالة الأوردر" }));
       }
       await load();
     } catch (caught) {
@@ -393,13 +394,13 @@ function OrderPage() {
         headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
         body: JSON.stringify({ orderId: order.id, codCollected: check.amount }),
       });
-      const json = (await res.json()) as { ok?: boolean; codCollected?: number; message?: string; code?: string };
+      const json = (await res.json()) as { ok?: boolean; codCollected?: number; message?: string; code?: string; changed?: number };
       if (!json.ok) {
         setNote(sentence(json.code, json.message));
         return;
       }
       setOrder({ ...order, cod_collected: json.codCollected ?? check.amount });
-      setNote("اتسجل المبلغ المحصّل");
+      setNote(changeReport({ changed: changedFrom(json), what: "المبلغ المحصّل" }));
     } catch (caught) {
       setNote(humanWriteError(caught, "الطلب مامشى — جرّب تاني."));
     } finally {

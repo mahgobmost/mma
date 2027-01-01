@@ -8,6 +8,7 @@
 // Every number on the row is the row's own. A field the order never recorded prints «مش متسجل» —
 // never a zero dressed as data. The paging, the tab filter and the search run in the database
 // (`orders_page`), so the total in the pager is the real total and not the length of what loaded.
+import { changeReport, changedFrom } from "@/lib/ui/change-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
@@ -414,10 +415,13 @@ function OrdersDesk() {
         else refused.push(sentence(json.code, json.message));
       }
       const label = MOVE_TARGETS.find((target) => target.key === next)?.label ?? next;
+      // صفر أوردر اتنقل مش «تم»: الجملة من `changeReport`، وبتقول صفر صريح لو مفيش حاجة اتحركت.
       setNote(
-        refused.length === 0
-          ? `اتنقل ${moved} أوردر لـ«${label}».`
-          : `اتنقل ${moved}، و${refused.length} اترفضوا: ${[...new Set(refused)].join(" · ")}`,
+        moved === 0
+          ? changeReport({ changed: false, what: `${picked.size} أوردر لـ«${label}»` })
+          : refused.length === 0
+            ? `اتنقل ${moved} أوردر لـ«${label}».`
+            : `اتنقل ${moved}، و${refused.length} اترفضوا: ${[...new Set(refused)].join(" · ")}`,
       );
       setPicked(new Set());
       await load();
