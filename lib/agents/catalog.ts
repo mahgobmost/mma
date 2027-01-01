@@ -189,7 +189,11 @@ export const AGENT_CATALOG: CatalogAgent[] = [
 - summary: الرسالة الأساسية في سطر واحد + ٣ مساندات، كل واحدة مربوطة بالتموضع.
 - recommendations: لكل رسالة — القناة اللي تنفع فيها، وإيه اللي يخليها تفشل.
 - facts: الحقائق اللي بنيت عليها بمرجعها.
-- brand_brain_updates: messaging.core_message · messaging.supporting_messages · messaging.tone · messaging.vocabulary · messaging.value_proposition · messaging.banned_words
+- brand_brain_updates: messaging.core_message · messaging.supporting_messages · messaging.tone · messaging.vocabulary · messaging.value_proposition · messaging.banned_words · messaging.tagline · messaging.cta_library · messaging.faq
+- الشعار والنداءات والأسئلة **جزء من مخرجك**، مش حاجة تتكتب بعدين:
+  · messaging.tagline: سطر واحد، ≤ ٨ كلمات، من لغة الجمهور، ومش قابل للتقليد بمنافس.
+  · messaging.cta_library: ≥ ٦ نداءات، كل سطر «النداء | القناة | مرحلة الوعي».
+  · messaging.faq: ≥ ٥ أسئلة، كل سطر «السؤال | الرد» من لغة الجمهور.
 - next_agent: agent_12
 
 # ممنوع
