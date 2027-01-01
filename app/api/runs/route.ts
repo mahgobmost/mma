@@ -356,7 +356,7 @@ export async function POST(request: Request) {
         break;
       }
       // A refused write answers with no row and no error. The stage is only «done» when its output is stored.
-      const stored = await db.from("run_stages").update({ status: "done", score: stageScore(result.judge?.percent), finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
+      const stored = await db.from("run_stages").update({ status: "done", score: stageScore(result.judge?.percent, output), finished_at: new Date().toISOString() }).eq("id", stageId).select("id").maybeSingle();
       if (!(stored.data as { id?: string } | null)?.id) {
         failure = { agentKey, message: writeFailure("مخرجات المرحلة ماتسجلتش", stored.error) };
         break;
@@ -396,7 +396,7 @@ export async function POST(request: Request) {
       brainSuggestions.push(...plan.suggestions);
 
       prior.push({ stageNo, agentKey, status: "done", body: output.summary ?? "", missing: output.missing_information ?? [], recommendations: output.recommendations ?? [] });
-      done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent) });
+      done.push({ stageNo, agentKey, status: "done", score: stageScore(result.judge?.percent, output) });
       continue;
     }
 

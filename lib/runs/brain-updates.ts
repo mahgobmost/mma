@@ -7,6 +7,8 @@
 //  • القيمة اللي المستخدم كتبها بإيده **أقوى** من أي استنتاج: تتسجّل اقتراح، مش تتكتب فوقها.
 //  • القيمة اللي اتغيّرت وعندها قيمة تانية: اقتراح كمان — الكتابة فوق قيمة قديمة في السكوت بتضيّع شغل.
 //  • نفس القيمة: مفيش حاجة تتعمل.
+import { honestTag } from "./tag-honesty";
+
 export type BrainUpdate = { field?: unknown; value?: unknown; tag?: unknown; source?: unknown };
 
 export type BrainRow = { section_key: string; field_key: string; value: unknown; tag?: string | null; author?: string | null };
@@ -76,7 +78,8 @@ export function planBrainWrites(updates: BrainUpdate[], existing: BrainRow[]): B
       continue;
     }
     const row = byField.get(field);
-    const tag = typeof update.tag === "string" && TAGS.has(update.tag) ? update.tag : "INFERENCE";
+    // الوسم بيمر على `honestTag`: ادعاء عن غياب البيانات مايتوسمش `FACT` (شوف `tag-honesty.ts`).
+    const tag = honestTag(update.value, update.tag);
     const source = typeof update.source === "string" && update.source.trim() ? update.source.trim() : null;
 
     if (!row || (isEmpty(row.value) && row.author !== "user")) {

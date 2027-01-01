@@ -27,7 +27,8 @@ describe("الدرجة على مقياس العمود", () => {
   it("والراوت بيكتب الدرجة بالدالة، مش بالنسبة", () => {
     const route = read("app/api/runs/route.ts");
     expect(route).not.toContain("score: result.judge?.percent");
-    expect(route).toContain("stageScore(result.judge?.percent)");
+    // والدرجة بتمر على المحتوى كمان: مخرج «مفيش بيانات» مايتحسبش نجاح (شوف `a-tag-that-tells-the-truth`).
+    expect(route).toContain("stageScore(result.judge?.percent, output)");
   });
 
   it("والقيد في القاعدة هو اللي بيحدد المدى", () => {

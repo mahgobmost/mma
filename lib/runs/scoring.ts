@@ -1,3 +1,5 @@
+import { hasRealContent, type ScorableOutput } from "./tag-honesty";
+
 // The final rubric (prompt 34): ten named dimensions, one source of truth.
 // The rubric used to exist in three versions (8, 10, 10); prompt 34 is the newest
 // and the one implemented here. Stored as named keys, so a stored score can never be
@@ -77,7 +79,9 @@ export function passesQualityGate(input: unknown, thresholdPercent: number): boo
  * `violates check constraint "run_stages_score_check"`، والتشغيل يموت عند أول وكيل. التحويل هنا، والقص
  * عند الحدين، والغريب بيبقى `null` بدل ما يرمي.
  */
-export function stageScore(percent: number | null | undefined): number | null {
+export function stageScore(percent: number | null | undefined, output?: ScorableOutput | null): number | null {
   if (typeof percent !== "number" || !Number.isFinite(percent)) return null;
+  // الدرجة على وجود محتوى فعلي: مخرج فاضي أو «مفيش بيانات» مايتحسبش نجاح مهما قال المحكّم.
+  if (output !== undefined && !hasRealContent(output)) return null;
   return Math.min(10, Math.max(0, Math.round((percent / 10) * 10) / 10));
 }
