@@ -49,6 +49,9 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         .order("name")
         .limit(48)
     : { data: [] as ProductRow[] };
+  // فشل القراءة مش «مفيش منتج بالاسم ده»: الأول بيقول للعميل إن المتجر مفيهوش الحاجة، والتاني بيقول
+  // إننا مش قادرين نسأل دلوقتي. الفرق بينهم هو الفرق بين «مش موجود» و«جرّب تاني».
+  const readFailed = "error" in read && Boolean((read as { error?: { message?: string } | null }).error);
   const rows = (read.data ?? []) as ProductRow[];
   const groups = await sb.from("store_products").select("collection").is("deleted_at", null).eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
   const names = [...new Set(((groups.data ?? []) as { collection: string | null }[]).map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
@@ -95,7 +98,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
 
       {term ? (
         <p style={{ margin: 0, paddingTop: 10, color: theme.muted, fontSize: theme.body.size }}>
-          {rows.length ? `${rows.length} نتيجة` : "مفيش منتج بالاسم ده في المتجر."}
+          {readFailed ? "مقدرناش ندوّر دلوقتي — جرّب تحديث الصفحة." : rows.length ? `${rows.length} نتيجة` : "مفيش منتج بالاسم ده في المتجر."}
         </p>
       ) : null}
 

@@ -43,6 +43,8 @@ type Report = {
   from: string;
   to: string;
   capped: boolean;
+  /** الكتالوج: اللي اتقرا من كام، وهل القراية وقفت عند السقف. */
+  catalogue?: { read: number; total: number | null; capped: boolean };
   totals: Totals;
   reasons: Reason[];
   byProduct: ProductMove[];
@@ -197,6 +199,12 @@ function ReportView() {
 
         {state === "error" ? <Banner tone="error" title="التقرير مقدرش يتحسب">{error}</Banner> : null}
         {downloaded ? <div style={{ fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>{downloaded}</div> : null}
+        {report?.catalogue?.capped ? (
+          <Banner sticky tone="warning" title="الكتالوج مش كامل">
+            قيمة المخزون اتحسبت على {report.catalogue.read.toLocaleString("en-US")} من{" "}
+            {typeof report.catalogue.total === "number" ? report.catalogue.total.toLocaleString("en-US") : "عدد غير معروف"} منتج — الباقي مش داخل في الرقم.
+          </Banner>
+        ) : null}
         {report?.capped ? (
           <Banner sticky tone="warning" title="الحركة مش كاملة">
             الحركات في الفترة دي أكتر من اللي التقرير بيقدر يقراه في مرة واحدة. قصّري الفترة عشان أرقام الحركة تبقى كاملة.

@@ -78,27 +78,32 @@ describe("مجاميع التقرير", () => {
     { order_id: "o3", collected: 800, cost: null, shipping: 60, recordedFee: 21 },
   ];
 
-  it("بتجمع المقاس بس، وبتقول كام أوردر اتشال", () => {
+  it("كل رقم بيتجمع على الأوردرات اللي هو معروف فيها، وبيقول كام أوردر", () => {
     const report = profitReport(orders, settings);
     expect(report.totals.measured).toBe(2);
     expect(report.totals.unmeasured).toBe(1);
-    expect(report.totals.collected).toBe(1500);
+    // المحصّل والشحن والعمولة معروفين على التلاتة؛ التكلفة على اتنين. المجاميع على تغطية كل مكوّن،
+    // مش على تقاطعهم: «الصافي المحصّل» مايتخباش لمجرد إن تكلفة أوردر واحد مش مسجّلة.
+    expect(report.totals.collected).toBe(2300);
     expect(report.totals.cost).toBe(600);
-    expect(report.totals.shipping).toBe(120);
-    expect(report.totals.codFee).toBe(40);
+    expect(report.totals.shipping).toBe(180);
+    expect(report.totals.codFee).toBe(61);
     expect(report.totals.margin).toBe(740);
+    expect(report.totals.covered).toEqual({ collected: 3, cost: 2, shipping: 3, codFee: 3, margin: 2 });
   });
 
-  it("الهامش الكلي = الإيراد − التكلفة − الشحن − العمولة بالحساب", () => {
+  it("الهامش الكلي = مجموع هوامش السطور، وكل سطر بيحقق المعادلة لوحده", () => {
     const report = profitReport(orders, settings);
-    const { collected, cost, shipping, codFee } = report.totals;
-    expect(collected).not.toBeNull();
-    expect(cost).not.toBeNull();
-    expect(shipping).not.toBeNull();
-    expect(codFee).not.toBeNull();
-    expect(report.totals.margin).toBe(
-      Math.round(((collected ?? 0) - (cost ?? 0) - (shipping ?? 0) - (codFee ?? 0)) * 100) / 100,
-    );
+    const lineSum = report.lines.reduce((sum, line) => sum + (line.margin ?? 0), 0);
+    expect(report.totals.margin).toBe(Math.round(lineSum * 100) / 100);
+    // المعادلة على مستوى السطر — مش على المجاميع: المجاميع على مجموعات مختلفة، فطرحهم من بعض بيطلع
+    // رقم مش هامش أي أوردر.
+    for (const line of report.lines) {
+      if (line.margin === null) continue;
+      expect(line.margin).toBe(
+        Math.round(((line.collected ?? 0) - (line.cost ?? 0) - (line.shipping ?? 0) - (line.codFee ?? 0)) * 100) / 100,
+      );
+    }
   });
 
   it("كل سطر بيقول سبب نقصه", () => {

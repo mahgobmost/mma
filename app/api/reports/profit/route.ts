@@ -16,6 +16,7 @@ import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { buildProfitOrders, type CostBook, type RawLine, type RawOrder, type RawRefund } from "@/lib/reports/profit-data";
 import { profitReport, type FinanceSettings } from "@/lib/reports/profit";
+import { liveShippingRules } from "@/lib/orders/shipping";
 import { orderColumns } from "@/lib/reports/order-columns";
 import { costMapWithError } from "@/lib/products/cost";
 
@@ -83,6 +84,15 @@ export async function GET(request: Request) {
   const probe = await sb.from("landing_orders").select(orderColumns(true)).eq("workspace_id", workspaceId).limit(1);
   const hasShippingCost = !probe.error;
   const columns = orderColumns(hasShippingCost);
+  // المقام: كم أوردر في الفترة فعلًا، مش كم قرينا. `capped` بيقول «جزء» — والرقم ده بيقول «قد إيه»،
+  // لأن «الأرقام على جزء من الفترة» من غير المقام جملة مالهاش معنى للتاجر.
+  const countRead = await sb
+    .from("landing_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId)
+    .gte("created_at", from.toISOString())
+    .lt("created_at", until.toISOString());
+  const periodOrders = typeof countRead.count === "number" ? countRead.count : null;
   const orders: RawOrder[] = [];
   let capped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -116,6 +126,9 @@ export async function GET(request: Request) {
 
   // ---------- the lines behind the cost ----------
   const lines: RawLine[] = [];
+  // فشل قراءة السطور بيتقال، مش بيتاكل: «مفيش سطور متسجلة» و«مقدرناش نقرا السطور» بيطلعوا نفس الشكل
+  // على الشاشة (كل أوردر من غير سطور) وسببين مختلفين تمامًا. من غير السطر ده الاتنين متطابقين.
+  let linesError: string | null = null;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const read = await sb
       .from("landing_order_items")
@@ -125,8 +138,9 @@ export async function GET(request: Request) {
       .lt("created_at", until.toISOString())
       .range(page * PAGE, page * PAGE + PAGE - 1);
     // A database without the lines table is not a page error: every order is then «من غير سطور», which
-    // is what the report says out loud instead of pricing the products at zero.
-    if (read.error) break;
+    // is what the report says out loud instead of pricing the products at zero. The reason still travels
+    // with the answer, so «الجدول مش موجود» و«القراءة وقعت» مش حاجة واحدة.
+    if (read.error) { linesError = read.error.message; break; }
     const batch = (read.data ?? []) as unknown as RawLine[];
     lines.push(...batch);
     if (batch.length < PAGE) break;
@@ -171,11 +185,26 @@ export async function GET(request: Request) {
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   const settingsRow = (settingsRead.data ?? null) as { cod_fee_percent: number | null; cod_fee_fixed: number | null } | null;
-  const settings: FinanceSettings = {
+  let settings: FinanceSettings = {
     cod_fee_percent: settingsRow?.cod_fee_percent === null || settingsRow?.cod_fee_percent === undefined ? null : Number(settingsRow.cod_fee_percent),
     cod_fee_fixed: settingsRow?.cod_fee_fixed === null || settingsRow?.cod_fee_fixed === undefined ? null : Number(settingsRow.cod_fee_fixed),
   };
-  const settingsKnown = !settingsRead.error && settingsRow !== null;
+  let feeSource: "report_finance_settings" | "store_shipping_rules" | null = settingsRow ? "report_finance_settings" : null;
+  let settingsError = settingsRead.error ? settingsRead.error.message : null;
+
+  // الجدول الأول مش موجود على كل قاعدة. المتجر بيحصّل عمولة التحصيل من `store_shipping_rules.cod_fee`
+  // — نفس المصدر اللي الأوردر بيقرا منه — والاعتماد على `report_finance_settings` لوحده كان بيطلّع
+  // «العمولة مش متظبطة» على متجر رسومه متظبطة فعلًا، فكل هامش يبقى «مش مقاس» بلا سبب حقيقي.
+  // النسبة بتتكتب ٠ صريحة: المتجر ده مابياخدش نسبة، بياخد مبلغ ثابت — و«مفيش نسبة» مش «مش متظبط».
+  if (!settingsRow) {
+    const rules = await liveShippingRules(sb as unknown as Parameters<typeof liveShippingRules>[0], workspaceId);
+    if (rules.codFee !== null) {
+      settings = { cod_fee_percent: 0, cod_fee_fixed: rules.codFee };
+      feeSource = "store_shipping_rules";
+      settingsError = null;
+    }
+  }
+  const settingsKnown = feeSource !== null;
 
   const data = buildProfitOrders(orders, lines, refunds, costs);
   const report = profitReport(data.orders, settings);
@@ -187,14 +216,19 @@ export async function GET(request: Request) {
     workspace: workspaceId,
     capped,
     scanned: orders.length,
+    // كم أوردر في الفترة (مش كم قرينا). null لما العدد نفسه مش معروف.
+    periodOrders,
     settings: {
       ...settings,
       /** الإعداد متسجل ولا لأ — مش «صفر». */
       configured: settingsKnown,
-      error: settingsRead.error ? settingsRead.error.message : null,
+      /** من فين جت العمولة: إعدادات التقارير، أو إعدادات الشحن اللي الأوردر نفسه بيقرا منها. */
+      source: feeSource,
+      error: settingsError,
     },
     // التكاليف: الخطأ بيتقال، مش بيتاكل. `error` مش null يعني الأرقام ناقصة ومش مقاسة.
     costs: { error: costRead.error, rows: costRead.map.size },
+    linesRead: { error: linesError },
     // تكلفة الشحن الفعلية: لو العمود لسه مش متطبّق، الرد بيقول كده بدل ما يبان كأن الشحن مقاس.
     shippingCost: { column: hasShippingCost, measured: report.lines.filter((line) => line.marginBasis === "carrier_cost").length },
     coverage: data.coverage,

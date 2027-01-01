@@ -63,6 +63,9 @@ export default async function CollectionPage({
     .eq("collection", collection)
     .order(sort === "price_asc" || sort === "price_desc" ? "price" : sort === "new" ? "created_at" : "name", { ascending: sort !== "price_desc" && sort !== "new" })
     .limit(48);
+  // قراءة فشلت مش مجموعة فاضية: من غير الفحص ده الصفحة كانت بترجع 404 على مجموعة موجودة، فالرابط اللي
+  // المتجر نفسه بيوزّعه بيقول للعميل إنه مش موجود.
+  const readFailed = Boolean(read.error);
   const rows = (read.data ?? []) as ProductRow[];
   // How many of each product are left, summed over its live options. A product with no option rows
   // has no count of its own, and the page says nothing rather than «0» — an uncounted product is
@@ -78,7 +81,25 @@ export default async function CollectionPage({
   // The whole catalogue, so the header can offer the other groups without a second round trip per link.
   const all = await sb.from("store_products").select("collection").is("deleted_at", null).eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
   const names = [...new Set(((all.data ?? []) as { collection: string | null }[]).map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
-  // A group nobody uses is not an empty shelf: it is a link that should not exist.
+  // A group nobody uses is not an empty shelf: it is a link that should not exist. A failed read is
+  // neither: the group may exist, so it says so instead of claiming the page is gone.
+  if (readFailed) {
+    return (
+      <StoreFrame menu={store.menu}
+        slug={slug}
+        brand={brand}
+        theme={theme}
+        hasContact={store.hasContact}
+        collections={[]}
+        maxWidth={theme.maxWidth}
+      >
+        <StorePageTitle theme={theme} eyebrow="مجموعة" title={collection} />
+        <p style={{ margin: 0, paddingTop: 10, color: theme.muted, fontSize: theme.body.size }}>
+          مقدرناش نقرا منتجات المجموعة دلوقتي — جرّب تحديث الصفحة.
+        </p>
+      </StoreFrame>
+    );
+  }
   if (!rows.length && !names.includes(collection)) {
     return <StoreNotFound slug={slug} kind="page" theme={theme} brand={brand} hasContact={store.hasContact} />;
   }

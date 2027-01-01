@@ -70,17 +70,22 @@ export type ProfitReport = {
   lines: ProfitLine[];
   totals: {
     /**
-     * المجاميع على الأوردرات المقاسة بس. `null` لما مفيش ولا أوردر مقاس — «مش مقاس» مش «0.00»: خمس
-     * كروت أصفار على تاجر عنده أوردرات متحصّلة بتقرا كأنه خسر كل حاجة.
+     * كل رقم بيتجمع على الأوردرات اللي **المكوّن ده** فيها معروف، مش على تقاطع كل المكوّنات.
+     * `null` لما مفيش ولا أوردر معروف فيه — «مش مقاس» مش «0.00».
+     *
+     * التقاطع كان بيخلي «الصافي المحصّل» «مش مقاس» لمجرد إن تكلفة منتج واحد مش مسجّلة: رقم معروف
+     * بالكامل بيتخبى ورا نقص في مكوّن تاني.
      */
     collected: number | null;
     cost: number | null;
     shipping: number | null;
     codFee: number | null;
     margin: number | null;
-    /** عدد الأوردرات اللي دخلت المجموع، واللي اتشالت ولِيه. */
+    /** عدد الأوردرات اللي الهامش اتحسب فيها، واللي اتشالت. */
     measured: number;
     unmeasured: number;
+    /** كل رقم مغطي كام أوردر — المقام اللي بيتكتب جنبه على الشاشة. */
+    covered: { collected: number; cost: number; shipping: number; codFee: number; margin: number };
   };
 };
 
@@ -152,19 +157,33 @@ export function orderProfit(order: ProfitOrder, settings: FinanceSettings): Prof
 export function profitReport(orders: ProfitOrder[], settings: FinanceSettings): ProfitReport {
   const lines = orders.map((order) => orderProfit(order, settings));
   const measured = lines.filter((line) => line.margin !== null);
-  const sum = (pick: (line: ProfitLine) => number | null): number | null =>
-    measured.length === 0 ? null : round(measured.reduce((total, line) => total + (pick(line) ?? 0), 0));
+  const sumOf = (pick: (line: ProfitLine) => number | null): { value: number | null; orders: number } => {
+    const known = lines.map(pick).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+    return { value: known.length === 0 ? null : round(known.reduce((a, b) => a + b, 0)), orders: known.length };
+  };
+  const collected = sumOf((line) => line.collected);
+  const cost = sumOf((line) => line.cost);
+  const shipping = sumOf((line) => line.shipping);
+  const codFee = sumOf((line) => line.codFee);
+  const margin = sumOf((line) => line.margin);
 
   return {
     lines,
     totals: {
-      collected: sum((line) => line.collected),
-      cost: sum((line) => line.cost),
-      shipping: sum((line) => line.shipping),
-      codFee: sum((line) => line.codFee),
-      margin: sum((line) => line.margin),
-      measured: measured.length,
-      unmeasured: lines.length - measured.length,
+      collected: collected.value,
+      cost: cost.value,
+      shipping: shipping.value,
+      codFee: codFee.value,
+      margin: margin.value,
+      measured: margin.orders,
+      unmeasured: lines.length - margin.orders,
+      covered: {
+        collected: collected.orders,
+        cost: cost.orders,
+        shipping: shipping.orders,
+        codFee: codFee.orders,
+        margin: margin.orders,
+      },
     },
   };
 }

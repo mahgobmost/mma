@@ -145,7 +145,18 @@ export async function GET(request: Request) {
   // What left the catalogue but is still counted on the shelf. A number the merchant cannot see is a
   // number she cannot act on: deleted products with stock are counted, with how many pieces they hold.
   // Windowed like every other read here — a free Worker dies on one answer that carries the whole shelf.
+  // المقام: كام منتج في الكتالوج فعلًا. `productsCapped` بيقول «جزء» — والرقم ده بيقول «قد إيه»،
+  // وقيمة الرف على جزء من الكتالوج من غير مقام بتبان كأنها قيمة الرف كله.
+  const catalogueRead = await sb
+    .from("store_products")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId)
+    .is("deleted_at", null);
+  const catalogueTotal = typeof catalogueRead.count === "number" ? catalogueRead.count : null;
+
   const deletedWithStock = { products: 0, pieces: 0, capped: false };
+  // سبب فشل قراءة الممسوح، لو فشلت — بيتقال في الرد بدل ما الرقم يبان كامل وهو مش كامل.
+  let goneError: string | null = null;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const gone = await liveRows(
       () =>
@@ -159,7 +170,8 @@ export async function GET(request: Request) {
       // No column yet means no deleted product to count — not a failed report.
       () => sb.from("store_products").select("id,stock").limit(0),
     );
-    if (gone.error) break;
+    // فشل قراءة المنتجات الممسوحة معناه «مفيش قطع متشالة» في السكوت — وهو رقم مخزون. بيتقال مع الرد.
+    if (gone.error) { goneError = gone.error.message; break; }
     const batch = (gone.data ?? []) as Array<{ stock: number | null }>;
     for (const row of batch) {
       const count = typeof row.stock === "number" && row.stock > 0 ? row.stock : 0;
@@ -379,6 +391,8 @@ export async function GET(request: Request) {
     from: dayKey(from),
     to: dayKey(toRaw),
     capped,
+    // الكتالوج: اللي اتقرا، والمقام، وهل القراية وقفت عند السقف.
+    catalogue: { read: products.length, total: catalogueTotal, capped: productsCapped },
     totals: {
       products: products.length,
       tracked: tracked.length,
@@ -403,6 +417,8 @@ export async function GET(request: Request) {
       deletedWithStock: deletedWithStock.products,
       deletedPieces: deletedWithStock.pieces,
       deletedCapped: deletedWithStock.capped,
+      // «مفيش قطع متشالة» و«مقدرناش نقرا الممسوح» مش نفس الرقم، والفرق بيتقال.
+      deletedError: goneError,
       moves: moves.length,
     },
     // `?debug=1` يقول الأرقام الخام اللي الحساب بني عليها: أي مساحة اتقرت، وكام منتج وكام خيار

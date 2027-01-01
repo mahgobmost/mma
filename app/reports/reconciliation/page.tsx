@@ -22,6 +22,8 @@ type Report = {
   from: string;
   to: string;
   capped: boolean;
+  /** أوردرات الفترة كلها. null = العدد نفسه مش معروف. */
+  periodOrders?: number | null;
   orders: {
     count: number;
     total: number;
@@ -152,7 +154,12 @@ function ReconcileView() {
         </div>
 
         {state === "error" ? <Banner tone="error" title="المطابقة مقدرتش تتحسب">{error}</Banner> : null}
-        {report?.capped ? <Banner sticky tone="warning" title="مش كاملة">الأوردرات في الفترة أكتر من اللي المطابقة بتقراه في مرة — قصّري الفترة.</Banner> : null}
+        {report?.capped ? (
+          <Banner sticky tone="warning" title="مش كاملة">
+            الأوردرات في الفترة أكتر من اللي المطابقة بتقراه في مرة — المطابقة على {report.orders.count.toLocaleString("en-US")} من{" "}
+            {typeof report.periodOrders === "number" ? report.periodOrders.toLocaleString("en-US") : "عدد غير معروف"} أوردر. قصّري الفترة.
+          </Banner>
+        ) : null}
 
         {state === "loading" ? (
           <Card title="بنطابق">

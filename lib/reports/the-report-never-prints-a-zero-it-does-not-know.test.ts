@@ -22,8 +22,10 @@ describe("التقرير مايكدبش على التاجر", () => {
     const report = profitReport([order({ cost: null })], { cod_fee_percent: 2.5, cod_fee_fixed: 0 });
     expect(report.totals.measured).toBe(0);
     expect(report.totals.margin).toBeNull();
-    expect(report.totals.collected).toBeNull();
     expect(report.totals.cost).toBeNull();
+    // المحصّل معروف (1000) حتى لو الهامش مش مقاس: كل رقم على تغطيته. اللي مش معروف بيفضل null.
+    expect(report.totals.collected).toBe(1000);
+    expect(report.totals.covered).toEqual({ collected: 1, cost: 0, shipping: 1, codFee: 1, margin: 0 });
   });
 
   it("نص إعداد (نسبة من غير مبلغ ثابت) = مش مقاس", () => {

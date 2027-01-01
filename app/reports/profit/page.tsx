@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
 import { chosenWorkspace } from "@/lib/workspaces/active";
+import { NOT_MEASURED, totalFigure } from "@/lib/reports/totals-display";
 
 type Line = {
   order_id: string;
@@ -32,16 +33,40 @@ type Report = {
   from: string;
   to: string;
   scanned: number;
+  /** المقام: أوردرات الفترة كلها. null = العدد نفسه مش معروف. */
+  periodOrders?: number | null;
   capped: boolean;
-  settings: { cod_fee_percent: number | null; cod_fee_fixed: number | null; configured: boolean; error: string | null };
+  settings: {
+    cod_fee_percent: number | null;
+    cod_fee_fixed: number | null;
+    configured: boolean;
+    /** من فين جت العمولة: إعدادات التقارير، أو إعدادات الشحن اللي الأوردر نفسه بيقرا منها. */
+    source?: "report_finance_settings" | "store_shipping_rules" | null;
+    error: string | null;
+  };
   coverage: { withLines: number; withoutLines: number; linesWithoutCost: number };
-  totals: { collected: number; cost: number; shipping: number; codFee: number; margin: number; measured: number; unmeasured: number };
+  /** التكاليف: `error` مش null يعني الأرقام ناقصة ومش مقاسة. */
+  costs: { error: string | null; rows: number };
+  /** سطور الأوردر: فشل قراءتها مش «مفيش سطور» — الفرق بينهم هو سبب «مش مقاس» الصح. */
+  linesRead?: { error: string | null };
+  totals: {
+    collected: number | null;
+    cost: number | null;
+    shipping: number | null;
+    codFee: number | null;
+    margin: number | null;
+    measured: number;
+    unmeasured: number;
+    /** كل رقم مغطي كام أوردر — المقام اللي بيتكتب جنبه. */
+    covered: { collected: number; cost: number; shipping: number; codFee: number; margin: number };
+  };
   lines: Line[];
   linesShown: number;
   message?: string;
 };
 
-const NOT_MEASURED = "مش مقاس";
+/** رقم الكارت أو «مش مقاس» — القاعدة في `lib/reports/totals-display.ts` ومختبرة هناك. */
+const totalCard = (value: number | null, covered: number) => (value === null ? NOT_MEASURED : totalFigure(value, covered, money));
 
 /**
  * اسم كارت الهامش: «هامش بعد الشحن المحصّل» طالما فيه سطر واحد بيخصم الشحن اللي العميل دفعه بدل تكلفته
@@ -50,9 +75,6 @@ const NOT_MEASURED = "مش مقاس";
 function marginTitle(lines: Line[]): string {
   return lines.some((line) => line.marginBasis === "collected_shipping") ? "هامش بعد الشحن المحصّل" : "الهامش";
 }
-
-/** رقم الفلوس أو «مش مقاس» — الصفر مش بديل عن «مش عارف». */
-const moneyOrUnknown = (value: number | null) => (value === null ? NOT_MEASURED : money(value));
 
 function isoDay(at: Date): string {
   const month = String(at.getMonth() + 1).padStart(2, "0");
@@ -123,6 +145,10 @@ function ProfitView() {
     }
     const percent = current.settings.cod_fee_percent;
     const fixed = current.settings.cod_fee_fixed;
+    // المصدر التاني: إعدادات الشحن — مبلغ ثابت على كل أوردر، من غير نسبة.
+    if (current.settings.source === "store_shipping_rules") {
+      return `عمولة التحصيل من إعدادات الشحن: ${money(fixed ?? 0)} على كل أوردر، مفيش نسبة — نفس الرقم اللي الأوردر بيحصّله.`;
+    }
     if (percent === null && fixed === null) return "عمولة التحصيل مش متظبطة، فهامش كل أوردر «مش مقاس».";
     return `العمولة المتظبطة دلوقتي: ${percent === null ? "من غير نسبة" : `${percent}%`}${fixed === null ? "" : ` + ${money(fixed)}`} — الأوردرات اللي اتصلت قبل ما تتسجل عمولتها بتتحسب بالإعداد ده، وكل سطر بيقول كده.`;
   };
@@ -139,6 +165,18 @@ function ProfitView() {
 
         <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="التقرير ماجاش">{error}</Banner> : null}
+          {/* قراية التكلفة لو فشلت، الرقم مش «صفر» — الأرباح كلها مش مقاسة والسبب ده. */}
+          {report?.costs?.error ? (
+            <Banner tone="error" title="تكلفة المنتجات ماقريناهاش">
+              {report.costs.error} — كل هامش على الشاشة دي «مش مقاس» لحد ما القراءة ترجع.
+            </Banner>
+          ) : null}
+          {/* سطور الأوردر لو فشلت: كل أوردر بيبان «من غير سطور»، وده مش نفس «مفيش سطور متسجلة». */}
+          {report?.linesRead?.error ? (
+            <Banner tone="error" title="سطور الأوردر ماقريناهاش">
+              {report.linesRead.error} — تكلفة المنتجات مش معروفة، فالهامش «مش مقاس».
+            </Banner>
+          ) : null}
 
           {state === "loading" ? (
             <Card title="بيقرا">
@@ -151,12 +189,12 @@ function ProfitView() {
           {state === "ready" && report ? (
             <>
               <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 160px), 1fr))" }}>
-                <Card title="الصافي المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.collected)}</div></Card>
-                <Card title="تكلفة المنتجات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.cost)}</div></Card>
-                <Card title="الشحن"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.shipping)}</div></Card>
-                <Card title="عمولة التحصيل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.codFee)}</div></Card>
+                <Card title="الصافي المحصّل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totalCard(report.totals.collected, report.totals.covered.collected)}</div></Card>
+                <Card title="تكلفة المنتجات"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totalCard(report.totals.cost, report.totals.covered.cost)}</div></Card>
+                <Card title="الشحن"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totalCard(report.totals.shipping, report.totals.covered.shipping)}</div></Card>
+                <Card title="عمولة التحصيل"><div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totalCard(report.totals.codFee, report.totals.covered.codFee)}</div></Card>
                 <Card title={marginTitle(report.lines)}>
-                  <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{moneyOrUnknown(report.totals.margin)}</div>
+                  <div style={{ fontSize: "var(--text-xl)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{totalCard(report.totals.margin, report.totals.covered.margin)}</div>
                   {/* الشحن اللي بيتخصم هو اللي العميل دفعه، مش اللي شركة الشحن خدته — الفرق بينهم مكسب
                       وهمي، فالسطر بيتسمى على حقيقته والجملة بتقول إيه الناقص. */}
                   {report.lines.some((line) => line.marginBasis === "collected_shipping") ? (
@@ -174,7 +212,14 @@ function ProfitView() {
 
               <Card title="من فين جت الأرقام" description={feeSentence(report)}>
                 <div style={{ display: "grid", gap: 6, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>
-                  <span>{report.scanned.toLocaleString("en-US")} أوردر في الفترة{report.capped ? " — القراية وقفت عند السقف، فالأرقام على جزء من الفترة" : ""}.</span>
+                  <span>
+                    {report.scanned.toLocaleString("en-US")} من{" "}
+                    {typeof report.periodOrders === "number" ? report.periodOrders.toLocaleString("en-US") : "عدد غير معروف"} أوردر في الفترة
+                    {typeof report.periodOrders === "number" && report.periodOrders > 0
+                      ? ` — ${Math.round((report.scanned / report.periodOrders) * 100)}% من الفترة`
+                      : ""}
+                    {report.capped ? " — القراية وقفت عند السقف، فالأرقام على الجزء المقروء بس" : ""}.
+                  </span>
                   <span>
                     {report.coverage.withLines.toLocaleString("en-US")} أوردر بسطور{report.coverage.withoutLines > 0 ? ` · ${report.coverage.withoutLines.toLocaleString("en-US")} أوردر من غير سطور (أوردرات قديمة قبل ما السطور تتكتب) — تكلفتهم مش معروفة` : ""}
                     {report.coverage.linesWithoutCost > 0 ? ` · ${report.coverage.linesWithoutCost.toLocaleString("en-US")} سطر منتجه مش مسعّر` : ""}.

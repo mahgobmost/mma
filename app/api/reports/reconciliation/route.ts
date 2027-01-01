@@ -116,6 +116,14 @@ export async function GET(request: Request) {
   const workspace = { id: resolved.id };
   const workspaceSource = resolved.source;
 
+  // المقام: أوردرات الفترة كلها، عشان «مش كاملة» تبقى رقم مش تحذير.
+  const countRead = await sb
+    .from("landing_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspace.id)
+    .gte("created_at", from.toISOString())
+    .lt("created_at", until.toISOString());
+  const periodOrders = typeof countRead.count === "number" ? countRead.count : null;
   const orders: OrderRow[] = [];
   let capped = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -274,6 +282,7 @@ export async function GET(request: Request) {
     from: dayKey(from),
     to: dayKey(toRaw),
     capped,
+    periodOrders,
     orders: {
       count: orders.length,
       total: allTotal,
