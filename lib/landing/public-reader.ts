@@ -6,7 +6,7 @@
 // Without the key the reader falls back to the anonymous client, which is the behaviour this
 // replaced; the migration that closes the anonymous read only lands after this code is live.
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_URL } from "../config";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
 
 /**
  * The reader, or a refusal that says what is missing.
@@ -21,6 +21,21 @@ export function publicReader() {
     throw new Error("service_key_missing: SUPABASE_SERVICE_KEY مش متضبط — القارئ العام محتاج مفتاح الخدمة، ومش بينزل على مفتاح anon في السكوت.");
   }
   return createClient(SUPABASE_URL, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
+ * The writer for a visitor's order.
+ *
+ * `order_place` is the validator: it recomputes the price from `store_products`/`store_variants`, recomputes
+ * the total, and strips admin columns — **but only on the non-privileged branch**. Calling it with the
+ * service key skips every one of those checks, which is how a 1 EGP order was accepted against a 250 EGP
+ * product. So the write goes out as the public key: the database treats it as a visitor and validates.
+ * Reads stay on `publicReader()`.
+ */
+export function publicWriter() {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { liveRows } from "@/lib/api/live-rows";
 import { roundMoney } from "@/lib/money/round";
 import { isConfigured } from "../../../../lib/config";
-import { publicReader } from "../../../../lib/landing/public-reader";
+import { publicReader, publicWriter } from "../../../../lib/landing/public-reader";
 import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/cart";
 import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
@@ -339,8 +339,11 @@ export async function POST(request: Request) {
     unit_price: line.unit,
   }));
 
+  // الكتابة بمفتاح عام، مش بمفتاح الخدمة: `order_place` بتتحقق من السعر والإجمالي وتصفير الأعمدة
+  // الإدارية في الفرع غير المخصوص بس. بمفتاح الخدمة كل الحمايات دي بتتخطى.
+  const writer = publicWriter();
   const place = async (row: Record<string, unknown>) =>
-    sb.rpc("order_place", { p_row: row, p_lines: orderLines });
+    writer.rpc("order_place", { p_row: row, p_lines: orderLines });
 
   // The email column arrives with its own migration. An order must never be lost because a column the
   // customer did not even have to fill is missing, so a call that fails on that column is retried

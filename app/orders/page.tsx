@@ -973,10 +973,24 @@ function OrdersDesk() {
                         grey sentence the reader has to interpret. */}
                     <EmptyState
                       art="orders"
-                      title={search ? `مفيش نتايج لـ«${search}»` : `مفيش طلبات في «${activeTab.label}»`}
-                      description={search || filters.status || filters.payment || filters.from || filters.to ? "جرّبي تشيلي البحث أو الفلتر، أو وسّعي الفترة." : "أول طلب هيظهر هنا أول ما ييجي من المتجر."}
+                      // «مفيش طلبات» لمشاهد معناها كذب: مفيش طلبات **بيشوفها**. والرسالة اللي بتقول
+                      // «مفيش» بتبعته يدوّر ويسأل ويظن إن حد مسح حاجة. اللي مالوش صلاحية بيقرا السبب.
+                      title={
+                        !roleLoading && !canEdit
+                          ? "دورك «مشاهد»: مابيشوفش أوردرات العملاء"
+                          : search
+                            ? `مفيش نتايج لـ«${search}»`
+                            : `مفيش طلبات في «${activeTab.label}»`
+                      }
+                      description={
+                        !roleLoading && !canEdit
+                          ? (roleWhy ?? "اطلب من مالك المساحة يرفع دورك لو محتاج تفتح الأوردرات.")
+                          : search || filters.status || filters.payment || filters.from || filters.to
+                            ? "جرّبي تشيلي البحث أو الفلتر، أو وسّعي الفترة."
+                            : "أول طلب هيظهر هنا أول ما ييجي من المتجر."
+                      }
                       action={
-                        search || filters.status || filters.payment || filters.from || filters.to ? (
+                        !roleLoading && !canEdit ? undefined : search || filters.status || filters.payment || filters.from || filters.to ? (
                           <Button
                             kind="secondary"
                             size="sm"
