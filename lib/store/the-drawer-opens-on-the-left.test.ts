@@ -32,6 +32,8 @@ describe("جهة درج السلة", () => {
   });
 
   it("قائمة الموبايل على اليمين — الاتنين مش نفس الجهة", () => {
-    expect(menu).toContain("right: 0");
+    // الدرج بياخد جهته من CSS (`.st-menu-panel{...right:0...}`)، مش من style object — الفحص بيتقبل الاتنين.
+    expect(menu).toMatch(/right:\s*0/);
+    expect(menu).not.toMatch(/left:\s*0/);
   });
 });
