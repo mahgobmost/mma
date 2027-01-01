@@ -185,7 +185,7 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
         setNote(`القالب ماتطبقش: ${out.message ?? res.status}`);
         return;
       }
-      setNote(`اتطبق قالب «${template.name}» على الصفحة. افتح الاستوديو وكمّل من عنده.`);
+      setNote(`اتطبق قالب «${template.name}» على الصفحة. افتح «الصفحات» وكمّل من عندها.`);
     } catch (failure) {
       setNote(`القالب ماتطبقش: ${humanWriteError(failure, "خطأ في الشبكة")}`);
     } finally {

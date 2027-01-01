@@ -52,7 +52,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   }
   if (!html) {
     return new Response(
-      `الصفحة «${pageId}» موجودة بس لسه مسودة — مفيش صفحة منشورة. انشرها من الاستوديو الأول.`,
+      `الصفحة «${pageId}» موجودة بس لسه مسودة — مفيش صفحة منشورة. انشرها من «الصفحات» الأول.`,
       { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }

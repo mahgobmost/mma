@@ -49,7 +49,9 @@ export const STAGE_TABS: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation"],
-  "/settings": ["/settings", "/team", "/security"],
+  // «مكتبة الوكلاء» على صف التابات: رسالة التشغيل بتقول «ضيفه من مكتبة الوكلاء»، ورسالة بتودّي على
+  // شاشة مش في التنقل بتسيب المستخدم يدوّر على حاجة مش موجودة.
+  "/settings": ["/settings", "/team", "/security", "/agents"],
 };
 
 // The tab's word. Short, because six of them share one line on a 390 screen.
@@ -71,6 +73,8 @@ export const PAGE_LABELS: Record<string, string> = {
   "/pages": "الصفحات",
   "/pages/edit": "محرر الصفحة",
   "/studio": "المحرر",
+  "/builder": "بناء وكيل",
+  "/agents": "مكتبة الوكلاء",
   "/themes": "الثيمات",
   "/orders": "الأوردرات",
   "/products": "المنتجات",

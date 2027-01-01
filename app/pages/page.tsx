@@ -358,7 +358,7 @@ function Pages() {
               <EmptyState
                 art="generic"
                 title="مفيش صفحات منشورة لسه"
-                description="أول ما تنشر صفحة من الاستوديو، هتلاقيها هنا بحالة فورمها."
+                description="أول ما تنشر صفحة من محررها، هتلاقيها هنا بحالة فورمها."
               />
             }
             columns={[

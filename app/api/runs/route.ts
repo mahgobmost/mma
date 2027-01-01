@@ -171,7 +171,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         code: "agents_missing",
-        message: `الوكيل ${missing[0]} مش في كتالوج الوكلاء (${missing.length} وكيل ناقص) — ضيفه من «المُبني» الأول.`,
+        message: `الوكيل ${missing[0]} مش في كتالوج الوكلاء (${missing.length} وكيل ناقص) — ضيفه من «مكتبة الوكلاء» الأول.`,
         missing,
       },
       { status: 409 },
