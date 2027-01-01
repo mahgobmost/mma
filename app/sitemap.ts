@@ -12,13 +12,27 @@ import { liveRows } from "@/lib/api/live-rows";
 import { publicReader } from "@/lib/landing/public-reader";
 import { pageHtml, pageSlug, type PageRow } from "@/lib/landing/page-rows";
 
-export const revalidate = 3600;
+// A build must never need a runtime secret.
+//
+// `publicReader()` refuses without `SUPABASE_SERVICE_KEY` — the right rule at runtime, and a build-killer
+// at build time: the key is a Worker secret, the build environment does not have it, Next prerendered this
+// route because of `revalidate`, the throw failed the build, and the live Worker kept serving the last
+// version it had managed to publish. Fourteen commits sat on main while the site was hours old.
+//
+// So the route renders per request (where the secret exists), and a missing key answers with the root
+// entry and a line in the log instead of taking the build down with it.
+export const dynamic = "force-dynamic";
 
 const COLUMNS = ["id,workspace_id,created_at,slug,body", "id,workspace_id,created_at,body"];
 
 /** The pages, with the slug column when the database has it and without it when it does not. */
 async function readPages(): Promise<{ rows: PageRow[]; error: string | null }> {
-  const sb = publicReader();
+  let sb;
+  try {
+    sb = publicReader();
+  } catch (caught) {
+    return { rows: [], error: caught instanceof Error ? caught.message : "القارئ العام رفض القراية" };
+  }
   let lastError = "no read attempted";
   for (const columns of COLUMNS) {
     // المؤرشف مابيتعرضش لمحركات البحث: لينكه بيبقى حر لمتجر تاني.
