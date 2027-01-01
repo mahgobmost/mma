@@ -130,10 +130,12 @@ function ProductsPage() {
     if (!workspaceId) return;
     // The filter is a query, not a filter over the page: a shop with 400 products would otherwise
     // search only the first 60 it happened to load.
-    let request = supabase()
-      .from("store_products")
-      .select("id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at,tags")
-      .eq("workspace_id", workspaceId);
+    // `tags` وصل مع مايغريشن `0331`، والكود بيوصل قبلها أحيانًا. عمود مش موجود مايكسرش الشاشة:
+    // الاستعلام بيتكرر من غيره، والقايمة بتشتغل — الوسوم بس هي اللي تبقى فاضية لحد المايجريشن.
+    const COLUMNS = "id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
+    const COLUMNS_WITH_TAGS = `${COLUMNS},tags`;
+    const buildRequest = (columns: string) => supabase().from("store_products").select(columns).eq("workspace_id", workspaceId);
+    let request = buildRequest(COLUMNS_WITH_TAGS);
     // An archived product is out of the catalogue but still in the database, because orders, movements and
     // reviews name it. The list leaves it out unless the merchant asks for it: «المؤرشف» is the one filter
     // that reads it, and the only place it comes back from.
@@ -150,13 +152,26 @@ function ProductsPage() {
     const maxValue = max.trim() ? parseMoney(max) : null;
     if (minValue !== null) request = request.gte("price", minValue);
     if (maxValue !== null) request = request.lte("price", maxValue);
-    const read = await request.order("name").limit(200);
+    let read = await request.order("name").limit(200);
+    if (read.error && /tags/i.test(read.error.message ?? "") && /does not exist|42703|schema cache/i.test(read.error.message ?? "")) {
+      // نفس الفلاتر، من غير العمود الجديد.
+      let retry = buildRequest(COLUMNS);
+      retry = status === "archived" ? retry.not("deleted_at", "is", null) : retry.is("deleted_at", null);
+      if (query.trim()) retry = retry.ilike("name", `%${query.trim()}%`);
+      if (status === "active") retry = retry.eq("active", true);
+      if (status === "inactive") retry = retry.eq("active", false);
+      if (collection) retry = retry.eq("collection", collection);
+      if (minValue !== null) retry = retry.gte("price", minValue);
+      if (maxValue !== null) retry = retry.lte("price", maxValue);
+      read = await retry.order("name").limit(200);
+    }
     if (read.error) {
-      setError(humanError(read.error));
+      // فشل قراية مش «0 منتج»: الصمت هنا بيخلي التاجر يفتكر إنه فقد كل منتجاته.
+      setError(humanError(read.error, "مقدرناش نحمّل المنتجات — جرّب تاني."));
       setState("error");
       return;
     }
-    const listed = (read.data ?? []) as Row[];
+    const listed = (read.data ?? []) as unknown as Row[];
     setRows(listed);
     // One read for the shop's currency, tolerated: without it the form still saves, in the default.
     const storeRead = await supabase()

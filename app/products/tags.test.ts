@@ -91,8 +91,9 @@ describe("the column, the write and the filter are all there", () => {
 
   it("the catalogue reads the column, filters by it, and offers the filter", () => {
     const page = read("app/products/page.tsx");
-    // العمود مقروء في نفس الاستعلام (الترتيب في القايمة مش مهم، وجوده هو المهم).
-    expect(page).toMatch(/\.select\("[^"]*\btags\b[^"]*"\)/);
+    // العمود مقروء مع بديل: لو مايغريشن `0331` لسه مجاتش، القايمة بتشتغل من غيره بدل ما تبان فاضية.
+    expect(page).toContain("COLUMNS_WITH_TAGS");
+    expect(page).toContain("tags");
     expect(page).toContain('params.get("tag")');
     expect(page).toContain('request.contains("tags", [tag])');
     expect(page).toContain('label="الوسم"');
