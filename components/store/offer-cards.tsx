@@ -35,6 +35,16 @@ export function offerOf(product: OfferCardProduct): { now: number; was: number; 
   return { now, was, percent };
 }
 
+/**
+ * أقل عدد كروت يستاهل صف. كارت واحد لوحده بيبان كأن الصف مكسور أو ناقص، والمرجع صفه أربعة — فالصف
+ * بيظهر من اتنين وطالع، وتحت كده مايتولدش خالص (ومفيش عنوان فوق مكان فاضي).
+ */
+export const MIN_OFFER_CARDS = 2;
+
+export function enoughOffers(cards: readonly unknown[]): boolean {
+  return cards.length >= MIN_OFFER_CARDS;
+}
+
 export function OfferCards({
   products,
   slug,
@@ -47,7 +57,7 @@ export function OfferCards({
   title?: string;
 }) {
   const cards = products.map((product) => ({ product, offer: offerOf(product) })).filter((entry): entry is { product: OfferCardProduct; offer: { now: number; was: number; percent: number } } => entry.offer !== null).slice(0, 4);
-  if (!cards.length) return null;
+  if (!enoughOffers(cards)) return null;
   return (
     <section className="st-offers" aria-label={title}>
       <style>{`

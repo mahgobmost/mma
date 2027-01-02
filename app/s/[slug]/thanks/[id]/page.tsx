@@ -81,18 +81,25 @@ export default async function ThanksPage({
   }
 
   const cancelled = CANCELLED.has((order.status ?? "").toLowerCase());
-  // The pixel script and the events that use it come from the same answer: a shop with no pixel gets
-  // no script and no event, instead of an event aimed at a function nobody loaded.
-  const pixels = await storePixels(slug);
+  // القرايات المستقلة كلها مع بعض: البكسلات وعملة المنتج وعملة المتجر ومجموعات الترويسة. قبل كده
+  // كانت واحدة ورا التانية، والعميل بيقف بعد ما الأوردر يتسجل **١.٥ ثانية** على شاشة فاضية قبل ما
+  // صفحة الشكر تظهر — والانتظار ده على أهم لحظة في الرحلة.
+  const [pixels, productCurrencyRow, shopCurrency, menuCollections] = await Promise.all([
+    // The pixel script and the events that use it come from the same answer: a shop with no pixel gets
+    // no script and no event, instead of an event aimed at a function nobody loaded.
+    storePixels(slug),
+    // The currency the shop sells in, from the product the order names. A shop selling in dollars that
+    // reports EGP to the ad platform misprices every sale it counts.
+    order.product_id
+      ? publicReader().from("store_products").select("currency").is("deleted_at", null).eq("id", order.product_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    // The shop's own currency when the merchant saved one in its settings, then the product's, then the
+    // pound. The settings field is the one she can see; the product's is the older answer.
+    storeCurrency(slug),
+    collectionsFor(store.workspace_id),
+  ]);
   const hasPixel = Boolean(pixels.meta || pixels.tiktok);
-  // The currency the shop sells in, from the product the order names. A shop selling in dollars that
-  // reports EGP to the ad platform misprices every sale it counts.
-  const productCurrency = order.product_id
-    ? ((await publicReader().from("store_products").select("currency").is("deleted_at", null).eq("id", order.product_id).maybeSingle()).data as { currency?: string | null } | null)?.currency ?? null
-    : null;
-  // The shop's own currency when the merchant saved one in its settings, then the product's, then the
-  // pound. The settings field is the one she can see; the product's is the older answer.
-  const shopCurrency = await storeCurrency(slug);
+  const productCurrency = (productCurrencyRow.data as { currency?: string | null } | null)?.currency ?? null;
   const currency = (shopCurrency ?? productCurrency ?? "EGP").trim() || "EGP";
   // The shop's own order number when the row has one, and the first characters of the id only as the
   // fallback for an order written before the number existed. A customer reads this back on the phone.
@@ -108,7 +115,7 @@ export default async function ThanksPage({
       brand={brand}
       theme={theme}
       hasContact={store.hasContact}
-      collections={await collectionsFor(store.workspace_id)}
+      collections={menuCollections}
       maxWidth={TEXT_PAGE_MAX}
     >
       <StorePixels pixels={pixels} />
