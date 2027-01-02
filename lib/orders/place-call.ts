@@ -39,7 +39,11 @@ export async function callOrderPlace(args: {
   // بيدوس «أكّد» ومش بيعرف حاجة. القراءة بتقول الكود والرسالة صريحين، فبنعيد الكتابة **بلا أعمدة
   // مفتاح التكرار** ونسجل بصوت عالي. الأوردر بيتسجل، والحماية بتقل مؤقتًا — وده مكتوب، مش مخفي.
   if (MISSING_COLUMN(first.error)) {
-    console.warn("order_place: idempotency columns are not on the database yet — writing the order without them", first.error?.message);
+    console.warn(
+      "[order_place] 42703: أعمدة مفتاح التكرار لسه مش على القاعدة — الأوردر بيتكتب بدونها. " +
+        "الميجريشن 0387 هو اللي بيقفل ده، ولحد ما يتطبق الحماية من التكرار أقل. " +
+        String(first.error?.message ?? ""),
+    );
     const bare: Record<string, unknown> = { ...args.row };
     for (const key of Object.keys(bare)) if (key.startsWith("idempotency_")) delete bare[key];
     const retried: Record<string, unknown> = { p_row: bare, p_visitor: true };
