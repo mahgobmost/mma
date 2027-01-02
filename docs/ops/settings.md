@@ -52,6 +52,14 @@
 
 **كل المفاتيح أسرار:** تتحدد بـ`wrangler secret put` أو من لوحة Cloudflare، ومش في أي ملف في الريبو. `organization_api_keys` بتحفظ الاسم والبصمة وآخر استخدام — **مش** المفتاح.
 
+## أسرار القاعدة (مش مفاتيح ميزات)
+
+| السر | بيتقرا في | مطلوب لـ | لو غاب |
+|---|---|---|---|
+| `app.webhook_key` (إعداد قاعدة: `alter database <db> set app.webhook_key = '…'`) | `public.webhook_key()` في `supabase/migrations/webhook_delivery.sql` | تشفير أسرار الـwebhooks (`pgp_sym_encrypt`) وفكها | **إنشاء الـendpoint وتوليد سر جديد بيفشلوا** بـ`webhook_key_missing` — والتسليم بيتسجل `failed` بسببه بدل ما يبعت مكشوف. الـwebhooks المسجّلة قبل كده بتفضل زي ما هي |
+
+المفتاح ده **مش** في الريبو ولا في متغيّرات الـWorker: بيتظبط على القاعدة مرة واحدة. الحد الأدنى ١٦ حرف، وأي تغيير ليه بيلغي القدرة على فك الأسرار القديمة (فبيتعمل مع إعادة توليد).
+
 ## متغيّرات البناء (`NEXT_PUBLIC_*`)
 
 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` · `NEXT_PUBLIC_PRODUCT_NAME` · `NEXT_PUBLIC_APP_TAGLINE` · `NEXT_PUBLIC_EMAIL_CONFIRMATION`

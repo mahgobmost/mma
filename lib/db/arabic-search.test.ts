@@ -11,7 +11,7 @@ import { join } from "node:path";
 //
 // الاختبار ده بيقرا الملف اللي بيتنفّذ فعلًا (الميجريشن والشاشتين)، مش نسخة من الكود في مكان تاني.
 const root = process.cwd();
-const SQL = readFileSync(join(root, "supabase/migrations/arabic_search_fts.sql"), "utf8");
+const SQL = readFileSync(join(root, "supabase/migrations/0383_arabic_search_fts.sql"), "utf8");
 
 const body = (name: string): string => {
   const pattern = new RegExp(`create\\s+or\\s+replace\\s+function\\s+public\\.${name}\\s*\\(`, "i");
