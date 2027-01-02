@@ -19,43 +19,10 @@ export const metadata: Metadata = {
   description: APP_TAGLINE_AR,
 };
 
-const themeScript = `
-try {
-  var t = localStorage.getItem('theme');
-  var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-  if (dark) document.documentElement.classList.add('dark');
-} catch (e) {}
-`;
 
 // A deploy replaces the chunk files under a page that is already open. The next navigation then fails
 // with ChunkLoadError and the visitor sees a white screen until she reloads by hand. One automatic
 // reload fixes it; the flag keeps a genuinely broken build from reloading in a loop.
-const chunkRecoveryScript = `
-(function () {
-  var KEY = 'chunk-reload-at';
-  function recent() {
-    try {
-      var at = Number(sessionStorage.getItem(KEY) || 0);
-      return Date.now() - at < 30000;
-    } catch (e) { return true; }
-  }
-  function recover(message) {
-    if (!message || message.indexOf('ChunkLoadError') === -1) return;
-    if (recent()) return;
-    try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
-    window.location.reload();
-  }
-  window.addEventListener('error', function (event) {
-    var target = event && event.target;
-    if (target && target.tagName === 'SCRIPT' && target.src) { recover('ChunkLoadError'); return; }
-    recover(event && event.message);
-  }, true);
-  window.addEventListener('unhandledrejection', function (event) {
-    var reason = event && event.reason;
-    recover((reason && (reason.name + ' ' + reason.message)) || String(reason || ''));
-  });
-})();
-`;
 
 const MEDIA_ORIGIN = (() => {
   try {
@@ -69,8 +36,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <script dangerouslySetInnerHTML={{ __html: chunkRecoveryScript }} />
+        {/* Both scripts are files under /public, not inline blocks: the enforced CSP on the app's own
+            screens has no `unsafe-inline`, and a `src` on our own origin needs no nonce at all. */}
+        <script src="/theme-boot.js" />
+        <script src="/chunk-recovery.js" />
         {/* Both faces ship with the app from /fonts, so the runtime asks no font CDN for anything.
             Only the two files the first screen actually paints are preloaded. */}
         <link rel="preload" href="/fonts/plex-arabic-arabic-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

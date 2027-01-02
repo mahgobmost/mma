@@ -24,16 +24,59 @@ export const SECURITY_HEADERS: Header[] = [
   { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
 
-/** التوجيهات اللي مابتأثرش على أي رسم أو تنفيذ — فبتتفرض من أول يوم. */
-export const CSP_ENFORCED = "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+/**
+ * السياسة المفروضة — بقت بتمنع السكربتات كمان، مش بس التأطير.
+ *
+ * قبل كده `script-src` كان كله في وضع التقرير، يعني XSS كان بيشتغل بلا قيد والتوكنات في `localStorage`.
+ * دلوقتي كل سكربت لازم يكون: من نفس الأصل، أو معاه nonce اللي الرد ده ولّده، أو من مضيف تحليلات
+ * معروف بالاسم. `unsafe-inline` اتشال خالص، و`unsafe-eval` في التطوير بس.
+ *
+ * `strict-dynamic` **مش مستخدم**: بيوسّع الثقة لكل سكربت يحمّله سكربت موثوق، وده بيخلي nonce أقل قيمة
+ * مما بيدّي. المضيفين المسموحين بالاسم (GTM/Facebook/TikTok) بياخدوا nonce على السكربت بتاعهم.
+ */
+export type CspMode = "app" | "store";
 
 /**
- * السياسة الكاملة، في وضع التقرير بس.
+ * السياسة المفروضة، وقرارها **مقسّم بالمسار** — وهو قرار مكتوب في `docs/security/csp.md`:
  *
- * `'unsafe-inline'` و`'unsafe-eval'` موجودين هنا عن قصد: سكريبتات Next المضمّنة، وسكريبت الثيم في
- * `app/layout.tsx`، وبكسلات التاجر (GA4/Meta/TikTok) كلها بتتحقن inline. السياسة دي بتقيس مش بتمنع،
- * فوجودهم فيها مش تنازل عن الأمان — هو الطريقة الوحيدة نعرف إيه اللي هيتكسر قبل ما نمنعه.
+ * · `app` — الشاشات المسجّلة (`/dashboard`, `/orders`, `/products`, `/customers`, `/settings`,
+ *   `/studio`, و`/api/*` المحمي): كل سكربت لازم nonce الرد ده أو نفس الأصل أو مضيف تحليلات بالاسم.
+ *   مفيش `unsafe-inline`. دي الشاشات اللي فيها توكنات في `localStorage`، وهي أصلًا dynamic.
+ * · `store` — صفحة المتجر واللاندنج العامة (`/s/*`, `/l/*`): `'unsafe-inline'` **مسموح ومفروض**،
+ *   لأن الزائر مالوش جلسة ولا توكن يتسرق، والأولوية الأداء: الـnonce كان هيخلّي الصفحة dynamic.
+ *   باقي التوجيهات (connect/img/frame/object/base/form) مفروضة زي ما هي.
  */
+export function cspEnforced(mode: CspMode, nonce = ""): string {
+  const hosts = ["https://www.googletagmanager.com", "https://connect.facebook.net", "https://analytics.tiktok.com"];
+  const dev = process.env.NODE_ENV !== "production" ? ["'unsafe-eval'"] : [];
+  const script =
+    mode === "app"
+      ? ["'self'", `'nonce-${nonce}'`, ...hosts, ...dev]
+      : ["'self'", "'unsafe-inline'", ...hosts, ...dev];
+  return [
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `script-src ${script.join(" ")}`,
+    // الأنماط لسه محتاجة inline: Next بيحقن CSS حرج في الصفحة، والتاجر بيكتب ألوانه كـstyle.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://analytics.tiktok.com https://connect.facebook.net",
+    "frame-src 'self' https://www.googletagmanager.com",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "report-uri /api/csp-report",
+    "report-to csp",
+  ].join("; ");
+}
+
+/** المسارات العامة: متجر ولاندنج. الباقي شاشات التطبيق. */
+export function cspModeFor(pathname: string): CspMode {
+  return pathname.startsWith("/s/") || pathname.startsWith("/l/") || pathname === "/offline" ? "store" : "app";
+}
+
 export const CSP_REPORT_ONLY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com",
@@ -52,11 +95,11 @@ export const CSP_REPORT_ONLY = [
 /** نفس الوجهة بالشكل اللي المتصفحات الحديثة بتقراه. */
 export const CSP_REPORT_GROUP = JSON.stringify({ group: "csp", max_age: 10800, endpoints: [{ url: "/api/csp-report" }] });
 
-/** كل الهيدرات، جاهزة للرد. */
-export function securityHeaders(): Header[] {
+/** كل الهيدرات، جاهزة للرد. الـnonce بيتولّد لكل رد — مفيش قيمة ثابتة تتخمّن. */
+export function securityHeaders(mode: CspMode, nonce: string): Header[] {
   return [
     ...SECURITY_HEADERS,
-    { key: "Content-Security-Policy", value: CSP_ENFORCED },
+    { key: "Content-Security-Policy", value: cspEnforced(mode, nonce) },
     { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
     { key: "Report-To", value: CSP_REPORT_GROUP },
   ];
@@ -66,8 +109,8 @@ export function securityHeaders(): Header[] {
  * بتحط الهيدرات على أي `Headers` — مرة واحدة، وبلا مساس بأي هيدر تاني.
  * النداء التاني بنفس القيم مش بيغيّر حاجة (idempotent)، عشان أي مسار بيحط هيدره بنفسه مايتضاعفش.
  */
-export function applySecurityHeaders(headers: Headers): void {
-  for (const header of securityHeaders()) {
+export function applySecurityHeaders(headers: Headers, mode: CspMode, nonce: string): void {
+  for (const header of securityHeaders(mode, nonce)) {
     if (headers.get(header.key) !== header.value) headers.set(header.key, header.value);
   }
 }

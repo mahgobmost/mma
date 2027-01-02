@@ -11,7 +11,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guard, guardApiKey } from "./lib/gateway/guard";
 import { closedAccount } from "./lib/auth/closed-account";
-import { applySecurityHeaders } from "./lib/security/headers";
+import { applySecurityHeaders, cspEnforced, cspModeFor, type CspMode } from "./lib/security/headers";
 import { sharedHeaders, refusalBody, sharedRuleFor, takeShared, type TakeAnswer } from "./lib/gateway/shared-limit";
 
 /** كل مسار حقيقي تحت متجر: اللي بعده بيبقى معرّف أو صفحة. أي أول مقطع مش هنا = لينك ميت. */
@@ -100,12 +100,22 @@ function callerKey(token: string, request: NextRequest): string {
 }
 
 /** الهيدرات على أي رد قبل ما يطلع — بما فيها ردود الرفض (401/403/429). */
-function hardened<T extends Response>(response: T): T {
-  applySecurityHeaders(response.headers);
+function hardened<T extends Response>(response: T, mode: CspMode, nonce: string): T {
+  applySecurityHeaders(response.headers, mode, nonce);
   return response;
 }
 
 export async function middleware(request: NextRequest) {
+  // الـnonce بيتولّد لكل رد، والوضع (تطبيق/متجر) بيتحدد من المسار — القرار مكتوب في docs/security/csp.md.
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+  const mode = cspModeFor(new URL(request.url).pathname);
+  // Next بيقرا الـnonce من `content-security-policy` على **الطلب** ويحطه على سكربتاته المضمّنة.
+  // في وضع المتجر مفيش nonce (السياسة بتسمح inline)، فالطلب بيعدّي زي ما هو — والصفحة تفضل static.
+  const requestHeaders = new Headers(request.headers);
+  if (mode === "app") {
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set("content-security-policy", cspEnforced("app", nonce));
+  }
   // A store page that does not exist is a real 404, and Next answers a 404 through the not-found
   // boundary — which receives no route params. The shop's slug rides along in a header so that page can
   // still carry her name and her colours instead of a nameless grey apology.
@@ -123,7 +133,7 @@ export async function middleware(request: NextRequest) {
     if (first && !STORE_SEGMENTS.has(first)) {
       const url = request.nextUrl.clone();
       url.pathname = `/s/${segments[1] ?? ""}/__not_found`;
-      return hardened(NextResponse.rewrite(url, { status: 404 }));
+      return hardened(NextResponse.rewrite(url, { status: 404 }), mode, nonce);
     }
 
     // أي مسار جوه متجر مش موجود = 404، سواء الجذر أو `/p/...` أو أي صفحة تانية. القايمة مش عارفاها؟
@@ -136,7 +146,7 @@ export async function middleware(request: NextRequest) {
         url.pathname = `/s/${slug}/__not_found`;
         const gone = NextResponse.rewrite(url, { status: 404 });
         gone.headers.set("x-mw", "1");
-        return hardened(gone);
+        return hardened(gone, mode, nonce);
       }
     }
 
@@ -149,7 +159,7 @@ export async function middleware(request: NextRequest) {
         url.pathname = `/s/${slug}/__not_found`;
         const gone = NextResponse.rewrite(url, { status: 404 });
         gone.headers.set("x-mw", "1");
-        return hardened(gone);
+        return hardened(gone, mode, nonce);
       }
     }
 
@@ -157,7 +167,7 @@ export async function middleware(request: NextRequest) {
     // بيعتمد على ملف ممكن يكون مش بيتنفّذ.
     const passed = NextResponse.next({ request: { headers } });
     passed.headers.set("x-mw", "1");
-    return hardened(passed);
+    return hardened(passed, mode, nonce);
   }
 
   const token = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
@@ -170,6 +180,8 @@ export async function middleware(request: NextRequest) {
         { ok: false, code: "account_closed", message: "الحساب ده مقفول — بيانات الدخول اتقفلت نهائيًا." },
         { status: 403 },
       ),
+      mode,
+      nonce,
     );
   }
 
@@ -178,7 +190,7 @@ export async function middleware(request: NextRequest) {
   // check returns before it touches the network — and every session call takes exactly the path it
   // took before.
   const keyed = await guardApiKey(request);
-  if (keyed && "response" in keyed) return hardened(keyed.response);
+  if (keyed && "response" in keyed) return hardened(keyed.response, mode, nonce);
 
   // الحد المشترك قبل الحد المحلي: العدّاد في القاعدة هو الوحيد اللي بيشوفه كل الـisolates، فطلبين
   // متزامنين على نسختين مختلفتين بيتحسبوا مع بعض. بيتسأل على المسارات الحسّاسة بس (`SHARED_RULES`)،
@@ -206,6 +218,8 @@ export async function middleware(request: NextRequest) {
             status: 429,
             headers: { "Content-Type": "application/json", ...sharedHeaders(decision, sharedRule) },
           }),
+          mode,
+          nonce,
         );
       }
       sharedHeadersToSet = sharedHeaders(decision, sharedRule);
@@ -213,19 +227,19 @@ export async function middleware(request: NextRequest) {
   }
 
   if ((process.env.GATEWAY_GUARD ?? "").trim().toLowerCase() !== "on") {
-    const pass = NextResponse.next();
+    const pass = NextResponse.next({ request: { headers: requestHeaders } });
     for (const [key, value] of Object.entries(sharedHeadersToSet)) pass.headers.set(key, value);
-    return hardened(pass);
+    return hardened(pass, mode, nonce);
   }
 
   // The caller is the token when there is one, so one person's burst cannot spend another's window.
   const caller = token || request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "anonymous";
   const route = `${request.method} ${new URL(request.url).pathname}`;
   const gate = guard(request, route, caller);
-  if (!gate.ok) return hardened(gate.response);
+  if (!gate.ok) return hardened(gate.response, mode, nonce);
 
-  const response = NextResponse.next();
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   for (const [key, value] of Object.entries(gate.headers)) response.headers.set(key, value);
   for (const [key, value] of Object.entries(sharedHeadersToSet)) response.headers.set(key, value);
-  return hardened(response);
+  return hardened(response, mode, nonce);
 }
