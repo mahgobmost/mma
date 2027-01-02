@@ -36,6 +36,8 @@ export type ImportPlan = {
   missingColumns: string[];
   /** عيب في الملف كله (ترميز)، مش في صف. */
   fileProblem: string | null;
+  /** أعمدة في العنوان مالهاش قارئ — بتتقال للتاجر بدل ما تتجاهل بصمت. */
+  ignoredColumns: string[];
   header: string[];
 };
 
@@ -301,6 +303,13 @@ export function planImport(input: {
     sku: indexOf("sku"),
   };
   const missingColumns = REQUIRED.filter((column) => at[column.key] < 0).map((column) => column.label);
+  // أي عمود في العنوان مش في الأسماء المعروفة بيتقال بالاسم. تاجر مستورد كتالوج بأكواد `sku` وشاف
+  // «دخل 2 · اترفض 0» وهو فاكر إنهم اتحفظوا — العمود كان بيتجاهل في صمت.
+  const known = new Set(Object.values(ALIASES).flat().map(normalize));
+  const ignoredColumns = headerCells.filter((cell, at_) => {
+    const key = normalize(cell);
+    return key !== "" && !known.has(key);
+  });
 
   const inputs: ImportRowInput[] = [];
   // أسباب الملف نفسه (ترميز، عمود ناقص، صورة) بتتجمّع بالسطر وتتضاف لسبب الصف بعد الفحص المشترك.
@@ -369,6 +378,7 @@ export function planImport(input: {
     problems: rejected.flatMap((row) => row.problems),
     missingColumns,
     fileProblem,
+    ignoredColumns,
     header: headerCells,
   };
 }
@@ -392,6 +402,11 @@ export function problemCounts(problems: CsvProblem[]): Array<{ column: string; r
 }
 
 /** «دخل 115 · اترفض 5 من 120» — نفس الصيغة قبل الاستيراد وبعده. */
-export function summaryLine(counts: { accepted: number; rejected: number; total: number }): string {
-  return `دخل ${counts.accepted} · اترفض ${counts.rejected} من ${counts.total}`;
+export function summaryLine(
+  counts: { accepted: number; rejected: number; total: number },
+  ignoredColumns: string[] = [],
+): string {
+  const base = `دخل ${counts.accepted} · اترفض ${counts.rejected} من ${counts.total}`;
+  // الصمت هو العيب: العمود اللي اتجاهل بيتقال بالاسم، مش يتساب للتاجر يكتشفه من الداتابيز.
+  return ignoredColumns.length ? `${base} · أعمدة اتجاهلت: ${ignoredColumns.join(", ")}` : base;
 }

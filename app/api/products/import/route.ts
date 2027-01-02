@@ -135,7 +135,8 @@ export async function POST(request: Request) {
       existingComplete: existing.complete,
       existingSkus: existingSkus.slice(0, EXISTING_SAMPLE),
       skuUnavailable,
-      summary: summaryLine({ accepted: plan.accepted.length, rejected: plan.rejected.length, total: plan.total }),
+      summary: summaryLine({ accepted: plan.accepted.length, rejected: plan.rejected.length, total: plan.total }, plan.ignoredColumns),
+      ignoredColumns: plan.ignoredColumns,
     });
   }
 
