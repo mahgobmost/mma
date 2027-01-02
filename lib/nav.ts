@@ -153,7 +153,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/orders", label: "كل الأوردرات" },
       { href: "/carts", label: "سلال متروكة" },
-      { href: "/cod", label: "تأكيد الأوردرات" },
+      // الرابط ده كان مكتوب «تأكيد الأوردرات» وبيفتح `/cod` — تقرير أرقام الدفع عند الاستلام، مش شاشة
+      // تأكيد. التسمية بقت زي الوجهة بالظبط؛ والتأكيد بيتعمل من الأوامر الجماعية في `/orders`.
+      { href: "/cod", label: "الدفع عند الاستلام" },
       { href: "/returns", label: "المرتجعات" },
       { href: "/customers", label: "عملاء المتجر" },
       { href: "/segments", label: "شرائح العملاء" },

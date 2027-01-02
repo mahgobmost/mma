@@ -417,7 +417,13 @@ function OrdersDesk() {
   // One order at a time, each one refused by the route by name: a bulk move that half-worked must be
   // able to say which orders moved and why the rest did not.
   async function moveSelected(next: string) {
-    if (picked.size === 0) return;
+    // السكوت هنا هو العيب المقيس: «تم التأكيد» بيتداس والأوردر مابيتغيّرش، مفيش توست نجاح ولا فشل،
+    // والسبب إن الاختيار كان اتفضّى قبل الدوسة (الصفحة اتغيّرت/اتقرت تاني) فالشرط بيرجع من غير كلمة.
+    // أي خروج من غير شغل لازم يقول للمستخدم ليه.
+    if (picked.size === 0) {
+      setNote("مفيش أوردر محدد — علّم على الأوردر الأول وجرّب تاني.");
+      return;
+    }
     setBusy(true);
     setMenu(null);
     let moved = 0;
@@ -480,7 +486,10 @@ function OrdersDesk() {
    * وبتسيب التاريخ — وهو ده اللي المستخدم كان بيقصده أصلًا لما دوس «حذف».
    */
   async function archiveSelected() {
-    if (picked.size === 0) return;
+    if (picked.size === 0) {
+      setNote("مفيش أوردر محدد — علّم على الأوردر الأول.");
+      return;
+    }
     // Asked for in the app's own dialog: a browser popup is unstyled, and some phone browsers suppress it
     // so the press does nothing at all.
     setConfirmArchive(true);
