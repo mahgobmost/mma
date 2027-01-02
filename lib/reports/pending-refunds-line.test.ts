@@ -30,7 +30,10 @@ describe("سطر «مستني رد مبلغ»", () => {
   it("قراية فشلت = «مش مقاس» مش صفر", () => {
     const lib = readFileSync(join(root, "lib/reports/sales-refunds.ts"), "utf8");
     expect(lib).toMatch(/if \(read\.error\) return \{ value: null, error: read\.error\.message \};/);
-    expect(route).toMatch(/const pendingRefunds = pendingRead\.value;/);
+    // `null` من القراية الفاشلة بيفضل `null` — ومعاه مسار الدالة المحدّثة (`0359`).
+    expect(route).toMatch(
+      /const pendingRefunds = pendingFromDb \? dbTotals\.pendingRefunds \?\? null : pendingRead\?\.value \?\? null;/,
+    );
   });
 
   it("السطر جوّه كارت المردود، وبينطفي عند صفر", () => {

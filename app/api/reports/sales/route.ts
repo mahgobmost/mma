@@ -180,24 +180,61 @@ export async function GET(request: Request) {
   const missingProductColumn = (message: string) =>
     /product_id/i.test(message) && /(does not exist|schema cache|42703)/i.test(message);
 
+  // الصيغة بتتقرا هنا بدري: مسار الـCSV محتاج خريطة المردود لكل أوردر، ومسار الـJSON ممكن يستغنى عنها
+  // لما الدالة ترجّع المردود بنفسها.
+  const format = (url.searchParams.get("format") ?? "json").trim().toLowerCase();
+  // التجميع في القاعدة (`0341`/`0360`): صف واحد صغير بدل آلاف الصفوف في ذاكرة الـWorker. بناديه **قبل**
+  // قراية المردود، عشان لو الدالة محدّثة نعرف نستغنى عن قراية كاملة (اتقاس على `qa.scale.0101b`:
+  // قراية المردود ٧٠٠–٧٦٥ مللي ثابتة مهما كان المدى، وهي أغلى مرحلة على النافذة الافتراضية).
+  // ملف الـCSV بيقرا الصفوف بنفسه ومش بيستخدم التجميع خالص، فمش بندفع تمنه على التصدير.
+  const aggregate: { data: unknown; error: { message: string } | null } =
+    format === "csv"
+      ? { data: null, error: null }
+      : await sb.rpc("sales_report", {
+          p_workspace: workspace.id,
+          p_from: from.toISOString(),
+          p_to: until.toISOString(),
+        });
+  clock.mark("aggregate");
+  type DbTotals = {
+    collectedUnknown?: number;
+    refundedAmount?: number;
+    refundedUnknown?: number;
+    netCollected?: number;
+    pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
+  };
+  const dbTotals = ((aggregate.data ?? {}) as { totals?: DbTotals }).totals ?? {};
+  // الدالة المحدّثة: فيها `collectedUnknown`، وبترجّع المردود وصافيها بنفسها.
+  const upgraded = typeof dbTotals.collectedUnknown === "number";
+  // المردود من الدالة **بس** لما ترجّع المبلغ وعدد اللي من غير مبلغ مع بعض: من غير العدد ده كنّا
+  // هنكتب `unmeasured: 0` على صفوف مجهولة — والمجهول مش صفر.
+  const refundsFromDb = upgraded && typeof dbTotals.refundedAmount === "number" && typeof dbTotals.refundedUnknown === "number";
+  const pendingFromDb = upgraded && dbTotals.pendingRefunds !== undefined && dbTotals.pendingRefunds !== null;
+
   // المردودات: قراية واحدة وخريطة واحدة، في `lib/reports/sales-refunds.ts` — نفس اللي الملف بيقرا منه،
   // عشان التقرير والملف ما يطلعوش رقمين لنفس الأوردر.
-  const refundRead = await loadSalesRefunds(sb as unknown as RefundReader, workspace.id, from, until);
+  // القراية بتتنفّذ لما محتاجينها فعلًا: مسار الـCSV (خريطة مردود لكل أوردر) أو دالة قديمة.
+  const needsRefundRead = format === "csv" || !refundsFromDb;
+  const refundRead = needsRefundRead ? await loadSalesRefunds(sb as unknown as RefundReader, workspace.id, from, until) : null;
   clock.mark("refunds");
-  const windowRefunds = refundRead.rows;
-  const refundError = refundRead.error;
+  const windowRefunds = refundRead?.rows ?? [];
+  const refundError = refundRead?.error ?? null;
   // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
-  const refunds = refundError ? null : refundedSum(windowRefunds as RefundRow[]);
+  // ورقم الدالة مقدَّم على القراية لما تكون محدّثة — مصدر واحد للرقم.
+  const refunds = refundsFromDb
+    ? { value: Number(dbTotals.refundedAmount), count: 0, unmeasured: Number(dbTotals.refundedUnknown) }
+    : refundError
+      ? null
+      : refundedSum(windowRefunds as RefundRow[]);
   // «مستني رد مبلغ»: مرتجع وصل ولسه الفلوس مااردّتش. مش متخصوم من المحصّل — الرقم بيقول اللي جاي.
-  const pendingRead = await loadPendingRefunds(sb as unknown as RefundReader, workspace.id, from, until);
+  const pendingRead = pendingFromDb ? null : await loadPendingRefunds(sb as unknown as RefundReader, workspace.id, from, until);
   clock.mark("pending");
-  const pendingRefunds = pendingRead.value;
-  const refundedByOrder = refundRead.byOrder;
+  const pendingRefunds = pendingFromDb ? dbTotals.pendingRefunds ?? null : pendingRead?.value ?? null;
+  const refundedByOrder = refundRead?.byOrder ?? new Map<string, number>();
 
   // A format the route does not implement used to fall through to the JSON report: `format=pdf`
   // answered 200 with the report body, so anything reading it believed a PDF had been produced. Only
   // the two formats that exist are accepted, and the others say so.
-  const format = (url.searchParams.get("format") ?? "json").trim().toLowerCase();
   if (format !== "json" && format !== "csv") {
     return fail(400, "unsupported_format", "الصيغة دي مش مدعومة هنا. المتاح: التقرير على الشاشة، أو ملف CSV.");
   }
@@ -259,14 +296,8 @@ export async function GET(request: Request) {
     });
   }
 
-  // التجميع في القاعدة أولًا (`0341`): صف واحد صغير بدل ٥٠٠٠ صف في ذاكرة الـWorker. لو الدالة لسه مش
-  // متطبّقة، بنكمل بالمسار القديم — الكود بيشتغل على الحالتين.
-  const aggregate = await sb.rpc("sales_report", {
-    p_workspace: workspace.id,
-    p_from: from.toISOString(),
-    p_to: until.toISOString(),
-  });
-  clock.mark("aggregate");
+  // التجميع اتنده فوق قبل قراية المردود (عشان نعرف نستغنى عن القراية). هنا بنستخدم نتيجته: لو موجودة،
+  // ده مسار التجميع؛ لو لأ، المسار القديم بالصفوف — الكود بيشتغل على الحالتين.
   if (!aggregate.error && aggregate.data) {
     // أسماء المنتجات للجدول: استعلام واحد صغير بعد التجميع، مش جزء من الحساب.
     const aggregateData = aggregate.data as AggregateReport;
@@ -278,21 +309,13 @@ export async function GET(request: Request) {
     //   **القاعدة بقت تجمع اللي الـroute كان بيضيفه**، ولو ضفناه تاني بيتحسب مرتين.
     // اتقاس على الحي: بعد 0358 طلع `deliveredRevenue = 1040` (650 + 390 مردود محسوب مرتين) وصافي 650
     // بدل 260. فبنعرف النسخة من الحقل نفسه: فيه `collectedUnknown` = الدالة المحدّثة.
-    type DbTotals = {
-      collectedUnknown?: number;
-      netCollected?: number;
-      refundedAmount?: number;
-      pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
-    };
-    const dbTotals = aggregateData.totals as DbTotals;
     // العدد نفسه، مش `?? 0` على عمود: «محدّثة» معناها إن الرقم موجود، و`undefined` معناها النسخة القديمة.
     const collectedUnknownCount = dbTotals.collectedUnknown;
-    const upgraded = typeof collectedUnknownCount === "number";
     let returnedCollected: number | null = 0;
     let collectedUnmeasured = 0;
     if (upgraded) {
       // القاعدة حسبت المردود والمستني بنفسها: مفيش قراية زيادة، ومفيش إضافة.
-      collectedUnmeasured = collectedUnknownCount;
+      collectedUnmeasured = collectedUnknownCount ?? 0;
     } else {
       type ReturnedRow = { id: string; created_at: string; cod_collected: number | null; total: number | null };
       const returnedMoney = await readAllKeyset<ReturnedRow>(

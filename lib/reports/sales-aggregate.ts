@@ -22,6 +22,10 @@ export type AggregateReport = {
     collectedUnknown?: number;
     /** `0359`: الصافي اللي الدالة حسبته بنفسها (بعد خصم المردود المسجّل في `payment_status`). */
     netCollected?: number;
+    /** `0359`: المردود المسجّل اللي الدالة جمعته بنفسها (بدل ما الـroute يقرا `store_returns`). */
+    refundedAmount?: number;
+    /** `0359`: عدد أوردرات المردود اللي من غير مبلغ مسجّل — بتتعدّ، مش بتتحسب صفر. */
+    refundedUnknown?: number;
     /** `0359`: «مستني رد مبلغ» من صفوف `store_returns` المفتوحة + أوردرات `refund_pending` بلا صف. */
     pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
     shipping: number | null;

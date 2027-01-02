@@ -38,9 +38,12 @@ describe("التجميع المحدّث مايتحسبش مرتين", () => {
   it("الـroute بيقرا النسخة من `collectedUnknown` ومايضيفش قراية المردود", () => {
     const route = readFileSync(join(process.cwd(), "app/api/reports/sales/route.ts"), "utf8");
     expect(route).toMatch(/collectedUnknown\?: number/);
-    expect(route).toMatch(/const upgraded = typeof collectedUnknownCount === "number"/);
+    // `upgraded` من وجود الحقل نفسه (`?? 0` كان هيخلّي أي دالة «محدّثة»)، والقراية اللي بعدها
+    // بتاخد العدد زي ما هو.
+    expect(route).toMatch(/const upgraded = typeof dbTotals\.collectedUnknown === "number";/);
+    expect(route).toMatch(/const collectedUnknownCount = dbTotals\.collectedUnknown;/);
     expect(route).toMatch(/if \(upgraded\) \{/);
-    expect(route).toMatch(/collectedUnmeasured = collectedUnknownCount;/);
+    expect(route).toMatch(/collectedUnmeasured = collectedUnknownCount \?\? 0;/);
   });
 });
 
