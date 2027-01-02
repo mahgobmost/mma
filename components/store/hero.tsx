@@ -10,8 +10,16 @@ import { sectionSpaceStyle } from "../../lib/store/section-space";
 import { withAlpha } from "../../lib/store/themes";
 import { Eyebrow, TrustBadges } from "./shell";
 import { egp, shopCurrency } from "../../lib/store/money";
+import { heroSources } from "../../lib/store/hero-image";
 
-export type HeroProduct = { id: string; name: string; image_url: string | null; currency?: string | null };
+export type HeroProduct = {
+  id: string;
+  name: string;
+  image_url: string | null;
+  currency?: string | null;
+  /** نسخة ٨٠٠px من نفس الصورة، لو الرفع خزّنها. غيابها معناه إن الهيرو بينزّل الأصل بس. */
+  image_800_url?: string | null;
+};
 
 type HeroProps = {
   brand: string;
@@ -90,6 +98,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow, fro
     // the quiet part of the picture. The band used to be an accent-coloured panel with a photo in a
     // column; under a strong accent that read as two pink walls around a small picture.
     const photo = withPhoto[0];
+    const shot = heroSources(photo, "100vw");
     return (
       <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: "#fff", isolation: "isolate" }}>
         {/* The picture breathes: a slow drift from 1.0 to 1.08 and back, ten seconds each way. It is
@@ -110,16 +119,23 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
             {/* The first screen's picture is asked for at the top of the document, before the browser
                 has read the header, the intro and the shelf. Without this the request starts sixty
                 kilobytes into the page — measured on the live shop: the picture landed at 1420ms. */}
-            <link rel="preload" as="image" href={photo.image_url ?? ""} fetchPriority="high" />
+            <link
+              rel="preload"
+              as="image"
+              href={shot.src}
+              {...(shot.srcSet ? { imageSrcSet: shot.srcSet, imageSizes: shot.sizes } : {})}
+              fetchPriority="high"
+            />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="st-hero-photo"
-              src={photo.image_url ?? ""}
+              src={shot.src}
+              srcSet={shot.srcSet}
               alt={photo.name}
               fetchPriority="high"
               loading="eager"
               decoding="async"
-              sizes="100vw"
+              sizes={shot.sizes}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }}
             />
           </>
@@ -129,10 +145,10 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
             position: "absolute",
             inset: 0,
             background:
-              // تدرّج واحد من الجهة اللي فيها الكلام بس، بلون حبر الثيم — مش طبقتين غامقتين على الصورة.
-              // كان تدرّجين بدرجات ٠.٩/٠.٥٥ فوق بعض وبلون ماروني مثبّت: الصورة بتطلع مموّهة وغامقة،
-              // والوكيل البصري قاسها على الحي. الصورة لازم تفضل حادة، والتعتيم يبدأ من تحت عند النص.
-              `linear-gradient(to top, ${withAlpha(theme.ink, 0.78)} 0%, ${withAlpha(theme.ink, 0.34)} 38%, ${withAlpha(theme.ink, 0)} 72%)`,
+              // تدرّج واحد من الجهة اللي فيها الكلام بس، **بلون المتجر** مش بحبر الثيم العام. الحبر
+              // هنا #20281F (زيتوني غامق) وكان بيصبغ الصورة كلها أخضر مش لون المتجر؛ الأكسنت هو اللي
+              // الصفحة بتبني بيه كل حاجة تانية، فالتعتيم منه بيبان كجزء من الهوية مش كطبقة فوق الصورة.
+              `linear-gradient(to top, ${withAlpha(theme.accent, 0.78)} 0%, ${withAlpha(theme.accent, 0.34)} 38%, ${withAlpha(theme.accent, 0)} 72%)`,
           }}
         />
         <div
@@ -189,13 +205,20 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     // On a phone the photo runs edge to edge and the words sit under it; on a wide screen they share a
     // row. The classes come from the theme's stylesheet, so the swap is CSS and the markup stays one.
     const photo = withPhoto[0];
+    const shot = heroSources(photo, "(max-width: 640px) 100vw, 50vw");
     return (
       <section className="st-hero">
         {photo ? (
           <div className="st-hero-media">
-            <link rel="preload" as="image" href={photo.image_url ?? ""} fetchPriority="high" />
+            <link
+              rel="preload"
+              as="image"
+              href={shot.src}
+              {...(shot.srcSet ? { imageSrcSet: shot.srcSet, imageSizes: shot.sizes } : {})}
+              fetchPriority="high"
+            />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.image_url ?? ""} alt={photo.name} fetchPriority="high" loading="eager" decoding="async" sizes="(max-width: 640px) 100vw, 50vw" />
+            <img src={shot.src} srcSet={shot.srcSet} sizes={shot.sizes} alt={photo.name} fetchPriority="high" loading="eager" decoding="async" />
           </div>
         ) : null}
         <div className="st-hero-copy">

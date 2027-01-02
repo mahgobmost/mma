@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: meta.brand, description: storeDescription(meta), ...storeShare(meta, slug) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; created_at?: string | null; collection?: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; /** نسخة ٨٠٠px لو الرفع خزّنها. العمود لسه مش موجود في القاعدة، فالقراية الواسعة بتفشل وترجع للبسيطة. */ image_800_url?: string | null; created_at?: string | null; collection?: string | null };
 
 export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
   const { slug } = await params;
@@ -88,7 +88,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // `deleted_at` is asked for only in the wide read: on a database that does not have the column yet the
   // wide read fails and the plain one carries the shop, exactly like `stock` above.
   const readCatalogue = async () => {
-    const wide = await readProducts(`${COLUMNS},stock,deleted_at`);
+    // `image_800_url` في القراية الواسعة بس: العمود لسه مش موجود، والقراية البسيطة هي اللي بتحمل
+  // المتجر لو مش موجود — نفس الطريقة اللي `stock` و`deleted_at` بيوصلوا بيها.
+  const wide = await readProducts(`${COLUMNS},stock,deleted_at,image_800_url`);
     return wide.error ? await readProducts(COLUMNS) : wide;
   };
   // Six reads, one wait. The page used to sit through them one after the other — currency, then the

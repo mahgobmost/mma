@@ -234,7 +234,9 @@ export default function DashboardPage() {
       orders.map((order) => [order.id, typeof order.cod_collected === "number" ? order.cod_collected : null]),
     );
     const split = splitRefunds(refunds, collectedByOrder);
-    const net = money.collected === null ? null : Math.max(0, money.collected - split.covered);
+    // الصافي من **نفس** الرقم اللي الكارت بيطبعه: `money.collected` بيسقط على الإجمالي، فكان الكارت
+    // يقول «دخلت 650» وتحته «صافي 400» (650 − 390 = 260). رقمين لنفس الحقيقة على شاشة واحدة.
+    const net = paid.value === null ? null : Math.max(0, paid.value - split.covered);
     return {
       count: orders.length,
       sales,

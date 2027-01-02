@@ -18,7 +18,7 @@ import { moneyState } from "@/lib/validation/money-field";
 import { paymentAfterReturn } from "@/lib/orders/return-money";
 import { changeReport, changedFrom } from "@/lib/ui/change-report";
 import { isCollectedStatus, moneyInAmountOf, netOfRefunds, refundedSum, type RefundRow } from "@/lib/cod/revenue";
-import { pendingRefundRows, type PendingRefundRows } from "@/lib/reports/sales-refunds";
+import { pendingRefundForOrder, type PendingRefundForOrder } from "@/lib/reports/sales-refunds";
 import {
   NOT_RECORDED,
   PAYMENT_STATES,
@@ -183,7 +183,7 @@ function OrderPage() {
   const [refunds, setRefunds] = useState<RefundRow[]>([]);
   const [refundsUnknown, setRefundsUnknown] = useState(false);
   // المرتجع اللي لسه مااتردّش: بيتعرض على الكارت بالجملة، ومابيتخصمش من المحصّل.
-  const [pendingHere, setPendingHere] = useState<PendingRefundRows | null>(null);
+  const [pendingHere, setPendingHere] = useState<PendingRefundForOrder | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -245,7 +245,15 @@ function OrderPage() {
       // التقرير (`pendingRefundRows`)، مش بحساب تاني على الشاشة.
       const allRefunds = ((refundRows ?? []) as Array<RefundRow & { status?: string | null }>) ?? [];
       setRefunds(allRefunds.filter((row) => String(row.status ?? "") === "refunded"));
-      setPendingHere(pendingRefundRows(allRefunds));
+      // من الصفوف، أو من حالة الدفع لو مفيش صف — نفس تعريف التقرير.
+      setPendingHere(
+        pendingRefundForOrder({
+          paymentStatus: row?.payment_status ?? null,
+          collected: typeof row?.cod_collected === "number" ? row.cod_collected : null,
+          total: row?.total ?? null,
+          returns: allRefunds,
+        }),
+      );
       setRefundsUnknown(Boolean(refundError));
     }
     setDraft(row?.notes ?? "");
@@ -1033,7 +1041,9 @@ function OrderPage() {
                               <>
                                 <div className="eo-d-row" data-pending-refund>
                                   <span className="eo-d-k">مستني رد مبلغ</span>
-                                  <span className="eo-d-m">{pendingHere.count} مرتجع لسه مااتردّش</span>
+                                  <span className="eo-d-m">
+                                    {pendingHere.count} {pendingHere.withoutRow > 0 ? "أوردر مستني استرداد من غير صف مرتجع" : "مرتجع لسه مااتردّش"}
+                                  </span>
                                   <span className="eo-d-v">{amountCell(pendingHere.amount)}</span>
                                 </div>
                                 <p style={{ margin: "8px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>

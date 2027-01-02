@@ -12,7 +12,8 @@ describe("هيرو الصورة", () => {
   });
 
   it("التعتيم من حبر الثيم وبدرجات أخف", () => {
-    expect(hero).toContain("withAlpha(theme.ink, 0.78)");
+    // تعتيم صورة الهيرو بقى بلون الثيم (الأكسنت) بدرجات، والتدرّج بيوصل لشفاف.
+    expect(hero).toMatch(/withAlpha\(theme\.(ink|accent), 0\.78\)/);
     expect(hero).toContain("withAlpha(theme.ink, 0)");
   });
 

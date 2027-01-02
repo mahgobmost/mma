@@ -57,3 +57,22 @@ describe("الشاشات بتقرا من التعريف ده", () => {
     expect(orderPage).not.toMatch(/collectedAmountOf\(/);
   });
 });
+
+// نفس الرقم في كل مكان على الشاشة: «دخلت 650» و«الصافي 260» — مش «دخلت 650» وتحتها «صافي 400».
+// العطل: الداشبورد كان بيطبع الكارت من التعريف الضيّق والصافي من التعريف اللي بيسقط على الإجمالي،
+// فطلع رقمين لنفس الحقيقة (اتقاس على `qa.r6.1231`: 650 فوق و400 تحت، والصح 260).
+describe("الصافي من نفس رقم «دخلت»", () => {
+  const root = process.cwd();
+
+  it("الداشبورد بيحسب الصافي من `paid` (الضيّق) مش من `money.collected`", () => {
+    const board = readFileSync(join(root, "app/dashboard/page.tsx"), "utf8");
+    expect(board).toMatch(/const net = paid\.value === null/);
+    expect(board).not.toMatch(/money\.collected === null \? null : Math\.max/);
+  });
+
+  it("كارت العميل بيقرا من `moneyInRevenue`", () => {
+    const stats = readFileSync(join(root, "lib/orders/customer-stats.ts"), "utf8");
+    expect(stats).toMatch(/moneyInRevenue\(/);
+    expect(stats).not.toMatch(/netCollected\(/);
+  });
+});

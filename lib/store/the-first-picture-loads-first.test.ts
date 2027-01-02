@@ -21,7 +21,7 @@ describe("أول صورة في الصفحة", () => {
   });
 
   it("الصورة نفسها عالية الأولوية ومش lazy", () => {
-    const band = /className="st-hero-photo"[\s\S]{0,400}?\/>/.exec(hero)?.[0] ?? "";
+    const band = /className="st-hero-photo"[\s\S]{0,600}?\/>/.exec(hero)?.[0] ?? "";
     expect(band).toContain('fetchPriority="high"');
     expect(band).toContain('loading="eager"');
     expect(band).toContain('decoding="async"');

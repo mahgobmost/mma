@@ -126,6 +126,32 @@ export function pendingRefundRows(rows: Array<{ amount: number | null; status?: 
   return { count, amount: Math.round(amount * 100) / 100, unmeasured };
 }
 
+/**
+ * «مستني رد مبلغ» **لأوردر واحد** — من صفوفه، أو من حالته لو مفيش صف.
+ *
+ * الحالة ممكن تيجي من مكانين: صف في `store_returns` لسه مااتردّش، أو `payment_status='refund_pending'`
+ * على الأوردر نفسه ومحدش سجّل مرتجع. الكارت كان بيقرا الأول بس، فأوردر 140 ج.م حالته «في انتظار
+ * الاسترداد» كان بيقول «المبلغ المحصّل» وبس — الحقيقة كانت في القاعدة وغايبة عن الشاشة.
+ *
+ * المبلغ: اللي دخل فعلًا (`cod_collected`)، والإجمالي آخر دليل، ومفيش = «من غير مبلغ».
+ */
+export type PendingRefundForOrder = PendingRefundRows & { withoutRow: number };
+
+export function pendingRefundForOrder(input: {
+  paymentStatus?: string | null;
+  collected: number | null;
+  total: number | null;
+  returns: Array<{ amount: number | null; status?: string | null }>;
+}): PendingRefundForOrder {
+  const fromRows = pendingRefundRows(input.returns);
+  if (fromRows.count > 0) return { ...fromRows, withoutRow: 0 };
+  const state = String(input.paymentStatus ?? "").trim().toLowerCase();
+  if (state !== "refund_pending") return { ...fromRows, withoutRow: 0 };
+  const amount = typeof input.collected === "number" ? input.collected : input.total;
+  const known = typeof amount === "number" && Number.isFinite(amount);
+  return { count: 1, amount: known ? Math.round(Number(amount) * 100) / 100 : 0, unmeasured: known ? 0 : 1, withoutRow: 1 };
+}
+
 export async function loadPendingRefunds(
   reader: RefundReader,
   workspaceId: string,

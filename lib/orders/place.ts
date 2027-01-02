@@ -133,6 +133,15 @@ export function placeFailure(reply: PlaceReply): PlaceFailure | null {
   // `42501` = القاعدة رفضت التنفيذ نفسه (صلاحية/منع). الدالة بترمي الرسالة دي بنفسها لأي عمود
   // محظور على الزائر، فالنص الخام بيقول **أنهي** عمود — والرسالة العامة «السيستم مش قادر» كانت
   // بتخلي العطل يفضل مجهول ساعة كاملة. الرد بيحمل السبب، والشاشة بتقول الحقيقة.
+  // الخصم أكبر من قيمة الكوبون = فرق تقريب بين الـpreview والـcommit، مش صلاحية. ٤٢٢ ورسالة صادقة.
+  if (/discount_exceeds_coupon/i.test(error?.message ?? "")) {
+    return {
+      code: "coupon_rounding",
+      status: 422,
+      message: "الخصم اتحسب بفرق قرش عن قيمة الكوبون — جرّب تاني، ولو اتكرر كلّمنا على واتساب ونسجّله لك.",
+      log,
+    };
+  }
   if (dbCode === "42501" || /order_place_forbidden|permission denied/i.test(error?.message ?? "")) {
     return {
       code: "order_refused_by_policy",

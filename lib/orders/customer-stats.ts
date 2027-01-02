@@ -7,7 +7,7 @@
 // So the arithmetic lives here, takes both halves (what came in, what went back), and is a plain function
 // of its two arguments: a screen cannot forget the refunds because there is nowhere else to get the
 // number from.
-import { collectedAmountOf, countsAsLost, isCollectedStatus, netCollected, type RefundRow, type RevenueOrder } from "@/lib/cod/revenue";
+import { collectedAmountOf, countsAsLost, isCollectedStatus, moneyInRevenue, netOfRefunds, refundedSum, type RefundRow, type RevenueOrder } from "@/lib/cod/revenue";
 
 export type CustomerStats = {
   delivered: number;
@@ -49,17 +49,22 @@ export function customerStats(
     else if (countsAsLost({ status: order.status, id: order.id ?? null }, refundedOrderIds)) lost += 1;
     else open += 1;
   }
-  const money = netCollected(
-    // `payment_status` لازم يعدّي: من غيره `isPaid` بترجّع false والحساب كله يطلع صفر — أو، في النسخة
-    // القديمة، يطلع من حالة الشحنة. العميل اللي عنده أوردر متسلّم مش متحصّل مالدته 1,177 كانت من هنا.
-    orders.map((order) => ({
-      status: order.status,
-      total: order.total,
-      payment_status: order.payment_status ?? null,
-      collected: amountOf(order.collected),
-    })),
-    refunds.map((row): RefundRow => ({ amount: amountOf(row.amount) })),
-  );
+  // «المحصّل» هنا = اللي **اتكتب** إنه دخل، بنفس تعريف كارت الأوردر والتقارير (`moneyInRevenue`).
+  // السقوط على الإجمالي كان بيخلي كارت العميل يقول 1,177 على أوردرات محصّلها صفر.
+  const rows: RevenueOrder[] = orders.map((order) => ({
+    status: order.status,
+    total: order.total,
+    payment_status: order.payment_status ?? null,
+    collected: amountOf(order.collected),
+  }));
+  const collected = moneyInRevenue(rows);
+  const refunded = refundedSum(refunds.map((row): RefundRow => ({ amount: amountOf(row.amount) })));
+  const money = {
+    collected: collected.value,
+    refunded: refunded.value,
+    net: netOfRefunds(collected.value, refunded.value),
+    unmeasured: refunded.unmeasured,
+  };
   const settled = delivered + lost;
   return {
     delivered,

@@ -34,13 +34,16 @@ export type CouponCheck =
 
 /** What the code is worth on this order, before any limit is considered. */
 export function rawDiscount(coupon: Pick<CouponRow, "kind" | "value">, goods: number, shipping: number): number {
-  const subtotal = Math.max(0, Math.round(goods));
-  const ship = Math.max(0, Math.round(shipping));
+  // الخصم بنفس دقة العملة (قروش)، زي ما القاعدة بتحسبه. `Math.round` للجنيه الكامل كان بيحوّل
+  // ١٣.٥٠ (١٠٪ من ١٣٥) لـ**١٤.٠٠**، والقاعدة بترفض خصم أكبر من قيمة الكوبون
+  // (`discount_exceeds_coupon`)، فكل سلة مش من مضاعفات ١٠ مع كوبون نسبة كانت بترجع 500.
+  const subtotal = Math.max(0, roundMoney(goods));
+  const ship = Math.max(0, roundMoney(shipping));
   if (coupon.kind === "percent") {
     const percent = Math.min(100, Math.max(0, coupon.value));
-    return Math.min(subtotal, Math.round((subtotal * percent) / 100));
+    return Math.min(subtotal, roundMoney((subtotal * percent) / 100));
   }
-  if (coupon.kind === "fixed") return Math.min(subtotal, Math.max(0, Math.round(coupon.value)));
+  if (coupon.kind === "fixed") return Math.min(subtotal, Math.max(0, roundMoney(coupon.value)));
   // Free shipping pays the shipping, and only up to what the order actually is.
   return Math.min(subtotal + ship, ship);
 }
