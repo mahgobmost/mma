@@ -11,12 +11,15 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { checkMedia, kindOfPath } from "../../../../lib/landing/media";
+// الكتابة في التخزين بمفتاح الخدمة، من المكان الوحيد المسموح له يقرا المفتاح (`public-reader`).
+import { storageWriter } from "../../../../lib/landing/public-reader";
 import { cookieWorkspace, resolveWorkspace } from "@/lib/api/workspace-choice";
 import { humanError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
 const BUCKET = "landing-media";
+
 
 /** The session's token, or null. Both verbs need it: reading a library is reading her workspace. */
 async function workspaceOf(request: Request) {
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
   }
 
   const name = `${workspaceId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${checked.ext}`;
-  const put = await sb.storage.from(BUCKET).upload(name, file, { contentType: checked.mime, upsert: false });
+  const put = await storageWriter().storage.from(BUCKET).upload(name, file, { contentType: checked.mime, upsert: false });
   if (put.error) {
     // The bucket's own ceiling is the platform's; a file under our limit can still be over it.
     const overBucket = /size|too large|exceeded|maximum/i.test(put.error.message);
@@ -172,7 +175,7 @@ export async function DELETE(request: Request) {
   }
   const names = asked.map((path) => path.slice(prefix.length));
 
-  const removed = await sb.storage.from(BUCKET).remove(names.map((name) => `${workspaceId}/${name}`));
+  const removed = await storageWriter().storage.from(BUCKET).remove(names.map((name) => `${workspaceId}/${name}`));
   if (removed.error) {
     return NextResponse.json({ ok: false, code: "delete_failed", message: humanError(removed.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   }

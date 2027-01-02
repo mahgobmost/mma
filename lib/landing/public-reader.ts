@@ -58,6 +58,23 @@ export function publicWriter() {
   });
 }
 
+/**
+ * عميل التخزين للكتابة: مفتاح الخدمة، سيرفر-سايد، بعد ما الراوت يتأكد من دور المحرّر.
+ *
+ * العيب المقيس: رفع وحذف وسائط المتجر كانوا بيتعملوا بتوكن المستخدم، والستوريج بيرفض `remove` بتوكن
+ * المالك (400) لأن سياسات `storage.objects` مش مكتوبة للنداء المباشر ده. القرار (مين يحق له) في الراوت
+ * (`requireEditor`)، والتنفيذ هنا. المفتاح مايتعرضش للمتصفح أبدًا، والعميل ده بيتعمل عشان التخزين بس.
+ */
+export function storageWriter() {
+  const serviceKey = (process.env.SUPABASE_SERVICE_KEY ?? "").trim();
+  if (!serviceKey) {
+    throw new Error("service_key_missing: SUPABASE_SERVICE_KEY مش متضبط — الكتابة في التخزين مش هتشتغل.");
+  }
+  return createClient(SUPABASE_URL, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 /** True when the reader is running with the service key, so a route can say why a page failed. */
 export function hasServiceKey(): boolean {
   return Boolean((process.env.SUPABASE_SERVICE_KEY ?? "").trim());
