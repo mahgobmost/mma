@@ -190,7 +190,9 @@ export function parseHeroImageUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const value = raw.trim();
   if (!value) return null;
-  return /^https?:\/\/\S+$/i.test(value) ? value : null;
+  // `https` بس: لينك `http` بيتحفظ ويترسم صورة مكسورة (المتصفح بيمنع المحتوى المختلط)، والتاجر
+  // مابيشوفش رسالة. الرفض هنا بيرجّع نفس جملة الرفض اللي الشاشة بتقولها لأي لينك مش صالح.
+  return /^https:\/\/\S+$/i.test(value) ? value : null;
 }
 
 export function readStoreOptions(raw: unknown): StoreOptions {

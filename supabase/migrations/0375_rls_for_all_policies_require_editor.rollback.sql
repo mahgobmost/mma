@@ -1,26 +1,79 @@
--- رجوع: إعادة السياسات لشكلها القديم (عضوية في القراءة والكتابة).
--- **تحذير:** الرجوع ده بيفتح الثقب تاني. مطلوب بس لو الإصلاح كسر مسار مشروّع.
+-- rollback لـ`0375`: بيشيل الـ٣٦ سياسة المفرّقة (select/insert/update/delete) ويرجّع
+-- سياسة `for all` واحدة لكل جدول — الشكل اللي كان قبل الإصلاح.
+-- تنبيه: الشكل ده بيرجّع الحفرة (using بتاع `for all` بيحكم DELETE كمان، فأي viewer بيمسح).
+-- استخدمه بس لو لازم ترجع بالكود فورًا؛ الإصلاح هو اللي المفروض يفضل.
 begin;
 
-alter policy store_theme_member_write on public.store_theme
-  using (exists (select 1 from public.landing_pages p where p.id = store_id and public.is_workspace_member(p.workspace_id)))
-  with check (exists (select 1 from public.landing_pages p where p.id = store_id and public.is_workspace_member(p.workspace_id)));
+drop policy if exists ad_read on public.agent_definitions;
+drop policy if exists ad_insert on public.agent_definitions;
+drop policy if exists ad_update on public.agent_definitions;
+drop policy if exists ad_delete on public.agent_definitions;
+create policy ad_write on public.agent_definitions for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
 
-alter policy store_theme_draft_member on public.store_theme_draft
-  using (exists (select 1 from public.landing_pages p where p.id = store_id and public.is_workspace_member(p.workspace_id)))
-  with check (exists (select 1 from public.landing_pages p where p.id = store_id and public.is_workspace_member(p.workspace_id)));
+drop policy if exists av_read on public.agent_versions;
+drop policy if exists av_insert on public.agent_versions;
+drop policy if exists av_update on public.agent_versions;
+drop policy if exists av_delete on public.agent_versions;
+create policy av_write on public.agent_versions for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
 
-alter policy plugins_all on public.plugins using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-alter policy plugin_runs_all on public.plugin_runs using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-alter policy experiments_all on public.experiments using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-alter policy experiment_variants_all on public.experiment_variants using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-alter policy copy_drafts_all on public.copy_drafts using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-alter policy layer_runs_all on public.layer_runs using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-alter policy landing_brief_generations_own on public.landing_brief_generations using (public.is_workspace_member(workspace_id)) with check (public.is_workspace_member(workspace_id));
-drop policy if exists hook_library_read on public.hook_library;
-drop policy if exists hook_library_admin_write on public.hook_library;
-create policy hook_library_write on public.hook_library for all to authenticated
-  using (exists (select 1 from public.memberships m where m.user_id = auth.uid() and m.deleted_at is null))
-  with check (exists (select 1 from public.memberships m where m.user_id = auth.uid() and m.deleted_at is null));
+drop policy if exists bbc_read on public.brand_brain_conflicts;
+drop policy if exists bbc_insert on public.brand_brain_conflicts;
+drop policy if exists bbc_update on public.brand_brain_conflicts;
+drop policy if exists bbc_delete on public.brand_brain_conflicts;
+create policy bbc_write on public.brand_brain_conflicts for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
+
+drop policy if exists cl_read on public.clients;
+drop policy if exists cl_insert on public.clients;
+drop policy if exists cl_update on public.clients;
+drop policy if exists cl_delete on public.clients;
+create policy cl_write on public.clients for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
+
+drop policy if exists pf_read on public.project_files;
+drop policy if exists pf_insert on public.project_files;
+drop policy if exists pf_update on public.project_files;
+drop policy if exists pf_delete on public.project_files;
+create policy pf_write on public.project_files for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
+
+drop policy if exists pr_read on public.projects;
+drop policy if exists pr_insert on public.projects;
+drop policy if exists pr_update on public.projects;
+drop policy if exists pr_delete on public.projects;
+create policy pr_write on public.projects for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
+
+drop policy if exists sov_read on public.stage_output_versions;
+drop policy if exists sov_insert on public.stage_output_versions;
+drop policy if exists sov_update on public.stage_output_versions;
+drop policy if exists sov_delete on public.stage_output_versions;
+create policy sov_write on public.stage_output_versions for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
+
+drop policy if exists so_read on public.stage_outputs;
+drop policy if exists so_insert on public.stage_outputs;
+drop policy if exists so_update on public.stage_outputs;
+drop policy if exists so_delete on public.stage_outputs;
+create policy so_write on public.stage_outputs for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
+
+drop policy if exists store_domains_read on public.store_domains;
+drop policy if exists store_domains_insert on public.store_domains;
+drop policy if exists store_domains_update on public.store_domains;
+drop policy if exists store_domains_delete on public.store_domains;
+create policy store_domains_write on public.store_domains for all to public
+  using (public.is_workspace_member(workspace_id))
+  with check (public.is_workspace_editor(workspace_id));
 
 commit;

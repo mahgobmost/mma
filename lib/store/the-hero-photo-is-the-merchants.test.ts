@@ -16,6 +16,15 @@ describe("لينك صورة الهيرو", () => {
     expect(parseHeroImageUrl("  https://cdn.example.com/hero.webp  ")).toBe("https://cdn.example.com/hero.webp");
   });
 
+  // العطل المقيس: `http://` كان بيعدّي (200 ok:true)، القيمة بتفضل بعد إعادة التحميل، والرئيسية
+  // بترسم صورة مكسورة (`naturalWidth 0`) — والتاجر مابيشوفش رسالة. اللي يتقبل: `https` بس.
+  it("لينك مش https بيترفض — http و ftp زي بعض", () => {
+    for (const bad of ["http://example.com/hero.webp", "ftp://x.test/hero.webp", "//cdn.example.com/hero.webp", "https:/cdn.example.com/hero.webp"]) {
+      expect(parseHeroImageUrl(bad), bad).toBe(null);
+    }
+    expect(readStoreOptions({ heroImageUrl: "http://example.com/hero.webp" }).heroImageUrl).toBe(null);
+  });
+
   it("الفاضي والمسار النسبي وغير الصورة = مفيش صورة، مش صورة مكسورة", () => {
     for (const value of ["", "   ", "/hero.webp", "hero.webp", "javascript:alert(1)", "data:image/png;base64,xx", null, undefined, 42]) {
       expect(parseHeroImageUrl(value)).toBe(null);
