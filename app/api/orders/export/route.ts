@@ -42,7 +42,7 @@ type OrderRow = {
   cod_collected?: number | null;
 };
 
-type RowWithRefund = OrderRow & { refunded?: number };
+type RowWithRefund = OrderRow & { refunded?: number | null };
 
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
@@ -108,7 +108,7 @@ export async function GET(request: Request) {
       offset += page.length;
       if (!page.length) return { rows: [], error: null };
       // المردودات بتتقرا لنفس الصفحة، بنفس تعريف «مردود» اللي الشاشة بتستخدمه.
-      const refunded = new Map<string, number>();
+      const refunded = new Map<string, number | null>();
       const ids = page.map((row) => row.id);
       // المساحة في الاستعلام نفسه كمان: الأوردرات بتخص المتجر، والمرتجعات بتخصه بالتبعية — والقيد
       // بالمساحة هو اللي بيمنع مرتجع متجر تاني إنه يعدّل رقم في ملف المتجر ده.
@@ -121,16 +121,23 @@ export async function GET(request: Request) {
       if (!readRefunds.error) {
         for (const entry of (readRefunds.data ?? []) as Array<{ order_id: string | null; amount: number | string | null }>) {
           if (!entry.order_id) continue;
-          const amount = entry.amount === null || entry.amount === undefined ? 0 : Number(entry.amount);
-          if (!Number.isFinite(amount)) continue;
-          refunded.set(entry.order_id, roundMoney((refunded.get(entry.order_id) ?? 0) + amount));
+          const amount = entry.amount === null || entry.amount === undefined ? null : Number(entry.amount);
+          if (amount === null || !Number.isFinite(amount)) {
+            // مرتجع متسجّل «مردود» وبلا مبلغ: المبلغ **مجهول**، مش صفر. السقوط على صفر هنا بيخلّي
+            // الصافي في ملف المحاسبة أعلى من الحقيقة، والفرق بيطلع كربح مش موجود.
+            refunded.set(entry.order_id, null);
+            continue;
+          }
+          const previous = refunded.get(entry.order_id);
+          refunded.set(entry.order_id, previous === null ? null : roundMoney((previous ?? 0) + amount));
         }
       }
-      // كل صف بياخد مردوده؛ اللي مالوش مرتجع مسجّل مردوده **صفر حقيقة** (مفيش صف)، ومش مجهول.
+      // كل صف بياخد مردوده: صف مالوش مرتجع مسجّل مردوده **صفر حقيقة** (مفيش صف، مش مجهول). ومرتجع
+      // مسجّل وبلا مبلغ مردوده **مجهول** (null)، والخانة بتطلع فاضية بدل صفر.
       return {
         rows: page.map((row) => {
           const found = refunded.get(row.id);
-          return { ...row, refunded: typeof found === "number" ? found : 0 };
+          return { ...row, refunded: found === undefined ? 0 : found };
         }),
         error: null,
       };

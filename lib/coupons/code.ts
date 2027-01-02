@@ -24,10 +24,18 @@ export function couponCode(raw: string): CodeCheck {
 }
 
 /**
- * The stored code to compare against, with the pattern characters escaped. `ilike` is how the case
- * insensitivity is kept for codes already stored in lowercase, so the input has to be a literal, not a
- * pattern.
+ * The exact spellings a typed code is matched against — no pattern, no wildcards.
+ *
+ * The lookup used to be `ilike` with the pattern characters escaped, and the escape list missed `*`:
+ * PostgREST reads `*` as `%` as well, so a customer typing `*` matched **every coupon in the shop** and
+ * took whichever discount came back first. A longer escape list is not the fix — a wildcard that can
+ * reach the database at all is the bug. The database's own identity for a code is `upper(code)`
+ * (`coupons_workspace_code_idx`), so the match is exact equality on the spellings that can be stored:
+ * the upper-cased code the screen writes now, and the lower-case one older codes may carry.
  */
-export function couponPattern(input: string): string {
-  return input.trim().toUpperCase().replace(/[\\%_]/g, (character) => `\\${character}`);
+export function couponCodeSpellings(input: string): string[] {
+  const code = input.trim();
+  if (!code) return [];
+  const upper = code.toUpperCase();
+  return [...new Set([upper, upper.toLowerCase()])];
 }

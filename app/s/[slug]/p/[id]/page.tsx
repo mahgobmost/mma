@@ -184,6 +184,13 @@ export default async function ProductPage({
   // The row's own crossed-out price wins; the page's facts only speak when they are about this product.
   const wasPrice = rowWas ?? (sameProduct && facts.wasPrice && facts.wasPrice > price ? facts.wasPrice : null);
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
+  // السعر «من» بياخد أقل سعر معروف بس. اللي كان هنا بيسقط المجهول على صفر (سعر المقاس، وبعده سعر
+  // المنتج، وبعده صفر)، فمنتج بلا سعر ولا في أي مقاس كان بيقول للزاير «من ٠ ج.م» —
+  // إعلان مجاني مش موجود. المجهول بيوصل مجهول، والشريط بيقول إن السعر مش مسجّل.
+  const knownPrices = variants
+    .map((variant) => variant.price ?? price)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  const fromPrice = knownPrices.length ? Math.min(...knownPrices) : price;
   // The merchant's own gallery comes first: she wrote it for this product, and a page's images are only
   // ever about the product the page was written for.
   const own = Array.isArray(row.images) ? (row.images as unknown[]).filter((url): url is string => typeof url === "string" && Boolean(url.trim())) : [];
@@ -489,7 +496,7 @@ export default async function ProductPage({
         theme={theme}
         price={price}
         currency={currency}
-        fromPrice={variants.length ? Math.min(...variants.map((variant) => variant.price ?? price ?? 0)) : price}
+        fromPrice={fromPrice}
         hasVariants={variants.length > 0}
       />
 

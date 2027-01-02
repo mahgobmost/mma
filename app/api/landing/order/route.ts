@@ -14,7 +14,7 @@ import { recordedRate } from "../../../../lib/orders/shipping";
 import { pushNote } from "../../../../lib/push/dispatch";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { couponCheck, normalizeCode, type CouponRow } from "@/lib/store/coupons";
-import { couponPattern } from "@/lib/coupons/code";
+import { couponCodeSpellings } from "@/lib/coupons/code";
 import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
@@ -180,15 +180,17 @@ export async function POST(request: Request) {
       .from("coupons")
       .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
       .eq("workspace_id", workspaceId)
-      .ilike("code", couponPattern(couponInput))
-      .maybeSingle();
+      // Exact match on the two spellings a code can be stored as — not a pattern. `ilike` let `*` through
+      // as `%`, so typing a star took any coupon's discount.
+      .in("code", couponCodeSpellings(couponInput))
+      .limit(1);
     if (found.error) {
       return NextResponse.json(
         { ok: false, code: "coupon_read_failed", message: "مقدرناش نتأكد من الكود دلوقتي — جرّب تاني أو كمّل من غير كود." },
         { status: 400 },
       );
     }
-    coupon = (found.data as CouponRow | null) ?? null;
+    coupon = ((found.data ?? []) as CouponRow[])[0] ?? null;
     if (!coupon) {
       return NextResponse.json({ ok: false, code: "coupon_not_found", message: "الكود ده مش موجود على المتجر." }, { status: 422 });
     }

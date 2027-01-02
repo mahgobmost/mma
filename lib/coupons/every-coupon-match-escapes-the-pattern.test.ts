@@ -1,36 +1,49 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { couponPattern } from "@/lib/coupons/code";
+import { couponCodeSpellings } from "@/lib/coupons/code";
 
-// العيب اللي الاختبار ده بيمنعه: `ilike` بتقرا `%` و`_` كـwildcards. أي مسار بيبعت الكود الخام لـ`ilike`
-// بيسمح لمشتري يكتب `%` وياخد خصم أي كوبون فعّال على المتجر — من غير ما يعرف الكود.
+// العيب اللي الاختبار ده بيمنعه — وأخطر واحد في الكوبونات:
 //
-// الإصلاح كان موجود في `lib/coupons/code.ts` من قبل، بس مستخدم في مسار واحد (`landing/order`) من تلاتة.
-// الاختبار بيفشل لو أي `ilike("code"` في المشروع اتبعتله قيمة مش ملفوفة بـ`couponPattern(`.
+// المطابقة كانت `ilike` مع فلت `%` و`_`. بس PostgREST بيقرا `*` كـ`%` كمان، و`*` مكانش في قايمة الفلت.
+// يعني `coupon:"*"` كان بيطابق **أي كوبون على المتجر** وياخد خصمه، في التلات مسارات.
+//
+// الدرس: قايمة فلت أطول مش إصلاح. طول ما في نمط بيوصل للقاعدة، في wildcard ممكن يدخل. المطابقة بقت
+// مساواة بالحرف على الشكلين اللي ممكن يتخزنوا بيهم — والاختبار بيفشل لو رجع أي `ilike("code"` تاني.
 const ROUTES = [
   "app/api/store/order/route.ts",
   "app/api/store/cart-order/route.ts",
   "app/api/landing/order/route.ts",
 ];
 
-describe("كل مطابقة كود كوبون بتفلت النمط", () => {
+describe("مطابقة كود الكوبون مساواة بالحرف، مش نمط", () => {
   for (const route of ROUTES) {
-    it(`${route}: ilike("code") مابياخدش الإدخال الخام`, () => {
+    it(`${route}: مفيش ilike على الكود`, () => {
       const source = readFileSync(join(process.cwd(), route), "utf8");
-      const matches = [...source.matchAll(/\.ilike\("code",\s*([^)]*)/g)];
-      expect(matches.length, `${route}: مفيش مطابقة كود؟`).toBeGreaterThan(0);
-      for (const match of matches) {
-        expect(match[1], `${route}: القيمة مش مفتولة بـcouponPattern`).toContain("couponPattern(");
-      }
+      expect(source, `${route}: رجع يستخدم ilike على الكود — أي نمط بيوصل للقاعدة بيسمح بـwildcard`).not.toMatch(/\.ilike\("code"/);
+    });
+
+    it(`${route}: الكود بيتطابق بالمساواة على الشكلين`, () => {
+      const source = readFileSync(join(process.cwd(), route), "utf8");
+      expect(source, `${route}: مفيش مطابقة كود أصلاً`).toContain("couponCodeSpellings(");
+      expect(source, `${route}: المطابقة مش مساواة (.in على العمود)`).toMatch(/\.in\("code",\s*couponCodeSpellings\(/);
     });
   }
 
-  it("couponPattern بتفلت % و_ وبتسيب الحروف عادية", () => {
-    expect(couponPattern("SAVE%")).toBe("SAVE\\%");
-    expect(couponPattern("SAVE_10")).toBe("SAVE\\_10");
-    expect(couponPattern(" save10 ")).toBe("SAVE10");
-    // الشرطة العادية مش حرف نمط — بتفضل زي ما هي.
-    expect(couponPattern("EID-20")).toBe("EID-20");
+  it("النجمة مش نمط: بترجع شكل واحد حرفي ومش بتطابق أي كود حقيقي", () => {
+    // الكود المخزّن مسموح فيه `[A-Z0-9_-]` بس (`couponCode`)، فالنجمة الحرفية مستحيل تكون كود —
+    // يعني المساواة عليها بترجع صفر صفوف، مش أي كوبون.
+    expect(couponCodeSpellings("*")).toEqual(["*"]);
+    expect(couponCodeSpellings("%")).toEqual(["%"]);
+    expect(couponCodeSpellings("_")).toEqual(["_"]);
+  });
+
+  it("الحالة مابتفرقش: الشكلين بيتطابقوا", () => {
+    expect(couponCodeSpellings("summer")).toEqual(["SUMMER", "summer"]);
+    expect(couponCodeSpellings(" SAVE_10 ")).toEqual(["SAVE_10", "save_10"]);
+  });
+
+  it("كود فاضي = مفيش مطابقة", () => {
+    expect(couponCodeSpellings("   ")).toEqual([]);
   });
 });

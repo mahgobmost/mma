@@ -13,7 +13,7 @@ import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/car
 import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
-import { couponPattern } from "@/lib/coupons/code";
+import { couponCodeSpellings } from "@/lib/coupons/code";
 import { readStoreOptions } from "../../../../lib/store/store-options";
 import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
@@ -212,10 +212,12 @@ export async function POST(request: Request) {
       .from("coupons")
       .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
       .eq("workspace_id", store.workspace_id)
-      .ilike("code", couponPattern(couponInput))
-      .maybeSingle();
+      // Exact match on the two spellings a code can be stored as — not a pattern. `ilike` let `*` through
+      // as `%`, so typing a star took any coupon's discount.
+      .in("code", couponCodeSpellings(couponInput))
+      .limit(1);
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
-    coupon = (found.data as CouponRow | null) ?? null;
+    coupon = ((found.data ?? []) as CouponRow[])[0] ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
     // How many times this customer already used the code — asked as a count, not as rows. PostgREST
     // answers a row read with the first thousand rows and no warning, so a customer past the first

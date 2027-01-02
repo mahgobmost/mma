@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { couponCode, couponPattern } from "./code";
+import { couponCode, couponCodeSpellings } from "./code";
 
 describe("كود الكوبون", () => {
   it("مسافات و lowercase بيتظبطوا", () => {
@@ -27,12 +27,15 @@ describe("كود الكوبون", () => {
   });
 
   it("المطابقة بتشيل حساسية الحالة", () => {
-    expect(couponPattern("summer")).toBe("SUMMER");
+    expect(couponCodeSpellings("summer")).toEqual(["SUMMER", "summer"]);
   });
 
-  it("الشرطة السفلية والنسبة بيتعملا escape فمش بيتحولوا wildcard", () => {
-    expect(couponPattern("SAVE_10")).toBe("SAVE\\_10");
-    expect(couponPattern("50%OFF")).toBe("50\\%OFF");
-    expect(couponPattern("A\\B")).toBe("A\\\\B");
+  it("المطابقة مساواة بالحرف — مفيش نمط بيتولد من الإدخال", () => {
+    // الحروف اللي كانت بتتفلت (% و_ و\) بقت بترجع زي ما هي، والنجمة كمان: مفيش أي تحويل لنمط،
+    // فمفيش wildcard ممكن يوصل للقاعدة.
+    expect(couponCodeSpellings("SAVE_10")).toEqual(["SAVE_10", "save_10"]);
+    expect(couponCodeSpellings("50%OFF")).toEqual(["50%OFF", "50%off"]);
+    expect(couponCodeSpellings("A\\B")).toEqual(["A\\B", "a\\b"]);
+    expect(couponCodeSpellings("*")).toEqual(["*"]);
   });
 });

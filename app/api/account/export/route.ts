@@ -32,7 +32,15 @@ export async function GET(request: Request) {
   if (memberships.error) {
     return NextResponse.json({ ok: false, code: "export_read_failed", message: "مقدرناش نقرا مساحاتك، فالملف مش هينزل ناقص." }, { status: 500 });
   }
-  const spaceIds = ((memberships.data ?? []) as { workspace_id: string }[]).map((row) => row.workspace_id);
+  // الدور كان بيتقرا ومش بيتستخدم: أي حساب — حتى المشاهد — كان بينزّل أوردرات المتجر وسلاله وتقييمات
+  // عملائه وسجل تدقيقه كامل. الملف ده حق الوصول لبياناتك، وبيانات المتجر مش حق المشاهد. الأقسام اللي
+  // مربوطة بمساحة بتنزل للمالك والمحرّر بس؛ المشاهد بياخد اللي يخصه هو (اسمه وعضوياته).
+  const rows = (memberships.data ?? []) as { workspace_id: string; role: string | null }[];
+  const editorSpaceIds = rows
+    .filter((row) => row.role === "owner" || row.role === "editor")
+    .map((row) => row.workspace_id)
+    .filter((id) => typeof id === "string" && id.length > 0);
+  const spaceIds = editorSpaceIds;
 
   const sections: Record<string, unknown[]> = {};
   const results: SectionResult[] = [];
@@ -44,6 +52,8 @@ export async function GET(request: Request) {
       continue;
     }
     let query = sb.from(section.table).select("*").limit(section.cap);
+    // المشاهد مابياخدش فريق المساحة: أسماء وإيميلات ناس تانيين مش بياناته. بياخد صفه هو بس.
+    if (section.key === "team" && editorSpaceIds.length === 0) query = query.eq("user_id", me.data.user.id);
     if (section.workspaceColumn) query = query.in(section.workspaceColumn, spaceIds);
     if (section.parentKey) {
       // جدول بلا عمود مساحة (بنود المرتجع): الفلتر على مفتاح الأب من القسم اللي قبله، مش على المساحة.
