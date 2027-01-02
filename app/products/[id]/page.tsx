@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
-import { Badge, Banner, Button, Card, PageHeader, Skeleton } from "@/components/ui/kit";
+import { Badge, Banner, Button, Card, PageHeader, Skeleton, Toast } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
@@ -71,6 +71,9 @@ function ProductPage() {
   const [hasOptions, setHasOptions] = useState(false);
   // What a save had to say that is not an error: a count the route dropped because the options own it.
   const [note, setNote] = useState<string | null>(null);
+  // تأكيد الحفظ. صفحة المنتج دي هي مسار التعديل اللي التاجر بيستخدمه، وكانت بتقفل الفورم وتعدّل الصف
+  // وتسكت — فالتاجر مش عارف إذا الحفظ نجح. الصفحة التانية (القايمة) بقت بتطلع توست، ودي لأ.
+  const [toast, setToast] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removeNote, setRemoveNote] = useState<string | null>(null);
@@ -220,6 +223,8 @@ function ProductPage() {
     // The route answers with the row it wrote; the page shows that, not what the form hoped for.
     setRow((current) => (current ? { ...current, ...{ name: next.name, price: next.price, sale_price: next.salePrice, displayed_price: next.displayedPrice, currency: next.currency, image_url: next.imageUrl, collection: next.collection, description: next.description, images: next.images, active: next.active, low_stock_at: next.lowStockAt } } : current));
     setFormOpen(false);
+    // كل مسار بيحفظ منتج بيقول إنه حفظ. نفس الجملة على الشاشة، والقايمة بتقراها من نفس المكان.
+    setToast("المنتج اتعدّل.");
     // A count the route dropped because the options own it: said here, because a silent success over a
     // number that was never written is the whole defect this form exists to avoid.
     if (next.stockIgnored) setNote("الكمية اللي كتبتيها ماتحفظتش: المنتج ده بيتحرك من خياراته — عدّلي كل خيار من جدول الخيارات.");
@@ -244,6 +249,7 @@ function ProductPage() {
         {/* سجل السعر: سطر لكل تغيير حقيقي — التاريخ جزء من المنتج، مش معلومة في اللوج. */}
         {state === "ready" && row ? <ProductPriceHistory productId={row.id} /> : null}
         {note ? <Banner tone="warning" title="اتحفظ، بس">{note}</Banner> : null}
+        {toast ? <Toast message={toast} onDone={() => setToast(null)} /> : null}
         {state === "loading" ? (
           <Card title="بنقرا">
             <div style={{ display: "grid", gap: 10 }}>
