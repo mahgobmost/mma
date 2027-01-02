@@ -83,6 +83,17 @@ export function gateFor(state: MfaState, options: { enforce?: boolean; now?: num
       return { allowed: false, code: "mfa_locked", message: lockedMessage(state.lockedUntil, options.now), status: 429 };
     }
   }
+  // الحساب المفروض عليه مصادقة ثانية ولسه مامفعّلهاش: البوابة بتقفل البيانات، **وبتسيب مسارات
+  // التفعيل مفتوحة** (الراودات دي بتسأل `askerOf` مش `callerOf`). القفل الكامل هنا كان بيقفل صاحب
+  // الحساب برّه من غير طريقة يفعّلها؛ القفل ده بيقفله عن اللوحة وعنده باب التفعيل.
+  if (enforce && state.required && !state.enrolled) {
+    return {
+      allowed: false,
+      code: "mfa_setup_required",
+      message: "الحساب ده لازم مصادقة ثانية — فعّلها من صفحة التفعيل الأول، وبعدها كمّل.",
+      status: 403,
+    };
+  }
   if (!state.enrolled) return { allowed: true, code: null, message: null, status: 200 };
   if (state.verified) return { allowed: true, code: null, message: null, status: 200 };
   return {

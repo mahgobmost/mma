@@ -5,6 +5,8 @@
 //
 // The derivation was checked against the worked example in RFC 8291 Appendix A: every intermediate
 // (ECDH secret, PRK, IKM, CEK, nonce) matches the published values byte for byte.
+import { safePushEndpoint } from "./endpoint";
+
 export type PushSubscriptionRow = { id?: string; endpoint: string; p256dh: string; auth: string };
 
 const te = new TextEncoder();
@@ -108,9 +110,12 @@ export async function sendPush(
   config: { publicKey: string; privateJwk: JsonWebKey; subject: string },
 ): Promise<SendResult> {
   try {
+    // حتى لو الـendpoint دخل القاعدة قبل الفحص، الإرسال بيفحصه تاني — النطاق المسموح بس.
+    const target = safePushEndpoint(subscription.endpoint);
+    if (!target) return { ok: false, status: 0, reason: "endpoint_not_allowed" };
     const body = await encryptPayload(te.encode(JSON.stringify(payload)), subscription);
     const token = await vapidToken(subscription.endpoint, config.privateJwk, config.subject);
-    const res = await fetch(subscription.endpoint, {
+    const res = await fetch(target, {
       method: "POST",
       headers: {
         "content-encoding": "aes128gcm",

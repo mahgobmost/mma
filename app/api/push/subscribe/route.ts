@@ -1,6 +1,7 @@
 // A browser asking to be told. The row is the browser's own subscription: its endpoint, its two
 // keys, and who it belongs to. Nothing else about the person is stored here.
 import { NextResponse } from "next/server";
+import { safePushEndpoint } from "@/lib/push/endpoint";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { VAPID_PUBLIC_KEY } from "../../../../lib/push/vapid";
@@ -39,7 +40,9 @@ export async function POST(request: Request) {
     keys?: { p256dh?: string; auth?: string };
   };
   const workspaceId = String(body.workspaceId ?? "").trim();
-  const endpoint = String(body.endpoint ?? "").trim();
+  // الـendpoint بيتفحص قبل التخزين: نطاقات Web Push معروفة، وأي حاجة تانية (عنوان داخلي، IP حرفي،
+  // مستخدم وكلمة سر في العنوان) مش اشتراك متصفح — و`sendPush` بيعمل `fetch` عليه بتوكن VAPID.
+  const endpoint = safePushEndpoint(body.endpoint);
   const p256dh = String(body.keys?.p256dh ?? "").trim();
   const auth = String(body.keys?.auth ?? "").trim();
   if (!workspaceId || !endpoint || !p256dh || !auth) {
