@@ -189,12 +189,15 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   const currency = shopMoney;  // سطر واحد بدل حاسبة: لو كل المحافظات بنفس السعر، الرقم بيتقال؛ ولو مختلفة، السطر بيقول إنه بيتحدد
   // بالمحافظة اللي في الفورم (والفورم هو اللي بيحسبه بالظبط من السيرفر).
   const rateValues = Object.values(rates ?? {}).filter((value): value is number => typeof value === "number");
-  const oneRate = rateValues.length > 0 && rateValues.every((value) => value === rateValues[0]) ? rateValues[0] : null;
+  // «لكل المحافظات» وعد، مش ملاحظة: لو الجدول فيه القاهرة والجيزة بس بنفس السعر، كل الأسعار متساوية
+  // والجملة كانت بتوعد البلد كله بسعر محافظتين. الوعد بيتقال بس لما كل محافظات الفورم لها سعر.
+  const ratedAll = rateValues.length >= GOVERNORATES.length;
+  const oneRate = ratedAll && rateValues.every((value) => value === rateValues[0]) ? rateValues[0] : null;
   const shippingLineText = rateValues.length === 0
     ? "الشحن بيتحدد من إعدادات المتجر — والفورم هيقولك الرقم قبل ما تأكد."
     : oneRate !== null
       ? `الشحن ${egp(oneRate, currency)} لكل المحافظات — والإجمالي بيظهر في الفورم قبل التأكيد.`
-      : "الشحن بيختلف من محافظة لمحافظة — اختار محافظتك في الفورم والإجمالي بيظهر قبل التأكيد.";
+      : "الشحن بيتحدد على المحافظة — اختار محافظتك في الفورم والإجمالي بيظهر قبل التأكيد.";
 
   // The shop's own numbers: it sells at the displayed price and crosses out the list price. Reading only
   // the list price put 1,300 on a product the shop sells for 699.
