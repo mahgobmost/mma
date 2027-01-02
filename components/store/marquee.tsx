@@ -52,7 +52,9 @@ export function StoreMarquee({ items }: { theme?: StoreTheme; items: string[] })
 `}</style>
       <div className="st-marquee-track">
         {line.map((item, index) => (
-          <span key={`${item}-${index}`}>{item}</span>
+          // اللفة بتحتاج النص مرتين عشان ميبقاش فيه فاصل. النسخة التانية **للعين بس**: من غير
+          // `aria-hidden` قارئ الشاشة بيقرا كل وعد مرتين — نفس الجملة بنفس النبرة، مرتين.
+          <span key={`${item}-${index}`} aria-hidden={index >= kept.length ? true : undefined}>{item}</span>
         ))}
       </div>
     </section>
