@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseMoney } from "@/lib/store/price";
 import { moneyState } from "@/lib/validation/money-field";
 import { firstAmbiguousField, readMoneyInput } from "@/lib/products/money-fields";
-import { priceColumns } from "@/lib/products/price-columns";
+import { priceColumns, priceFields } from "@/lib/products/price-columns";
 import { clipName, nameLengthState } from "@/lib/products/name-length";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
@@ -116,8 +116,10 @@ export default function ProductForm({
   useEffect(() => {
     if (!open) return;
     setName(product?.name ?? "");
-    setPrice(amount(product?.price));
-    setSalePrice(amount(product?.salePrice));
+    // نفس مابنج الحفظ بالعكس: «السعر» هو اللي بيتباع بيه، و«قبل الخصم» هو الأصلي.
+    const fields = priceFields({ price: product?.price ?? null, salePrice: product?.salePrice ?? null });
+    setPrice(fields.selling);
+    setSalePrice(fields.list);
     setImageUrl(product?.imageUrl ?? "");
     setImage800Url(product?.image800Url ?? null);
     setCollection(product?.collection ?? "");

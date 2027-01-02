@@ -30,3 +30,18 @@ export function priceColumns(input: { selling: number | null; list: number | nul
   if (list === null) return { price: selling, salePrice: null };
   return { price: list, salePrice: selling };
 }
+
+/**
+ * العكس: من الصف المحفوظ لخانتين الفورم.
+ *
+ * العيب اللي بيقفله: الحفظ بقى بيحط السعر في عموده الصح، والـprefill فضل على المابنج القديم — فتاجر
+ * يفتح منتج عليه خصم ويدوس «احفظ» من غير ما يلمس حاجة، القيمتين يتقلبوا. الخانتين لازم يتقروا بنفس
+ * المابنج اللي بيتكتبوا بيه.
+ */
+export function priceFields(row: { price?: number | null; salePrice?: number | null }): { selling: string; list: string } {
+  const text = (value: number | null | undefined): string => (typeof value === "number" && Number.isFinite(value) ? String(value) : "");
+  const selling = typeof row.salePrice === "number" && Number.isFinite(row.salePrice) ? row.salePrice : row.price ?? null;
+  // مفيش `sale_price` = مفيش خصم: الخانة التانية فاضية، مش نفس السعر مكتوب مرتين.
+  const list = typeof row.salePrice === "number" && Number.isFinite(row.salePrice) ? row.price ?? null : null;
+  return { selling: text(selling), list: text(list) };
+}

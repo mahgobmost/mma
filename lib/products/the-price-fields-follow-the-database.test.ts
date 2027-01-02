@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { priceColumns } from "./price-columns";
+import { priceColumns, priceFields } from "./price-columns";
 
 // القاعدة في القاموس: `store_products_sale_not_above_price` بيقول `sale_price <= price`، يعني
 // `price` هو السعر الأصلي (قبل الخصم) و`sale_price` هو اللي بيتباع بيه. والفورم كان بيكتب العكس،
@@ -39,5 +39,24 @@ describe("خصم بيزوّد السعر بيترفض قبل ما يروح لل�
   it("والحالة الصح مابتترفضش", () => {
     expect(() => priceColumns({ selling: 216, list: 240 })).not.toThrow();
     expect(() => priceColumns({ selling: 240, list: 240 })).not.toThrow();
+  });
+});
+
+describe("الـprefill بيمشي بنفس مابنج الحفظ (احفظ → افتح تاني → نفس القيم)", () => {
+  it("منتج عليه خصم: الخانتين بيرجعوا زي ما اتكتبوا", () => {
+    const saved = priceColumns({ selling: 216, list: 240 });
+    expect(priceFields({ price: saved.price, salePrice: saved.salePrice })).toEqual({ selling: "216", list: "240" });
+  });
+
+  it("منتج بلا خصم: «السعر» فيه السعر و«قبل الخصم» فاضي", () => {
+    const saved = priceColumns({ selling: 216, list: null });
+    expect(priceFields({ price: saved.price, salePrice: saved.salePrice })).toEqual({ selling: "216", list: "" });
+  });
+
+  it("الذهاب والعودة مايغيّرش القيمة", () => {
+    const once = priceColumns({ selling: 210, list: 250 });
+    const back = priceFields({ price: once.price, salePrice: once.salePrice });
+    const again = priceColumns({ selling: Number(back.selling), list: Number(back.list) });
+    expect(again).toEqual(once);
   });
 });
