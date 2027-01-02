@@ -10,6 +10,7 @@
 // (`orders_page`), so the total in the pager is the real total and not the length of what loaded.
 import { changeReport, changedFrom } from "@/lib/ui/change-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
@@ -135,6 +136,7 @@ function OrdersDesk() {
   // التصدير كان بينزّل الملف وبيسكت: سطر صغير رمادي في آخر الشريط مش تأكيد. الحالة دي بتخلي الشاشة
   // تقول إن الملف نزل، وبكام سطر، وبأي اسم — والزرار نفسه بيقول إنه بيجهّز.
   const [exporting, setExporting] = useState(false);
+  const router = useRouter();
   const [exported, setExported] = useState<{ rows: number; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -495,8 +497,11 @@ function OrdersDesk() {
 
   function printSelected() {
     if (picked.size === 0) return;
-    setNote(`الطباعة جاهزة لـ${picked.size} أوردر — اضغط طباعة في نافذة المتصفح.`);
-    window.print();
+    // ورقة مجمعة (10 في الورقة) بنفس حقول البوليصة — مش صفحة الويب مصغّرة. الطباعة من صفحة الويب
+    // كانت بتطبع الجدول كله بحواجزه، واللي بيسلّم 10 شنط عايز ورقة واحدة يقرا منها.
+    const ids = [...picked].join(",");
+    router.push(`/orders/print?ids=${encodeURIComponent(ids)}`);
+    setNote(`اتفتحت ورقة ${picked.size} أوردر — 10 في الورقة، واطبع من هناك.`);
   }
 
   /**
