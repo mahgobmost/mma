@@ -19,7 +19,8 @@ if (!url) {
   process.exit(2);
 }
 const samples = Number(arg("--samples", "300")) || 300;
-const client = new Client({ connectionString: url, ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: false } });
+// الشهادة بتتحقق دايمًا: `rejectUnauthorized: false` بتخلي أي وسيط يقرا كل استعلام في الاختبار.
+const client = new Client({ connectionString: url, ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: true } });
 
 async function insertBatch(workspaceId, tag) {
   const started = process.hrtime.bigint();

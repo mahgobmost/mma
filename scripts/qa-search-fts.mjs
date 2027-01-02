@@ -26,7 +26,8 @@ if (!url) {
   process.exit(2);
 }
 
-const client = new Client({ connectionString: url, ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: false } });
+// الشهادة بتتحقق دايمًا: `rejectUnauthorized: false` بتخلي أي وسيط يقرا كل استعلام في الاختبار.
+const client = new Client({ connectionString: url, ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: true } });
 
 // كلمة اختبار عشوائية: مفيش منتج حقيقي هيلاقيها، ومفيش صف قديم هيلخبط النتيجة.
 const TOKEN = `اختبار${Math.random().toString(36).slice(2, 8)}`;
