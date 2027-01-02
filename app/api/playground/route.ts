@@ -3,6 +3,7 @@
 // This is the playground behind the rule that a prompt change is a change to be measured, not a
 // feeling: every run is stored with its model, its tokens and its duration, so two prompts can be
 // compared later without trusting memory.
+import { requireEditor } from "../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { aiBinding } from "../../../lib/ai/binding";
 import { createClient } from "@supabase/supabase-js";
@@ -90,6 +91,12 @@ export async function POST(request: Request) {
       { ok: false, code: "no_workspace", message: "مفيش مساحة عمل على حسابك — النداء مش هيتحسب على حد، فمش هيتصرف." },
       { status: 400 },
     );
+  }
+
+  // نداء الموديل بيتصرف من رصيد المساحة — والعضو المشاهد مابيصرفش.
+  {
+    const allowed = await requireEditor(request, workspaceId);
+    if (!allowed.ok) return allowed.response;
   }
 
   // The two ceilings, read before the model is asked: the day's count for this workspace and the

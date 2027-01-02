@@ -6,6 +6,7 @@
 //
 // GET lists what the workspace already uploaded, so a file is uploaded once and reused — and so a
 // page that was refreshed in the middle of an upload can find the file that finished without her.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -53,6 +54,9 @@ export async function POST(request: Request) {
   const auth = await workspaceOf(request);
   if ("error" in auth) return auth.error;
   const { sb, workspaceId } = auth;
+  // رفع/مسح صورة على متجر تعديل، مش قراية: العضو المشاهد مابيرفعش ولا يمسح.
+  const allowed = await requireEditor(request, workspaceId);
+  if (!allowed.ok) return allowed.response;
 
   let form: FormData;
   try {
@@ -109,6 +113,9 @@ export async function GET(request: Request) {
   const auth = await workspaceOf(request);
   if ("error" in auth) return auth.error;
   const { sb, workspaceId } = auth;
+  // رفع/مسح صورة على متجر تعديل، مش قراية: العضو المشاهد مابيرفعش ولا يمسح.
+  const allowed = await requireEditor(request, workspaceId);
+  if (!allowed.ok) return allowed.response;
 
   const url = new URL(request.url);
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") ?? 100)));
@@ -143,6 +150,9 @@ export async function DELETE(request: Request) {
   const auth = await workspaceOf(request);
   if ("error" in auth) return auth.error;
   const { sb, workspaceId } = auth;
+  // رفع/مسح صورة على متجر تعديل، مش قراية: العضو المشاهد مابيرفعش ولا يمسح.
+  const allowed = await requireEditor(request, workspaceId);
+  if (!allowed.ok) return allowed.response;
 
   let body: { paths?: unknown };
   try {

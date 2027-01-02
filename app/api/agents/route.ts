@@ -1,5 +1,6 @@
 // The agent builder: a new agent is a definition plus one active prompt version,
 // which is exactly what the run route needs to put it in the chain.
+import { requireEditor } from "@/lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { auditRow, deletionRow, versionRow } from "../../../lib/audit/events";
@@ -62,6 +63,9 @@ export async function POST(request: Request) {
   const workspace = await activeWorkspaceFor(request, sb);
   if (workspace.error) return NextResponse.json({ ok: false, code: "workspace_read_failed", message: "مقدرناش نقرا مساحة العمل — جرّب تحديث الصفحة." }, { status: 400 });
   if (!workspace.id) return NextResponse.json({ ok: false, code: "no_workspace", message: "حسابك مش مربوط بمساحة عمل." }, { status: 409 });
+  // الوكيل بيتكتب على المساحة: عضو مشاهد مابيضيفش وكيل ولا يمسحه.
+  const allowed = await requireEditor(request, workspace.id);
+  if (!allowed.ok) return allowed.response;
   const { data: project } = await sb.from("projects").select("workspace_id,organization_id").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!project) return NextResponse.json({ ok: false, code: "no_project", message: "مفيش مشروع في المساحة دي — اعمل مشروع الأول." }, { status: 409 });
   const workspaceId = (project as { workspace_id: string }).workspace_id;

@@ -5,6 +5,7 @@
 //
 // العنوان: اللي في الطلب لو موجود، أو اللي التاجر كتبه دلوقتي (أوردر جاله بالتليفون). العنوان بيتحفظ على
 // الأوردر بعد أول إرسال ناجح، فالمرة الجاية مش محتاج يكتبه تاني.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -64,6 +65,13 @@ export async function POST(request: Request) {
     | null;
   if (!order) return NextResponse.json({ ok: false, message: "الأوردر مش موجود أو مش من حقك." }, { status: 404 });
   if (!order.workspace_id) return NextResponse.json({ ok: false, message: "الأوردر ده مش مربوط بمساحة عمل." }, { status: 400 });
+
+  // إيميل تأكيد الأوردر بيتبعت باسم المتجر وبيتسجل في سجله: ده تعديل على المتجر، مش قراية.
+  const orderWorkspace = String((order as { workspace_id?: string | null }).workspace_id ?? "");
+  if (orderWorkspace) {
+    const allowed = await requireEditor(request, orderWorkspace);
+    if (!allowed.ok) return allowed.response;
+  }
 
   const typed = String(body.email ?? "").trim();
   if (typed && !EMAIL.test(typed)) return NextResponse.json({ ok: false, message: "الإيميل ده مش صحيح." }, { status: 400 });

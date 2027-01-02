@@ -4,6 +4,7 @@
 // ISO code of two letters, so «Egypt» came back as a refusal that named `clients_country_check`: a
 // sentence about a constraint, for a person who typed her own country. The code is resolved here, and a
 // value that is not a country is refused by name with the list to pick from.
+import { requireEditor } from "@/lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
@@ -29,6 +30,9 @@ export async function GET(request: Request) {
   });
   const resolved = await workspaceFor(sb, request);
   if ("error" in resolved) return resolved.error;
+  // العميل بيتكتب على المتجر: العضو المشاهد بيقرا القايمة ومابيضيفش.
+  const allowed = await requireEditor(request, resolved.workspaceId);
+  if (!allowed.ok) return allowed.response;
 
   // A window, not the whole book: the free Worker dies on one answer that carries every client, and a
   // merchant with a thousand of them scrolls the recent ones anyway.

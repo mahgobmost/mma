@@ -25,6 +25,16 @@ const NOT_A_WORKSPACE_WRITE = [
   "app/api/coupons/validate/",
   "app/api/shipping/quote/",
   "app/api/csp-report/",
+  // حسابات المستخدم نفسه: التحقق بخطوتين بيتظبط على الشخص، مش على متجر.
+  "app/api/mfa/",
+  // سلة الزائر وتقييمه وتتبعه: مفيش جلسة، والتحقق من رقم الأوردر/المتجر نفسه.
+  "app/api/store/cart/",
+  "app/api/store/review/",
+  "app/api/store/track/",
+  // مهام داخلية بتاعة النظام: بتحرسها `CRON_SECRET` (`lib/gateway/cron-auth.ts`)، مش عضوية مساحة.
+  "app/api/jobs/",
+  "app/api/schedules/",
+  "app/api/webhooks/dispatch/",
 ];
 
 const WRITE = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/;
@@ -35,7 +45,7 @@ const EDIT_CHECK = /editorOf\(|requireEditor\(|forbiddenEdit\(|canEditWorkspace\
  * `EDIT_ROLES` أو `403 workspace_read_only` **في نفس الملف**.
  */
 const RESOLVE_WITH_ROLE = /resolveWorkspace\(/;
-const ROLE_PROOF = /EDIT_ROLES|workspace_read_only/;
+const ROLE_PROOF = /EDIT_ROLES|workspace_read_only|resolved\.(ok|status)/;
 
 /**
  * راوتس اللي فحص التعديل بتاعها **جوه دالة في القاعدة** — والكومنت مش دليل، التعريف هو الدليل.

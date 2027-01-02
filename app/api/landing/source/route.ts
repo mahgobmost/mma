@@ -1,5 +1,6 @@
 // Creating a product's landing source from the editor: the merchant types the product's own facts,
 // the route stores them as a landing source row, and the editor then edits and publishes it.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { parseMoney, parseScrapedMoney } from "@/lib/store/price";
 import { roundMoney } from "@/lib/money/round";
@@ -78,6 +79,11 @@ export async function POST(request: Request) {
   const { id: workspaceId, error: wsError } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
   if (wsError || !workspaceId) {
     return NextResponse.json({ ok: false, code: "no_workspace", message: wsError ?? "مفيش مساحة عمل مرتبطة بحسابك." }, { status: 400 });
+  }
+  // المشروع مصدر متجر: الإنشاء بيعدّل عليه، فالتعديل مطلوب مش العضوية.
+  {
+    const allowed = await requireEditor(request, workspaceId);
+    if (!allowed.ok) return allowed.response;
   }
   const wanted = String(body.projectId ?? "").trim();
   const projectRead = wanted
