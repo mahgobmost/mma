@@ -55,8 +55,15 @@ export function salesCsvCell(value: string | number | null | undefined): string 
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** خانات الصف بنفس ترتيب الهيدر — والترتيب هو اللي بيمنع عمود يزحف لعمود. */
-export function salesCsvCells(row: SalesCsvRow, refunded: number | null): Array<string | number | null> {
+/**
+ * خانات الصف بنفس ترتيب الهيدر — والترتيب هو اللي بيمنع عمود يزحف لعمود.
+ *
+ * @param refunded مبلغ المرتجع للأوردر، أو `null` لما مفيش صف مرتجع له.
+ * @param refundsUnknown القراية **نفسها** فشلت: كل أوردر بيبقى `null` هنا، و`null` في الحالة دي معناها
+ *   «مش عارفين» مش «مفيش مرتجع». الفرق بين الاتنين فلوس: الملف كان بيكتب صافي = محصّل من غير خصم أي
+ *   مرتجع لما قراية المرتجعات تفشل.
+ */
+export function salesCsvCells(row: SalesCsvRow, refunded: number | null, refundsUnknown = false): Array<string | number | null> {
   const collected = row.collected ?? row.cod_collected ?? null;
   return [
     salesDayKey(row.created_at),
@@ -73,7 +80,7 @@ export function salesCsvCells(row: SalesCsvRow, refunded: number | null): Array<
     // الصافي = المحصّل − المرتجع. مش معروف يفضل فاضي.
     // الصافي بالقرش: ٧٧٤.٥١ − ٧١٧.١٩ في الجافاسكريبت = ٥٧.٣١٩٩٩٩٩٩٩٩٩٩٩٣٦، وكان بيكتب الرقم ده
     // بالحرف في الملف. الشاشة بتقول ٥٧.٣٢ (`netOfRefunds` بتقرّب) — والملف لازم يقول نفس الحاجة.
-    collected === null ? "" : roundMoney(Number(collected) - (refunded ?? 0)),
+    collected === null || refundsUnknown ? "" : roundMoney(Number(collected) - (refunded ?? 0)),
     row.shipping ?? "",
     row.campaign_source ?? row.source ?? "",
   ];

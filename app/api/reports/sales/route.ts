@@ -239,7 +239,9 @@ export async function GET(request: Request) {
         return { rows: batch, error: null };
       },
       // نفس خانات الملف اللي بيتبني في المهمة: `lib/reports/sales-csv.ts` — مش نسخة تانية هنا.
-      toCells: (row) => salesCsvCells({ ...row, collected: row.cod_collected ?? null }, refundedByOrder.get(row.id) ?? null),
+      // `refundError` معناه إن خريطة المرتجعات فاضية **لفشل قراية** مش لغياب مرتجع: عمود الصافي في الملف
+      // يفضل فاضي، مش «محصّل من غير خصم».
+      toCells: (row) => salesCsvCells({ ...row, collected: row.cod_collected ?? null }, refundedByOrder.get(row.id) ?? null, refundError !== null),
       cell: csvCell,
     });
     return new NextResponse(body, {
