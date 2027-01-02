@@ -48,6 +48,7 @@ import { Confirm } from "@/components/ui/confirm";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
 import { actorLine } from "@/lib/orders/trail";
 import { roundMoney } from "@/lib/money/round";
+import { METHOD_LABEL, REFUND_METHODS, refundProblem, refundState, type RefundMethod } from "@/lib/store/refunds";
 import { orderFee, orderParts } from "@/lib/orders/amount";
 
 type Order = {
@@ -70,6 +71,8 @@ type Order = {
   shipping: number | null;
   /** What the courier actually handed over, when someone wrote it down. */
   cod_collected: number | null;
+  /** مجموع اللي اترد على الأوردر ده — بيتكتب في نفس معاملة الاسترداد (`0428`). */
+  refunded_total: number | null;
   paid_at?: string | null;
   quantity: number | null;
   unit_price: number | null;
@@ -202,7 +205,7 @@ function OrderPage() {
     const { data, error: readError } = await client
       .from("landing_orders")
       .select(
-        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,cod_collected,paid_at,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
+        "id,workspace_id,order_no,name,phone,governorate,address,bundle,status,payment_status,payment_method,total,shipping,cod_collected,paid_at,refunded_total,quantity,unit_price,discount,coupon_code,notes,notes_shared,spam_at,waybill_no,courier,created_at,viewed_at,source,campaign_source,campaign_name,session_source,session_seconds,sessions,first_seen_at",
       )
       .eq("id", id)
       .maybeSingle();
@@ -615,6 +618,58 @@ function OrderPage() {
       })
     : null;
 
+  // الاسترداد: الأرقام الثلاثة (المحصّل · المسترد · المتبقي) بتتحسب قبل ما الزرار يتفتح، والشاشة بتوري
+  // المتبقي قبل الدوس — مش بعد ما المبلغ يتكتب.
+  const refundNumbers = refundState({
+    total: order?.total ?? null,
+    codCollected: order?.cod_collected ?? null,
+    paidAt: order?.paid_at ?? null,
+    refundedTotal: order?.refunded_total ?? null,
+  });
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [refundMethod, setRefundMethod] = useState<RefundMethod | "">("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundNote, setRefundNote] = useState<string | null>(null);
+  const refundIssue = refundProblem({ amount: refundAmount, reason: refundReason, method: refundMethod, state: refundNumbers });
+
+  const sendRefund = async () => {
+    if (!order || refundBusy) return;
+    if (refundIssue) {
+      setRefundNote(refundIssue.message);
+      return;
+    }
+    setRefundBusy(true);
+    setRefundNote(null);
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const session = await supabase().auth.getSession();
+      const token = session.data.session?.access_token ?? "";
+      const response = await fetch("/api/orders/refund", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ orderId: order.id, amount: Number(refundAmount), reason: refundReason, method: refundMethod }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; refunded_total?: number | null; remaining?: number | null };
+      if (!response.ok || data.ok !== true) {
+        setRefundNote(data.message ?? "الاسترداد مامشيش.");
+        return;
+      }
+      // الشاشة بتعرض اللي القاعدة رجّعته، مش اللي كتبناه: نفس الرقم اللي في الصف.
+      setOrder((current) => (current ? { ...current, refunded_total: data.refunded_total ?? current.refunded_total } : current));
+      setRefundOpen(false);
+      setRefundAmount("");
+      setRefundReason("");
+      setRefundMethod("");
+      setRefundNote(`اتسجّل الاسترداد — المتبقي ${typeof data.remaining === "number" ? data.remaining : "—"} ج.م.`);
+    } catch (caught) {
+      setRefundNote(humanError(caught, "الاسترداد مامشيش — جرّب تاني."));
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
   // الأرشفة بتتكلم في كل الحالات. الشبكة وهي مقطوعة الرابط بيرمي استثناء قبل ما يرجّع `error`، ومن غير
   // `catch` الزر كان بيقفل النافذة ويعمل حاجة من غير ما يقول كلمة: المستخدم داس «أرشفة» وفضل شايف
   // الأوردر ومش عارف إنها فشلت.
@@ -956,6 +1011,25 @@ function OrderPage() {
                         <span className="eo-d-v">{amountCell(order.total)}</span>
                       </div>
                     </div>
+                    {/* الاسترداد: المحصّل والمسترد والمتبقي في سطر واحد، والزرار مقفول لما مفيش حاجة تترد. */}
+                    <div className="eo-d-notes" style={{ marginTop: 12, borderTop: "1px solid var(--border-hair)", paddingTop: 12, display: "grid", gap: 8 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 13 }}>
+                        <span>المحصّل: <strong>{amountCell(refundNumbers.paid)}</strong></span>
+                        <span>المسترد: <strong>{amountCell(refundNumbers.refunded)}</strong></span>
+                        <span>المتبقي القابل للاسترداد: <strong>{amountCell(refundNumbers.remaining)}</strong></span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <Button kind="secondary" disabled={refundNumbers.remaining === null || refundNumbers.remaining <= 0} why={refundNumbers.remaining === null ? "المحصّل مش معروف — الاسترداد بيقفل لحد ما يبان." : "المدفوع كله اترد — مفيش متبقي."} onClick={() => { setRefundNote(null); setRefundAmount(String(refundNumbers.remaining ?? "")); setRefundOpen(true); }}>
+                          استرداد
+                        </Button>
+                        {refundNumbers.remaining !== null && refundNumbers.remaining <= 0 ? (
+                          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                            {refundNumbers.paid !== null && refundNumbers.paid <= 0 ? "الأوردر لسه ماتحصّلش — مفيش فلوس تترد." : "المدفوع كله اترد."}
+                          </span>
+                        ) : null}
+                        {refundNote ? <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{refundNote}</span> : null}
+                      </div>
+                    </div>
                     {/* A column that does not add up is said out loud. It used to be left to the reader,
                         who saw a subtotal, a delivery, a discount and a total that did not agree. */}
                     {parts && !parts.addsUp ? (
@@ -1256,6 +1330,49 @@ function OrderPage() {
               </div>
             </>
         ) : null}
+        <Modal
+          open={refundOpen}
+          title="استرداد على الأوردر"
+          onClose={() => setRefundOpen(false)}
+          footer={
+            <>
+              <Button kind="secondary" onClick={() => setRefundOpen(false)}>إلغاء</Button>
+              <Button onClick={() => void sendRefund()} disabled={refundBusy || Boolean(refundIssue)}>
+                {refundBusy ? "بيسجّل…" : "سجّل الاسترداد"}
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: "grid", gap: 10 }}>
+            <p style={{ margin: 0, fontSize: 13 }}>
+              {`المتبقي القابل للاسترداد ${amountCell(refundNumbers.remaining)} من ${amountCell(refundNumbers.paid)} اتحصّلوا.`}
+            </p>
+            <Input label="المبلغ" type="number" inputMode="numeric" min={0.01} max={refundNumbers.remaining === null ? undefined : refundNumbers.remaining} value={refundAmount} onChange={setRefundAmount} error={refundIssue?.code === "over_refund" || refundIssue?.code === "bad_amount" ? refundIssue.message : undefined} />
+            <Input label="السبب" value={refundReason} onChange={setRefundReason} help="السبب بيتخزن مع الاسترداد — ده اللي هيفسّر الرقم بعد شهور." error={refundIssue?.code === "missing_reason" ? refundIssue.message : undefined} />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {REFUND_METHODS.map((method) => (
+                <button
+                  key={method}
+                  type="button"
+                  onClick={() => setRefundMethod(method)}
+                  style={{
+                    border: `1px solid ${refundMethod === method ? "var(--accent, #111)" : "var(--border-default)"}`,
+                    borderRadius: 8,
+                    padding: "7px 12px",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    background: "#fff",
+                    cursor: "pointer",
+                  }}
+                >
+                  {METHOD_LABEL[method]}
+                </button>
+              ))}
+            </div>
+            {refundIssue?.code === "missing_method" ? <span style={{ fontSize: 12, color: "var(--error)" }}>{refundIssue.message}</span> : null}
+            {refundNumbers.paid !== null && refundNumbers.paid <= 0 ? <span style={{ fontSize: 12, color: "var(--error)" }}>الأوردر لسه ماتحصّلش — مفيش فلوس تترد.</span> : null}
+          </div>
+        </Modal>
         <Modal
           open={Boolean(refundAsk)}
           title="رجّعت الفلوس للعميل؟"

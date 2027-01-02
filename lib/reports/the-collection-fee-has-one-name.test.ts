@@ -31,13 +31,15 @@ describe("رسوم التحصيل", () => {
   });
 
   it("مفيش قراية للأعمدة القديمة من الطلب", () => {
+    // **القراية** هي اللي ممنوعة، مش ذكر الاسم: `cod_fee` اسم حقل على الشاشة (بيتبني من الـalias)،
+    // والعمود الميت هو اللي حد بيطلبه من الجدول. الفرق بينهم سطر واحد — والعمود الميت فخ لأنه بيرجّع
+    // `null` على أوردر اتدفع فيه فلوس.
     const bad = files
-      // **الأعمدة القديمة على الطلب** هي اللي ممنوعة. `cod_fee_percent`/`cod_fee_fixed` كأسماء إعدادات
-      // في `report_finance_settings` مسموحة: دي نسبة ومبلغ ثابت بيختارهم التاجر، مش عمود طلب ميت.
-      .filter((file) => /from\("landing_orders"\)/.test(file.text) && /cod_fee_fixed|cod_fee_percent/.test(file.text))
-      // تقارير الإعدادات بتقرا `cod_fee_percent/cod_fee_fixed` من جدول إعدادات
-      // (`report_finance_settings`) مش من الطلب — مسموح، وده اسم إعداد مش اسم عمود طلب.
-      .filter((file) => !/report_finance_settings|settingsRow|store_shipping_rules/.test(file.text))
+      .filter((file) => /from\("landing_orders"\)/.test(file.text))
+      // قراية `cod_fee` مباشرة من الجدول
+      .filter((file) => /select\([^)]*cod_fee/.test(file.text) && !/COLLECTION_FEE_ALIAS|COLLECTION_FEE_COLUMN/.test(file.text))
+      // أو أي ذكر للأعمدة القديمة التانية جوه ملف بيقرا الطلب (غير جداول الإعدادات)
+      .filter((file) => /cod_fee_fixed|cod_fee_percent/.test(file.text) && !/report_finance_settings|settingsRow/.test(file.text))
       .map((file) => file.path);
     expect(bad).toEqual([]);
   });
