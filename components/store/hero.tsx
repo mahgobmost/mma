@@ -233,13 +233,15 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     );
   }
 
-  if (theme.hero === "collage") {
+  // الكولاج محتاج صور فعلية. متجر مالهوش صور كان بيطلع قسم فاضي تمامًا — الهيدر وبعده
+  // المنتجات على طول، من غير أي هيرو. من غير صورة بنرجع للتركيبة النصية بدل الفاضي.
+  if (theme.hero === "collage" && withPhoto.length > 0) {
     // كولاج ٣ صور والنص محقون في الوسطى — فتحة المرجع (fluffbluff): تلات أعمدة متساوية، ارتفاع مقاس
     // ٤٣٢px على الديسكتوب، والعنوان الأكبر فوق الصورة الوسطى. على الموبايل صورة واحدة والكلام تحتها.
     const shots = withPhoto.slice(0, 3);
     const middle = shots[1] ?? shots[0] ?? null;
     return (
-      <section className="st-collage">
+      <section className="st-collage st-hero">
         <style>{`
           .st-collage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:clamp(320px,30vw,432px);position:relative}
           .st-collage-cell{position:relative;overflow:hidden;background:${theme.soft}}
