@@ -277,7 +277,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
         {middle ? (
           <div className="st-collage-copy">
             <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".4px", color: theme.accentInk === "#fff" ? "#F3DDB0" : theme.accent, textTransform: "uppercase" }}>{eyebrow ?? "موسم جديد"}</span>
-            <h2 data-bidi="auto" className="st-hero-h1" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(24px, 3vw, 42px)", fontWeight: 800, lineHeight: 1.35, maxWidth: "22ch" }}>{title}</h2>
+            <h1 data-bidi="auto" className="st-hero-h1" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(24px, 3vw, 42px)", fontWeight: 800, lineHeight: 1.35, maxWidth: "22ch" }}>{title}</h1>
             <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, maxWidth: "38ch", opacity: 0.95 }}>{line}</p>
             <a href="#products" className="st-collage-cta">{ctaLabel ?? "اتفرج على المنتجات"}<span aria-hidden>←</span></a>
           </div>
@@ -340,10 +340,18 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     );
   }
 
-  // Stacked: the words, then the shop's own picture across the content column at banner width.
-  return (
-    <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
-      <div style={container(theme)}>
+  /**
+   * `stacked`: الكلام متوسّط فوق، وصورة عريضة (21:9) تحت بعرض العمود.
+   *
+   * ده كان **الافتراضي** اللي أي قيمة هيرو تانية بتقع عليه، فمفيش ثيم كان بيقدر يطلب «متوسّط» بنفسه —
+   * وكل الثيمات اللي `hero` بتاعها مش من الأربعة كانت بتطلع بنفس الشكل من غير ما حد يختاره.
+   */
+  const stacked = (center: boolean) => (
+    <section
+      data-hero="stacked"
+      style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}`, textAlign: center ? "center" : "start" }}
+    >
+      <div style={{ ...container(theme), display: "grid", justifyItems: center ? "center" : "start" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
         <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size), maxWidth: 820 }}>{title}</h1>
           {priceLine}
@@ -352,11 +360,17 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           <TrustBadges theme={theme} />
         </div>
         {withPhoto[0] ? (
-          <div style={{ marginTop: 26 }}>
+          <div style={{ marginTop: 26, width: "100%" }}>
             <Photo product={withPhoto[0]} theme={theme} ratio="21 / 9" maxHeight={460} priority />
           </div>
         ) : null}
       </div>
     </section>
   );
+
+  if (theme.hero === "stacked") return stacked(true);
+
+  // أي قيمة مش معروفة (ثيم قديم، أو قيمة جديدة لسه ماتنفذتش) بتقع على نفس التركيبة بلا توسيط —
+  // شكل مقروء دايمًا بدل هيرو ناقص.
+  return stacked(false);
 }

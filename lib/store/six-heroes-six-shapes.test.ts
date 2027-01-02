@@ -1,0 +1,69 @@
+// ست تركيبات هيرو، ست أشكال مختلفة — مش ست أسماء على نفس الشكل.
+//
+// العطل اللي الملف ده بيمنعه: `stacked` ماكانش له فرع خالص — كان الافتراضي اللي أي قيمة تانية بتقع
+// عليه، فأي ثيم بيدّعي شكل مختلف كان بيطلع نفس التركيبة بالحرف. والحارس بيقيس الـDOM الناتج، مش اسم
+// الـvariant في الكود.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ALL_THEMES } from "./themes";
+import { StoreHero } from "../../components/store/hero";
+
+const HEROES = ["band", "split", "reverse", "stacked", "mosaic", "collage"] as const;
+const base = ALL_THEMES["prestige"]!;
+const photos = [1, 2, 3].map((n) => ({ id: `p${n}`, name: `منتج ${n}`, image_url: `https://example.com/${n}.jpg`, currency: "EGP" }));
+
+const render = (hero: (typeof HEROES)[number], products: Array<{ id: string; name: string; image_url: string | null; currency: string }> = photos) =>
+  renderToStaticMarkup(
+    createElement(StoreHero, {
+      brand: "متجر",
+      headline: "عنوان المتجر",
+      theme: { ...base, hero },
+      products,
+      line: "جملة تحت العنوان",
+      fromPrice: 199,
+    }),
+  );
+
+/** بصمة الشكل: العناصر والصور والنص — مش اللون. */
+const shape = (html: string) =>
+  [
+    (html.match(/<section/g) ?? []).length,
+    (html.match(/<img/g) ?? []).length,
+    (html.match(/<h1/g) ?? []).length,
+    (html.match(/data-hero="([a-z]+)"/)?.[1] ?? "-"),
+    html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length,
+  ].join("|");
+
+describe("ست تركيبات", () => {
+  it("كل تركيبة بترسم هيرو فيه عنوان، والست أشكال مختلفة عن بعض", () => {
+    const shapes = new Map<string, string>();
+    for (const hero of HEROES) {
+      const html = render(hero);
+      expect(html, `${hero}: مفيش هيرو`).toContain("st-hero");
+      expect(html, `${hero}: مفيش عنوان`).toMatch(/<h1/);
+      expect(html, `${hero}: مفيش صورة والمتجر عنده صور`).toContain("<img");
+      shapes.set(hero, shape(html));
+    }
+    expect(new Set(shapes.values()).size).toBe(HEROES.length);
+  });
+
+  it("`stacked` متوسّط ومختلف عن الافتراضي، والافتراضي لسه بيرسم", () => {
+    const stacked = render("stacked");
+    expect(stacked).toContain('data-hero="stacked"');
+    expect(stacked).toContain("text-align:center");
+    const unknown = renderToStaticMarkup(
+      createElement(StoreHero, { brand: "متجر", headline: "عنوان", theme: { ...base, hero: "nope" as never }, products: photos, line: "جملة" }),
+    );
+    expect(unknown).toContain("st-hero");
+    expect(shape(unknown)).not.toBe(shape(stacked));
+  });
+
+  it("من غير صور كل تركيبة بترسم نص بس (صفر img)", () => {
+    for (const hero of HEROES) {
+      const html = render(hero, [{ id: "x", name: "منتج", image_url: null, currency: "EGP" }]);
+      expect(html, `${hero}: صورة فاضية`).not.toContain("<img");
+      expect(html, `${hero}: مفيش عنوان`).toMatch(/<h1/);
+    }
+  });
+});
