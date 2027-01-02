@@ -12,6 +12,7 @@
 // The six the shop started with, plus the fifteen from the library. A plain string is allowed too: an
 // id from an older page is not an error, it is a page from before this list existed.
 import { NEW_THEMES, NEW_THEME_IDS } from "./themes-new";
+import { withApp20Overrides } from "./app20-presets";
 // مكتبة الثيمات (`bm-*`) بتيجي بعقدها، والجسر في `themes-library-adapter` بيحوّلها لعقد المتجر.
 import { LIBRARY_THEMES, LIBRARY_THEME_IDS } from "./themes-library-adapter";
 import { readSectionSpace, type SectionSpace } from "./section-space";
@@ -236,7 +237,12 @@ export const THEMES: Record<string, StoreTheme> = {
 };
 
 /** The order the picker shows them in: Prestige first, because it is the one the owner asked for. */
-export const ALL_THEMES: Record<string, StoreTheme> = { ...THEMES, ...NEW_THEMES, ...LIBRARY_THEMES };
+// كاتب واحد للثيم: الضبط بيتطبق هنا مرة واحدة، فالمحرر والمتجر والاختبارات كلهم بيقروا نفس القيم.
+const BASE_THEMES: Record<string, StoreTheme> = { ...THEMES, ...NEW_THEMES, ...LIBRARY_THEMES };
+
+export const ALL_THEMES: Record<string, StoreTheme> = Object.fromEntries(
+  Object.entries(BASE_THEMES).map(([id, theme]) => [id, withApp20Overrides(theme)]),
+);
 
 /** The look a page falls back to when it never chose one, or chose one this build does not carry. */
 export const DEFAULT_THEME: StoreTheme = THEMES.prestige as StoreTheme;
