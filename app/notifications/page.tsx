@@ -9,6 +9,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { PushToggle } from "@/components/push-toggle";
+import { InstallApp } from "@/components/install-app";
 import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
@@ -166,7 +167,12 @@ function Feed() {
         eyebrow="التنبيهات"
         title="الإشعارات"
         description="اللي حصل وانت مش قاعد: مرحلة اتوقفت، اعتماد مستني، أو تشغيل خلص."
-        actions={<PushToggle />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <PushToggle />
+            <InstallApp />
+          </div>
+        }
       />
 
       <div style={{ display: "grid", gap: "var(--space-4)" }}>

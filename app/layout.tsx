@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./fonts.css";
 import { SUPABASE_URL } from "@/lib/config";
@@ -7,6 +7,7 @@ import { SUPABASE_URL } from "@/lib/config";
 // الصورة اللي هي أول حاجة الزائر بيشوفها. الاتصال بيتفتح مع أول بايت من المستند بدل ما يستنى
 // المتصفح ما يلاقي `<img>`.
 import { PRODUCT_NAME, APP_TAGLINE_AR } from "@/lib/config";
+import { PwaBoot } from "@/components/pwa-boot";
 
 // Every screen here reads live data behind the user's session, so none of it is static.
 // A prerendered page is cached at the edge for a year: after the next deploy its script
@@ -17,6 +18,31 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: PRODUCT_NAME,
   description: APP_TAGLINE_AR,
+  // الرابط `<link rel="manifest">` بيجي تلقائي من `app/manifest.ts` — مش مكتوب هنا عشان مايتكررش.
+  applicationName: PRODUCT_NAME,
+  appleWebApp: { capable: true, title: PRODUCT_NAME, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    // آيفون مابيقراش أيقونات المانيفست: بيدوّر على الملف ده بالاسم.
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+};
+
+// شريط الحالة في التطبيق المتثبت. الأخضر للنهاري والغامق لليلي، زي الشاشة نفسها.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // التطبيق (WebView) بيمتد تحت شريط الحالة. من غير السطر ده قيم `env(safe-area-inset-*)` في
+  // globals.css بتفضل صفر والمحتوى بيدخل تحت الشريط. في المتصفح مابيغيّرش حاجة.
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#00674d" },
+    { media: "(prefers-color-scheme: dark)", color: "#00241c" },
+  ],
 };
 
 
@@ -55,6 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         ) : null}
       </head>
       <body className="min-h-full">
+        <PwaBoot />
         {children}
       </body>
     </html>
