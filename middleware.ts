@@ -5,9 +5,14 @@
 // with the variable unset it calls next() and nothing else, which means the deploy that adds it cannot
 // change a single response. Turning it on is a config change after the smoke passes; turning it off
 // again is the same change, and if the smoke shows any route differing, the guard stays off.
+//
+// **وهيدرات الأمان استثناء مقصود من «مفيش تغيير»**: كل رد بقى بيطلع بـHSTS وnosniff ومنع تأطير
+// وCSP بحد أدنى (`lib/security/headers.ts`). ده تغيير في الهيدرات بس، ومفيش جسم رد ولا حالة اتغيّرت.
 import { NextResponse, type NextRequest } from "next/server";
 import { guard, guardApiKey } from "./lib/gateway/guard";
 import { closedAccount } from "./lib/auth/closed-account";
+import { applySecurityHeaders } from "./lib/security/headers";
+import { sharedHeaders, refusalBody, sharedRuleFor, takeShared, type TakeAnswer } from "./lib/gateway/shared-limit";
 
 /** كل مسار حقيقي تحت متجر: اللي بعده بيبقى معرّف أو صفحة. أي أول مقطع مش هنا = لينك ميت. */
 const STORE_SEGMENTS = new Set([
@@ -16,7 +21,11 @@ const STORE_SEGMENTS = new Set([
   "p", "cart", "checkout", "collection", "pages", "policies", "products", "search", "thanks", "track", "orders", "__not_found",
 ]);
 
-export const config = { matcher: ["/api/:path*", "/s/:path*"] };
+// كل مسار بيفضل داخل الميدل وير، ما عدا الملفات الساكنة: الأصول اللي بتتخدم من الحافة مالهاش لازمة
+// تدخل الدالة، والباقي كله (صفحات وAPI) لازم ياخد الهيدرات.
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/).*)"],
+};
 
 /**
  * أسماء المتاجر الشغّالة، على ذاكرة الـisolate خمس دقايق.
@@ -60,7 +69,7 @@ const PRODUCT_TTL_MS = 5 * 60 * 1000;
 const productCache = new Map<string, { at: number; alive: boolean }>();
 
 /**
- * «المنتج ده موجود في المتجر ده؟» — قراية واحدة، وذاكرة خمس دقايق على الـisolate.
+ * «المنتج ده موجود في المتجر ده؟» — قراءة واحدة، وذاكرة خمس دقايق على الـisolate.
  * `null` = مش عارفين (قراية فشلت) = الطلب بيعدّي، مابنحوّلش منتج شغّال لـ404 بسبب عطل قراية.
  */
 async function productExists(slug: string, id: string): Promise<boolean | null> {
@@ -83,6 +92,19 @@ async function productExists(slug: string, id: string): Promise<boolean | null> 
   }
 }
 
+/** المتصل: التوكن لو موجود، وإلا العنوان اللي الحافة بتقوله. نفس القاعدة اللي الحد المحلي بيستخدمها. */
+function callerKey(token: string, request: NextRequest): string {
+  if (token) return token.slice(-24);
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "";
+  return `ip:${ip.split(",")[0]?.trim() ?? ""}`;
+}
+
+/** الهيدرات على أي رد قبل ما يطلع — بما فيها ردود الرفض (401/403/429). */
+function hardened<T extends Response>(response: T): T {
+  applySecurityHeaders(response.headers);
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   // A store page that does not exist is a real 404, and Next answers a 404 through the not-found
   // boundary — which receives no route params. The shop's slug rides along in a header so that page can
@@ -101,7 +123,7 @@ export async function middleware(request: NextRequest) {
     if (first && !STORE_SEGMENTS.has(first)) {
       const url = request.nextUrl.clone();
       url.pathname = `/s/${segments[1] ?? ""}/__not_found`;
-      return NextResponse.rewrite(url, { status: 404 });
+      return hardened(NextResponse.rewrite(url, { status: 404 }));
     }
 
     // أي مسار جوه متجر مش موجود = 404، سواء الجذر أو `/p/...` أو أي صفحة تانية. القايمة مش عارفاها؟
@@ -114,7 +136,7 @@ export async function middleware(request: NextRequest) {
         url.pathname = `/s/${slug}/__not_found`;
         const gone = NextResponse.rewrite(url, { status: 404 });
         gone.headers.set("x-mw", "1");
-        return gone;
+        return hardened(gone);
       }
     }
 
@@ -127,7 +149,7 @@ export async function middleware(request: NextRequest) {
         url.pathname = `/s/${slug}/__not_found`;
         const gone = NextResponse.rewrite(url, { status: 404 });
         gone.headers.set("x-mw", "1");
-        return gone;
+        return hardened(gone);
       }
     }
 
@@ -135,7 +157,7 @@ export async function middleware(request: NextRequest) {
     // بيعتمد على ملف ممكن يكون مش بيتنفّذ.
     const passed = NextResponse.next({ request: { headers } });
     passed.headers.set("x-mw", "1");
-    return passed;
+    return hardened(passed);
   }
 
   const token = (request.headers.get("authorization") ?? "").replace(/^bearer\s+/i, "").trim();
@@ -143,9 +165,11 @@ export async function middleware(request: NextRequest) {
   // A closed account is refused here, in one place, rather than in every route: the access token it still
   // holds outlives the closure by up to an hour, and the API must not keep answering it.
   if (token && (await closedAccount(token))) {
-    return NextResponse.json(
-      { ok: false, code: "account_closed", message: "الحساب ده مقفول — بيانات الدخول اتقفلت نهائيًا." },
-      { status: 403 },
+    return hardened(
+      NextResponse.json(
+        { ok: false, code: "account_closed", message: "الحساب ده مقفول — بيانات الدخول اتقفلت نهائيًا." },
+        { status: 403 },
+      ),
     );
   }
 
@@ -154,17 +178,54 @@ export async function middleware(request: NextRequest) {
   // check returns before it touches the network — and every session call takes exactly the path it
   // took before.
   const keyed = await guardApiKey(request);
-  if (keyed && "response" in keyed) return keyed.response;
+  if (keyed && "response" in keyed) return hardened(keyed.response);
 
-  if ((process.env.GATEWAY_GUARD ?? "").trim().toLowerCase() !== "on") return NextResponse.next();
+  // الحد المشترك قبل الحد المحلي: العدّاد في القاعدة هو الوحيد اللي بيشوفه كل الـisolates، فطلبين
+  // متزامنين على نسختين مختلفتين بيتحسبوا مع بعض. بيتسأل على المسارات الحسّاسة بس (`SHARED_RULES`)،
+  // ولو القاعدة وقعت القرار بيرجع «عدّي» ومعلَّم `local-degraded` — المتجر مايقفش، والهيدر بيقول الحقيقة.
+  const routeKey = `${request.method} ${new URL(request.url).pathname}`;
+  const sharedRule = sharedRuleFor(routeKey);
+  let sharedHeadersToSet: Record<string, string> = {};
+  if (sharedRule) {
+    const decision = await takeShared(routeKey, callerKey(token, request), async (bucket, rule) => {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { SUPABASE_ANON_KEY, SUPABASE_URL } = await import("./lib/config");
+      const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await sb.rpc("rate_limit_take", {
+        p_bucket: bucket,
+        p_limit: rule.limit,
+        p_window_seconds: rule.windowSeconds,
+      });
+      if (error) throw new Error(error.message);
+      return data as TakeAnswer;
+    });
+    if (decision) {
+      if (!decision.allowed) {
+        return hardened(
+          new NextResponse(refusalBody(routeKey, decision), {
+            status: 429,
+            headers: { "Content-Type": "application/json", ...sharedHeaders(decision, sharedRule) },
+          }),
+        );
+      }
+      sharedHeadersToSet = sharedHeaders(decision, sharedRule);
+    }
+  }
+
+  if ((process.env.GATEWAY_GUARD ?? "").trim().toLowerCase() !== "on") {
+    const pass = NextResponse.next();
+    for (const [key, value] of Object.entries(sharedHeadersToSet)) pass.headers.set(key, value);
+    return hardened(pass);
+  }
 
   // The caller is the token when there is one, so one person's burst cannot spend another's window.
   const caller = token || request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "anonymous";
   const route = `${request.method} ${new URL(request.url).pathname}`;
   const gate = guard(request, route, caller);
-  if (!gate.ok) return gate.response;
+  if (!gate.ok) return hardened(gate.response);
 
   const response = NextResponse.next();
   for (const [key, value] of Object.entries(gate.headers)) response.headers.set(key, value);
-  return response;
+  for (const [key, value] of Object.entries(sharedHeadersToSet)) response.headers.set(key, value);
+  return hardened(response);
 }

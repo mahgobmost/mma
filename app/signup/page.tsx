@@ -11,6 +11,7 @@ import { PRODUCT_NAME, EMAIL_CONFIRMATION_ENABLED, isConfigured } from "@/lib/co
 import { ThemeToggle } from "@/components/theme-toggle";
 import { humanError } from "@/lib/ui/error-text";
 import { PASSWORD_MIN, emailProblem, passwordProblem } from "@/lib/auth/validate";
+import { authGate } from "@/lib/auth/attempt";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -27,6 +28,13 @@ export default function SignupPage() {
     setProblems(next);
     setError(null); setMsg(null);
     if (next.email || next.password) return;
+
+    // نفس بوابة الدخول: محاولات التسجيل بتتعدّ من نفس الجهاز، في العدّاد المشترك (0367).
+    const gate = await authGate("signup");
+    if (!gate.ok) {
+      setError(gate.message ?? "محاولات كتير — استنى دقيقة وجرّب تاني.");
+      return;
+    }
 
     setBusy(true);
     // Every path out of here ends in the next screen or a sentence. The call itself can throw — a dropped

@@ -11,6 +11,10 @@ const BUILT_AT = new Date().toISOString();
 // middleware are available; there is no static export.
 const nextConfig: NextConfig = {
   env: { BUILD_COMMIT, BUILD_BRANCH, BUILT_AT },
+  // البصمة مش معلومة للعميل: `x-powered-by: Next.js` كان مكشوف على كل رد (مقيس ٢ يناير).
+  // الهيدرات الأمنية مش هنا عن قصد — مصدرها الوحيد `lib/security/headers.ts`، واللي بيطبقها
+  // `middleware.ts` على كل مسار، عشان يبقى فيه مكان واحد بيتعدّل ومكان واحد بيتقاس.
+  poweredByHeader: false,
   images: { unoptimized: true },
   turbopack: {
     rules: {

@@ -4,11 +4,19 @@
 // route needs and none of them should re-implement: a limit per caller, and a version a caller can
 // ask for. A caller who is over the limit gets 429 with the headers that say when to come back; an
 // unknown version gets 400 that names the versions that exist. Anything else passes through.
-import { limitFor, limitHeaders, take, type BucketState } from "./rate-limit";
+import { capBuckets, limitFor, limitHeaders, take, type BucketState } from "./rate-limit";
 import { checkApiKey, rejectionResponse, verifyWithDatabase } from "./api-key";
 import { resolveVersion, versionHeaders } from "./version";
 
 const buckets = new Map<string, BucketState>();
+
+/**
+ * سقف الدلاء.
+ *
+ * المفتاح فيه التوكن، والتوكن ممكن يكون لأي حد — يعني مهاجم بيولّد توكنات فريدة وبيضيف صف لكل واحدة،
+ * والـWorker عنده ١٢٨ ميجا. السقف بيتحقق بعد كل إضافة، والقديم بيتشال.
+ */
+export const MAX_BUCKETS = 5000;
 
 export type Gate =
   | { ok: true; headers: Record<string, string> }
@@ -34,6 +42,7 @@ export function guard(request: Request, route: string, caller: string, now = Dat
   const key = `${route}:${caller.slice(-24)}`;
   const decision = take(buckets.get(key), config, now);
   buckets.set(key, decision.state);
+  if (buckets.size > MAX_BUCKETS) capBuckets(buckets, now, MAX_BUCKETS);
   const headers = { ...versionHeaders(version.version), ...limitHeaders(decision, config) };
 
   if (!decision.allowed) {

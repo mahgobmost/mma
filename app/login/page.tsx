@@ -10,6 +10,7 @@ import { humanError } from "@/lib/ui/error-text";
 import { APP_TAGLINE_AR, PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem, passwordProblem } from "@/lib/auth/validate";
+import { authGate } from "@/lib/auth/attempt";
 import { forgetWorkspace } from "@/lib/workspaces/active";
 import { forgetActiveProject } from "@/lib/projects/active";
 import { ErrorLine } from "@/components/ui/kit";
@@ -28,6 +29,14 @@ export default function LoginPage() {
     setProblems(next);
     setError(null);
     if (next.email || next.password) return;
+
+    // بوابة المحاولات: عدّاد مشترك في القاعدة قبل أي نداء على Supabase (0367).
+    // لو البوابة نفسها وقعت، `authGate` بترجّع «عدّي» — الحماية بتتراجع، والدخول مايقفش.
+    const gate = await authGate("login");
+    if (!gate.ok) {
+      setError(gate.message ?? "محاولات كتير — استنى دقيقة وجرّب تاني.");
+      return;
+    }
 
     setBusy(true);
     // Every path out of this function ends in either the dashboard or a sentence. The call itself can throw

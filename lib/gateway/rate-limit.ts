@@ -65,3 +65,29 @@ export function limitHeaders(decision: Decision, config: BucketConfig): Record<s
     ...(decision.allowed ? {} : { "Retry-After": String(decision.retryAfterSec) }),
   };
 }
+
+/**
+ * سقف للدلاء في الذاكرة.
+ *
+ * `buckets` في `guard.ts` مفتاحه المتصل، والمتصل ممكن يكون توكن أي حد — يعني مهاجم بيولّد توكنات فريدة
+ * وبيضيف صف لكل واحدة، والـWorker عنده ١٢٨ ميجا بس. الدالة دي بتشيل النوافذ اللي عدّت، ولو لسه فوق
+ * السقف بتشيل الأقدم. بترجع عدد اللي اتشال، عشان الاختبار يشوف الشغل مش النية.
+ */
+export function capBuckets(buckets: Map<string, BucketState>, now: number, max = 5000): number {
+  if (buckets.size <= max) return 0;
+  let removed = 0;
+  for (const [key, state] of buckets) {
+    if (now >= state.resetAt) {
+      buckets.delete(key);
+      removed += 1;
+    }
+  }
+  if (buckets.size <= max) return removed;
+  const oldest = [...buckets.entries()].sort((a, b) => a[1].resetAt - b[1].resetAt);
+  for (const [key] of oldest) {
+    if (buckets.size <= max) break;
+    buckets.delete(key);
+    removed += 1;
+  }
+  return removed;
+}
