@@ -111,6 +111,16 @@ export default {
         // the whole tick on one broken job and starve the rest.
         if (body.ok === false) break;
       }
+      // تسليم الـwebhooks المستحقة — في try/catch لوحده: endpoint وقع مايوقفش الطابور ولا الجدولة.
+      try {
+        const hooks = await callInternal("/api/webhooks/dispatch", env, ctx);
+        const body = hooks.body && typeof hooks.body === "object" ? hooks.body : {};
+        if (body.claimed) {
+          console.log(`[cron] ${started} webhooks claimed=${body.claimed} delivered=${body.delivered} retrying=${body.retrying} failed=${body.failed}`);
+        }
+      } catch (err) {
+        console.log(`[cron] ${started} webhooks_failed ${err instanceof Error ? err.message : String(err)}`);
+      }
       console.log(`[cron] ${started} cron=${event.cron} schedules_due=${fired} jobs_run=${ran} last_status=${last?.status ?? "none"} last=${last?.body && typeof last.body === "object" ? JSON.stringify(last.body).slice(0, 300) : String(last?.body ?? "").slice(0, 120)}`);
     })();
 
