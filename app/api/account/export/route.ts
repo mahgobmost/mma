@@ -45,6 +45,17 @@ export async function GET(request: Request) {
     }
     let query = sb.from(section.table).select("*").limit(section.cap);
     if (section.workspaceColumn) query = query.in(section.workspaceColumn, spaceIds);
+    if (section.parentKey) {
+      // جدول بلا عمود مساحة (بنود المرتجع): الفلتر على مفتاح الأب من القسم اللي قبله، مش على المساحة.
+      const parents = (sections[section.parentKey === "return_id" ? "returns" : section.parentKey] ?? []) as Array<{ id?: string }>;
+      const ids = parents.map((row) => row.id).filter((id): id is string => typeof id === "string");
+      if (ids.length === 0) {
+        sections[section.key] = [];
+        results.push(sectionResult(section, 0));
+        continue;
+      }
+      query = query.in(section.parentKey, ids);
+    }
     const read = await query;
     if (read.error) {
       results.push(sectionResult(section, 0, read.error.message));

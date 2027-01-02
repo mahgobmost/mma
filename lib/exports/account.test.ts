@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXPORT_SECTIONS, sectionResult, summariseSections } from "./account";
 
@@ -32,5 +34,32 @@ describe("خطة تصدير الحساب", () => {
     const summary = summariseSections([failed, sectionResult(SECTION(3), SECTION(3).cap)]);
     expect(summary.failed).toEqual(["workspaces"]);
     expect(summary.capped).toEqual(["orders"]);
+  });
+});
+
+// جدول بلا عمود مساحة مش بيتفلتر بالمساحة.
+//
+// العطل المقيس: `store_return_items` مالهاش `workspace_id`، والقسم كان بيفلتر بيها → 42703 → القسم
+// فاشل → **التصدير كله 500 على كل حساب** (`export_read_failed: ["return_items"]`). الفشل مقفول (مفيش
+// ملف ناقص) بس الميزة كانت ميتة.
+describe("بنود المرتجع في التصدير", () => {
+  it("بتتقرا عن طريق المرتجعات، مش بعمود مساحة مش موجود", () => {
+    const items = EXPORT_SECTIONS.find((section) => section.key === "return_items");
+    expect(items).toBeTruthy();
+    expect(items!.workspaceColumn).toBeNull();
+    expect(items!.parentKey).toBe("return_id");
+    // والمرتجعات نفسها لسه بتتفلتر بالمساحة — الأب هو اللي بيعرّف المساحة.
+    const returns = EXPORT_SECTIONS.find((section) => section.key === "returns");
+    expect(returns!.workspaceColumn).toBe("workspace_id");
+    // وقسم الأب لازم ييجي قبل الابن، وإلا مفيش ids تتفلتر بيها.
+    expect(EXPORT_SECTIONS.findIndex((s) => s.key === "returns")).toBeLessThan(
+      EXPORT_SECTIONS.findIndex((s) => s.key === "return_items"),
+    );
+  });
+
+  it("والمسار بيعرف يفلتر بمفتاح الأب", () => {
+    const route = readFileSync(join(process.cwd(), "app/api/account/export/route.ts"), "utf8");
+    expect(route).toContain("section.parentKey");
+    expect(route).toContain('query.in(section.parentKey, ids)');
   });
 });

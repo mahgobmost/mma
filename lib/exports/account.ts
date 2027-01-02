@@ -13,6 +13,8 @@ export type ExportSection = {
   table: string;
   /** العمود اللي بيتفلتر عليه بالمساحة؛ `null` للجداول اللي RLS بيحصرها بالمستخدم نفسه. */
   workspaceColumn: string | null;
+  /** جدول بلا عمود مساحة: بيتفلتر بمفتاح أبوه اللي اتقرا في قسم قبله. */
+  parentKey?: string;
   cap: number;
   /** ليه القسم موجود في التصدير — سطر واحد بيتقرا. */
   why: string;
@@ -25,7 +27,9 @@ export const EXPORT_SECTIONS: ExportSection[] = [
   { key: "orders", table: "landing_orders", workspaceColumn: "workspace_id", cap: 5000, why: "الأوردرات ببيانات العميل اللي إنت محتاجها للشحن" },
   { key: "order_lines", table: "landing_order_items", workspaceColumn: "workspace_id", cap: 20000, why: "بنود كل أوردر — من غيرها الأوردر مش مفهوم" },
   { key: "returns", table: "store_returns", workspaceColumn: "workspace_id", cap: 5000, why: "المرتجعات والمبالغ المرتجعة" },
-  { key: "return_items", table: "store_return_items", workspaceColumn: "workspace_id", cap: 10000, why: "بنود المرتجع" },
+  // `store_return_items` مالهاش عمود `workspace_id` — الفلتر عليها بيرجع 42703 والقسم بيفشل فالتصدير
+  // كله بيقع (500 على كل حساب). القسم بيتقرا عن طريق أبوه: `return_id` في المرتجعات اللي اتقرت قبله.
+  { key: "return_items", table: "store_return_items", workspaceColumn: null, parentKey: "return_id", cap: 10000, why: "بنود المرتجع" },
   { key: "coupons", table: "coupons", workspaceColumn: "workspace_id", cap: 2000, why: "الكوبونات اللي عملتها" },
   { key: "reviews", table: "store_reviews", workspaceColumn: "workspace_id", cap: 5000, why: "تقييمات العملاء (بياناتهم)" },
   { key: "carts", table: "store_carts", workspaceColumn: "workspace_id", cap: 5000, why: "سلال الزوار — بيانات زوار متجرك" },
