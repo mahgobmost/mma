@@ -13,7 +13,8 @@
     "preview:worker": "opennextjs-cloudflare preview",
     "deploy:worker": "opennextjs-cloudflare deploy",
     "smoke": "node scripts/smoke.mjs",
-    "check:columns": "node scripts/orders-page-columns-live.mjs"
+    "check:columns": "node scripts/orders-page-columns-live.mjs",
+    "gate": "tsc --noEmit && node scripts/jsx-comment-check.mjs && node scripts/arabic-digits-check.mjs --strict && node scripts/english-check.mjs --strict && node scripts/rollback-guard.mjs && node scripts/silent-write-check.mjs && node scripts/no-silent-action-check.mjs && node scripts/function-rewrite-check.mjs && vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.80.0",

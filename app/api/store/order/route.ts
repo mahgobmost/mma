@@ -350,16 +350,17 @@ export async function POST(request: Request) {
 
   if (coupon && id && !duplicate) {
     // `0311`: صف الاستهلاك بيتكتب جوه `order_place` ومعاه `order_id` من الأول. التطبيق بيكتب العداد بس.
-    // Read-then-write on a counter: two orders in the same moment can write the same number. The
-    // order still stands (it is paid for and priced), and the mismatch is logged so the counter can be
-    // rebuilt from the redemption rows, which are the truth.
-    const counted = await sb
-      .from("coupons")
-      .update({ uses_count: coupon.uses_count + 1 })
-      .eq("id", coupon.id)
-      .select("id");
-    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
-      console.error("store/order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+    // العدّاد بيتكتب من **عدد صفوف الاستهلاك نفسها**، مش `uses_count + 1` على قيمة قديمة: القراية
+    // والكتابة مش ذرّية، فأوردرين في نفس اللحظة بيكتبوا نفس الرقم والعداد بيضيع واحد.
+    // (نفس القاعدة في `cart-order` و`landing/order`.)
+    const total = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
+    if (total.error || typeof total.count !== "number") {
+      console.error("store/order: coupon counter not synced", total.error?.message ?? "no count returned", { coupon: coupon.id });
+    } else {
+      const counted = await sb.from("coupons").update({ uses_count: total.count }).eq("id", coupon.id).select("id");
+      if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+        console.error("store/order: coupon counter not written", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+      }
     }
   }
   return NextResponse.json({

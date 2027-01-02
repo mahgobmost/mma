@@ -20,6 +20,7 @@ import { toArabicDigits } from "@/lib/text/digits";
 import { pickStore, type StoreRow } from "@/lib/store/store-options";
 import { useTeamRole } from "@/lib/auth/role";
 import { rateFromRow } from "@/lib/store/shipping-rates";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 const GOVERNORATES = [
   "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الدقهلية", "الشرقية", "الغربية", "المنوفية",
@@ -71,9 +72,19 @@ export default function ShippingPage() {
   const load = useCallback(async (id: string | null) => {
     // A shop is a page with a slug: the newest page is not always the one carrying rates, and a generated
     // draft carrying rates is not a storefront — editing it would change a number nobody is charged.
+    // المساحة النشطة من نفس الباب اللي كل الشاشات بتقرا منه. قبل كده الاستعلام كان بياخد آخر ٦٠ صفحة
+    // **من أي مساحة**، فصفحة مساحة تانية كانت بتتختار، والشاشة بتعرض أسعارها وبتقفل الحفظ لأن الدور
+    // اللي جاي معاها مش دورك — مالك مش قادر يسعّر شحنه.
+    const active = await activeWorkspaceId(supabase() as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!active.id) {
+      setError("مفيش مساحة عمل على الحساب ده.");
+      setState("error");
+      return;
+    }
     const read = await supabase()
       .from("landing_pages")
       .select("id,headline,body,workspace_id,slug:body->>slug")
+      .eq("workspace_id", active.id)
       .not("body->>slug", "is", null)
       .order("created_at", { ascending: false })
       // Every published shop, not the newest few: a second shop is a shop a customer can reach, and it is
