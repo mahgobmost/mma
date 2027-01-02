@@ -41,3 +41,49 @@ export function qtyProblem(quantity: number, limits: QtyLimits): QtyProblem | nu
   }
   return null;
 }
+
+/**
+ * The biggest number the settings screen may write into either box.
+ *
+ * It is the same ceiling the order route applies (`MAX_REASONABLE_QTY`), imported rather than repeated: a
+ * shop that could type 5000 in the box would publish a page promising 5000 while the route refused 1000,
+ * and the merchant would have no way to see the two numbers disagree.
+ */
+export const QTY_SETTING_MAX = MAX_REASONABLE_QTY;
+
+/**
+ * What the two boxes on the settings screen hold, read from the page's own options.
+ *
+ * Empty means «the shop did not set it», and that is not the same as one or as the ceiling: an empty box is
+ * a limit nobody promised, and the storefront says nothing about it.
+ */
+export function qtyFieldsFrom(options: unknown): { min: string; max: string } {
+  const o = options as { minQty?: unknown; maxQty?: unknown } | null;
+  const box = (value: unknown): string => {
+    const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+    return Number.isFinite(n) && n >= 1 ? String(Math.floor(n)) : "";
+  };
+  return { min: box(o?.minQty), max: box(o?.maxQty) };
+}
+
+/**
+ * The sentence the merchant reads when the two boxes cannot both be true, or null when they can.
+ *
+ * Shared by the server (`settingsPatch`) and the screen so the screen never accepts a number the route
+ * refuses after the round trip, and so a refusal names the box she has to change instead of the pair.
+ */
+export function qtySettingProblem(min: number | null, max: number | null): { field: "minQty" | "maxQty"; reason: string } | null {
+  const outOfRange = (value: number): boolean => !Number.isFinite(value) || !Number.isInteger(value) || value < 1 || value > QTY_SETTING_MAX;
+  if (min !== null && outOfRange(min)) {
+    return { field: "minQty", reason: `رقم صحيح من 1 لـ${QTY_SETTING_MAX} — أو سيبها فاضية لو مفيش حد أدنى` };
+  }
+  if (max !== null && outOfRange(max)) {
+    return { field: "maxQty", reason: `رقم صحيح من 1 لـ${QTY_SETTING_MAX} — أو سيبها فاضية لو مفيش حد أقصى` };
+  }
+  // «من 10 لـ3» is a typo, not a rule. The runtime already lets the floor win, but a shop should not publish
+  // a page whose own numbers contradict each other and find out at checkout.
+  if (min !== null && max !== null && min > max) {
+    return { field: "maxQty", reason: `الحد الأقصى لازم يكون ${min} أو أكتر — ده الحد الأدنى اللي كتبته` };
+  }
+  return null;
+}

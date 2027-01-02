@@ -14,6 +14,7 @@ import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@
 import { readReturnsDays } from "./promises";
 import { maintenanceKey, readMaintenance } from "@/lib/storefront/maintenance";
 import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
+import { qtyFieldsFrom, qtySettingProblem } from "@/lib/store/qty-limits";
 
 /** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
 export type StoreSettingsHandle = { save: () => Promise<string | null>; ready: boolean };
@@ -33,6 +34,11 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   // The returns window, in the merchant's hands: the storefront used to promise fourteen days for every
   // shop. Empty means the shop promises nothing about returns.
   const [returnsDays, setReturnsDays] = useState("");
+  // How many one customer may order in a go. The storefront publishes these two numbers and the order
+  // route refuses anything outside them, so the box here is the only place they are set: empty means the
+  // shop promises nothing, not «one».
+  const [minQty, setMinQty] = useState("");
+  const [maxQty, setMaxQty] = useState("");
   // وضع الصيانة: the shop closes to shoppers and the owner keeps a key that opens it on her browser.
   const [maintenanceOn, setMaintenanceOn] = useState(false);
   const [maintenanceCode, setMaintenanceCode] = useState("");
@@ -51,6 +57,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     setGtm(options.pixels.gtm ?? "");
     setCurrency(options.currency);
     setReturnsDays(readReturnsDays((row.body as { options?: unknown } | undefined)?.options));
+    const qtyFields = qtyFieldsFrom((row.body as { options?: unknown } | undefined)?.options);
+    setMinQty(qtyFields.min);
+    setMaxQty(qtyFields.max);
     const maintenance = readMaintenance((row.body as { options?: unknown } | undefined)?.options);
     setMaintenanceOn(maintenance.on === true);
     setMaintenanceCode(maintenance.key ?? "");
@@ -120,6 +129,12 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     if (gtmValue && !isValidGtm(gtmValue)) {
       return "حاوية تاج مانجر بتبدأ بحروف جي تي إم وشَرطة، وبعدها 5 إلى 8 حروف أو أرقام.";
     }
+    // The same two numbers the route checks, checked here first: the merchant should not lose a pixel edit
+    // because the quantity box was wrong, and the sentence names the box rather than the pair.
+    const minValue = minQty.trim() === "" ? null : Number(minQty.trim());
+    const maxValue = maxQty.trim() === "" ? null : Number(maxQty.trim());
+    const qtyProblem = qtySettingProblem(minValue, maxValue);
+    if (qtyProblem) return `${qtyProblem.reason}.`;
     if (!isValidCurrency(currency)) return "اختار عملة المتجر من القايمة.";
     try {
       // One write, through the server: the route merges the two values into the row the database already
@@ -138,6 +153,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           currency,
           // Null is a value here: it takes the promise off the storefront. Omitted would keep the old one.
           returnsDays: returnsDays.trim() === "" ? null : Number(returnsDays.trim()),
+          // The same rule: null takes the limit off the storefront, omitted would keep the old one.
+          minQty: minValue,
+          maxQty: maxValue,
         }),
       });
       const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; options?: Record<string, unknown> };
@@ -146,7 +164,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       }
       // What the database holds, not what was typed: the route reads the row back and answers with it.
       const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency }).options;
-      setBody({ ...(body ?? {}), options: saved });
+      // The two quantity boxes are the values just sent: the answer carries the pixels and the currency, and
+      // the screen must not show a limit the row does not hold.
+      setBody({ ...(body ?? {}), options: { ...(saved as Record<string, unknown>), minQty: minValue, maxQty: maxValue } });
 
       // The maintenance flag has its own small route: the screen's own save knows the pixels, and this
       // flag is a different fact about the shop. The route answers with what the row holds, so «اتقفل» is
@@ -228,6 +248,22 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
             onChange={setReturnsDays}
             placeholder="14"
             help="المدة اللي متجرك بيقبل بيها الاسترجاع، بالأيام. سيبها فاضية لو مش عايز توعد بحاجة — الشريط وشارة الثقة مش هيقولوا حاجة عن الاسترجاع."
+          />
+          {/* The two numbers the storefront publishes about quantity. Empty is not one: a shop that never
+              set a floor says nothing, and the order route applies only the sanity ceiling. */}
+          <Input
+            label="أقل كمية في الأوردر"
+            value={minQty}
+            onChange={setMinQty}
+            placeholder="1"
+            help="أقل عدد يقدر العميل يطلبه في أوردر واحد. سيبها فاضية لو مفيش حد أدنى — الأوردر بأقل من الرقم ده بيترفض على السيرفر."
+          />
+          <Input
+            label="أقصى كمية في الأوردر"
+            value={maxQty}
+            onChange={setMaxQty}
+            placeholder="10"
+            help="أكبر عدد يقدر العميل يطلبه في أوردر واحد. سيبها فاضية لو مفيش حد أقصى — الأوردر بأكتر من الرقم ده بيترفض على السيرفر."
           />
           <Select
             label="وضع المتجر"

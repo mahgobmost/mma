@@ -5,6 +5,7 @@
 // silently stops the shop's ads being measured, and the merchant has no way to see that.
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { isValidCurrency } from "@/lib/store/store-options";
+import { qtySettingProblem } from "@/lib/store/qty-limits";
 
 export type SettingsPatch =
   | { ok: true; options: Record<string, unknown> }
@@ -15,6 +16,20 @@ function shown(value: unknown): string {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return "فاضية";
   return trimmed.length > 40 ? `${trimmed.slice(0, 40)}…` : trimmed;
+}
+
+/**
+ * One quantity box, as the screen sent it.
+ *
+ * `undefined` means the patch does not carry the field at all, an empty box is `null` (the limit comes off
+ * the page), and anything else has to be a whole number — a NaN is passed on so the shared check refuses it
+ * by the box's own name instead of storing a number nobody typed.
+ */
+function qtyInput(raw: unknown): number | null | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+  const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+  return Number.isFinite(n) ? n : Number.NaN;
 }
 
 export function settingsPatch(input: Record<string, unknown>): SettingsPatch {
@@ -73,6 +88,26 @@ export function settingsPatch(input: Record<string, unknown>): SettingsPatch {
       options.returnsDays = days;
     }
   }
+
+  // How many a customer may order in one go. The storefront reads these from the page the shop published
+  // (`body.options`), and the two order routes refuse a quantity outside them — so a number typed here is a
+  // rule the server enforces, not a suggestion the browser sends. An empty box removes the limit; a zero
+  // would be a shop that sells nothing, and that is not a setting.
+  const minQty = qtyInput(input.minQty);
+  const maxQty = qtyInput(input.maxQty);
+  const qtyProblem = qtySettingProblem(minQty ?? null, maxQty ?? null);
+  if (qtyProblem) {
+    return {
+      ok: false,
+      field: qtyProblem.field,
+      value: qtyProblem.field === "minQty" ? input.minQty : input.maxQty,
+      reason: qtyProblem.reason,
+    };
+  }
+  // The screen sends both boxes together, so the pair is checked together. A patch that carries one of them
+  // cannot be compared against the other here, and the database keeps the value it was not given.
+  if (minQty !== undefined) options.minQty = minQty;
+  if (maxQty !== undefined) options.maxQty = maxQty;
 
   return { ok: true, options };
 }

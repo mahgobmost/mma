@@ -40,6 +40,9 @@ const CURRENT_FORM = "bundlePrice";
  */
 
 function Pages() {
+  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -472,6 +475,3 @@ export default function Page() {
     </AuthGuard>
   );
 }
-  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
-  const write = useWrite();
-  const readOnly = write.readOnly;
