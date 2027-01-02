@@ -15,6 +15,8 @@ import { arabicStamp, orderStateOf } from "@/lib/orders/parity";
 import { normalizePhone } from "@/lib/orders/blocklist";
 import { isLostStatus } from "@/lib/cod/revenue";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { useTeamRole } from "@/lib/auth/role";
+import { emptyAnswer } from "@/lib/ui/empty-state";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
 
@@ -94,6 +96,9 @@ function CustomersPage() {
   /** عدد الأوردرات في المساحة كلها. `null` = مش معروف، والشاشة بتقول كده. */
   const [orderTotal, setOrderTotal] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  // المساحة اللي الشاشة بتقرا بيها — نفسها اللي الدور بيتقرا عليها. قراية الدور على غيرها بتدّي
+  // «مش عضو» لمالك، وقراية البيانات على غيرها بتدّي صفر لمساحة فيها عملاء.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const params = useSearchParams();
@@ -130,6 +135,7 @@ function CustomersPage() {
       // instead of pretending a partial read is every customer the store ever had.
       const client = supabase();
       const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+      setWorkspaceId(workspace.id);
       if (!workspace.id) {
         setError("مفيش مساحة عمل على الحساب ده.");
         setState("error");
@@ -212,6 +218,9 @@ function CustomersPage() {
     }
     return [...map.values()].sort((a, b) => (a.lastAt < b.lastAt ? 1 : -1));
   }, [orders]);
+  // الدور على نفس المساحة اللي فوق: مشاهد = قراية مسموحة، غير عضو = «مش من حقك».
+  const { status: roleStatus, role } = useTeamRole(workspaceId);
+  const empty = emptyAnswer({ status: roleStatus, role, count: customers.length, noun: "عملاء" });
 
   // Blocking is about the number, so the route is handed the customer's newest order and it resolves
   // the phone from the row itself — this screen never types a phone into a write.
@@ -322,11 +331,18 @@ function CustomersPage() {
         </div>
 
         {state === "ready" && !customers.length ? (
-          <EmptyState
-            art="customers"
-            title="مفيش عملاء لسه"
-            description="أول أوردر يتعمل على المتجر بيظهر هنا كعميل بنفس رقم الموبايل اللي اكتب في الشيك أوت."
-          />
+          empty.kind === "forbidden" ? (
+            // صفر على بيانات موجودة أسوأ من رسالة حجب: التاجر بيفتكر شغله ضاع.
+            <Banner tone="error" title="مش من حقك تشوف العملاء">{empty.text}</Banner>
+          ) : empty.kind === "unknown" ? (
+            <Banner tone="info" title="بنتأكد من صلاحيتك">{empty.text}</Banner>
+          ) : (
+            <EmptyState
+              art="customers"
+              title="مفيش عملاء لسه"
+              description="أول أوردر يتعمل على المتجر بيظهر هنا كعميل بنفس رقم الموبايل اللي اكتب في الشيك أوت."
+            />
+          )
         ) : null}
 
         {state === "ready" && customers.length > 0 && shown.length === 0 ? (
