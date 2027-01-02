@@ -483,7 +483,14 @@ export default function DashboardPage() {
                 value={stats ? String(stats.count) : DASH}
                 note={
                   stats
-                    ? `من أول الشهر لحد دلوقتي — منهم ${stats.sales.priced} بسعر، و${stats.sales.lostOrders} ملغي/مرتجع، و${Math.max(0, stats.count - stats.sales.priced - stats.sales.lostOrders)} لسه مفتوحين`
+                    ? [
+                        // الوصف بيتولّد من الفترة المختارة، مش نص ثابت: كان بيقول «من أول الشهر» والفترة
+                        // ٧ أيام أو ٩٠ يوم — فلترة شغالة ووصف بيكدب.
+                        `آخر ${days} يوم`,
+                        // والسقف بيتقال: القراية بتقف عند حد الصفحة، وعدّ القاعدة بيقول الفرق.
+                        dbOrders !== null && dbOrders > stats.count ? `${stats.count} من أصل ${dbOrders}` : null,
+                        `منهم ${stats.sales.priced} بسعر، و${stats.sales.lostOrders} ملغي/مرتجع، و${Math.max(0, stats.count - stats.sales.priced - stats.sales.lostOrders)} لسه مفتوحين`,
+                      ].filter(Boolean).join(" — ")
                     : undefined
                 }
               />

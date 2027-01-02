@@ -17,6 +17,17 @@ describe("على قد إيه من الداتا", () => {
     expect(line.text).toContain("1,000");
   });
 
+  it("مساحة عمل فوق سقف القراية: السطر مابيقولش «كله»", () => {
+    // الداشبورد بيقرا ٥٠٠ صف في المرة (`ORDERS_MAX`) والعدّ بيقول ١٢٠٠ — لو السطر قال «كله» هنا،
+    // التاجر بيقرا رقم على ٥٠٠ أوردر ويحسبه على ١٢٠٠.
+    const line = coverageLine(500, 1200, "أوردر");
+    expect(line.state).toBe("partial");
+    expect(line.text).not.toContain("كله");
+    expect(line.text).not.toContain("قراهم كلهم");
+    expect(line.text).toContain("1,200");
+    expect(line.text).toContain("500");
+  });
+
   it("العدّ فشل: «مش عارفين»، مش «كله» ومش صفر", () => {
     const line = coverageLine(500, null);
     expect(line.state).toBe("unmeasured");
