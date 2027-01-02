@@ -311,7 +311,7 @@ export async function GET(request: Request) {
   const costs = await costMap(sb as never, workspaceId);
   const shelf = new Map<
     string,
-    { total: number | null; counted: number | null; uncounted: number; value: number | null; missingCost: boolean; threshold: number }
+    { total: number | null; counted: number | null; uncounted: number; value: number | null; missingCost: boolean; threshold: number | null }
   >();
   for (const product of products) {
     const options = optionsOf.get(product.id) ?? [];
@@ -345,7 +345,8 @@ export async function GET(request: Request) {
       uncounted: summary.uncounted,
       value,
       missingCost,
-      threshold: product.low_stock_at ?? 0,
+      // من غير حد = `null`، مش صفر: الصفر بيدخل في المقارنات كأنه حد مكتوب.
+      threshold: product.low_stock_at,
     });
   }
 
@@ -373,13 +374,18 @@ export async function GET(request: Request) {
     byProduct.set(productId, row);
   }
 
+  // الرصيد اللي محدش عدّه مش صفر: الصف اللي `total` بتاعه `null` مابيدخلش قايمة «قرب يخلص» أصلًا،
+  // والفلتر ده هو اللي بيضيّق النوع — فمفيش `?? 0` في الترتيب يحوّل مجهول لأصغر رقم.
   const lowStock = products
     .map((product) => {
       const row = shelf.get(product.id);
-      return { key: product.id, label: product.name, total: row?.total ?? null, threshold: row?.threshold ?? 0 };
+      return { key: product.id, label: product.name, total: row?.total ?? null, threshold: row?.threshold ?? null };
     })
-    .filter((row) => row.total !== null && row.threshold > 0 && row.total <= row.threshold)
-    .sort((a, b) => (a.total ?? 0) - (b.total ?? 0));
+    .filter(
+      (row): row is { key: string; label: string; total: number; threshold: number } =>
+        row.total !== null && row.threshold !== null && row.threshold > 0 && row.total <= row.threshold,
+    )
+    .sort((a, b) => a.total - b.total);
 
   const outOfStock = products
     .map((product) => ({ key: product.id, label: product.name, total: shelf.get(product.id)?.total ?? null }))
@@ -425,6 +431,7 @@ export async function GET(request: Request) {
       const row = shelf.get(product.id);
       if (!options.length) {
         lines.push(
+          // صفر-مقصود: عمود التصدير بيسيب الخانة فاضية لو مفيش حد تنبيه — الصفر مش رقم بيتباع ولا بيتشترى.
           [product.name, "", row?.total ?? "", costOf(costs, { id: product.id, cost: null }, null) ?? "", row?.value ?? "", row?.threshold || ""]
             .map(csvCell)
             .join(","),

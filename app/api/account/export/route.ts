@@ -1,16 +1,19 @@
-// «نزّل بياناتي» — the rows the person can see, as one file they keep.
+// «نزّل بياناتي» — كل اللي إنت صاحبه، في ملف واحد، ومكتوب فيه فين وقف.
 //
-// The deletion screen promises the record stays and the login goes, and a promise about someone's own data
-// is worth nothing if they cannot take a copy first. So this runs before the confirm button is enabled, and
-// it answers with everything the person can already read under their own token: no service key, no widening.
+// النسخة الأولى كانت بتصدّر المساحات والمنتجات والأوردرات بس. الشاشة بتوعد بحق الوصول، والملف اللي
+// بيسيب بنود الأوردر والمرتجعات والتقييمات والسلال والفريق بره هو تصدير ناقص بيتقرا كأنه كامل.
+//
+// اللي اتغير: خطة أقسام واحدة (`lib/exports/account.ts`) بسقف لكل جدول، وكل قسم بيرجّع حصيلته —
+// كام صف، والسقف كام، وهل اتقصّ، ولو فشل: فشل. أي قسم فشل = الملف مابينزلش ناقص (نفس قاعدة الأول).
+//
+// القراءة بتتم بترتيب، مش كلها مرة واحدة: عشرة استعلامات متوازية على Worker ذاكرته ١٢٨ ميجا وحد
+// subrequests ٥٠ في الطلب — الترتيب أرخص وأسلم، والتصدير مش مسار تفاعلي.
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { EXPORT_SECTIONS, sectionResult, summariseSections, type SectionResult } from "../../../../lib/exports/account";
 
 export const dynamic = "force-dynamic";
-
-/** The export is a copy, not a backup of the database: past this the file stops being something a person reads. */
-const ORDER_LIMIT = 5000;
 
 export async function GET(request: Request) {
   if (!isConfigured) return NextResponse.json({ ok: false, code: "supabase_not_configured" }, { status: 500 });
@@ -26,40 +29,54 @@ export async function GET(request: Request) {
   if (me.error || !me.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "الجلسة مش صالحة." }, { status: 401 });
 
   const memberships = await sb.from("memberships").select("workspace_id,role,created_at").eq("user_id", me.data.user.id).is("deleted_at", null);
-  if (memberships.error) return NextResponse.json({ ok: false, code: "export_read_failed", message: "مقدرناش نقرا مساحاتك، فالملف مش هينزل ناقص." }, { status: 500 });
+  if (memberships.error) {
+    return NextResponse.json({ ok: false, code: "export_read_failed", message: "مقدرناش نقرا مساحاتك، فالملف مش هينزل ناقص." }, { status: 500 });
+  }
   const spaceIds = ((memberships.data ?? []) as { workspace_id: string }[]).map((row) => row.workspace_id);
 
-  const spaces = spaceIds.length
-    ? await sb.from("workspaces").select("id,name,created_at").in("id", spaceIds)
-    : { data: [], error: null };
-  const products = spaceIds.length
-    ? await sb.from("store_products").select("id,workspace_id,name,price,sale_price,currency,active,deleted_at,created_at").in("workspace_id", spaceIds).limit(ORDER_LIMIT)
-    : { data: [], error: null };
-  const orders = spaceIds.length
-    ? await sb.from("landing_orders").select("id,workspace_id,order_no,name,phone,total,status,payment_status,created_at").in("workspace_id", spaceIds).order("created_at", { ascending: false }).limit(ORDER_LIMIT)
-    : { data: [], error: null };
+  const sections: Record<string, unknown[]> = {};
+  const results: SectionResult[] = [];
 
-  // A file that silently stops at a limit reads like the whole record. The counts say what was read and
-  // what the cap was, so a person can see the edge instead of trusting a truncated copy.
-  const failed = [spaces, products, orders].filter((read) => "error" in read && read.error);
-  if (failed.length > 0) {
-    return NextResponse.json({ ok: false, code: "export_read_failed", message: "مقدرناش نقرا كل بياناتك، فالملف مش هينزل ناقص." }, { status: 500 });
+  for (const section of EXPORT_SECTIONS) {
+    if (section.workspaceColumn && spaceIds.length === 0) {
+      sections[section.key] = [];
+      results.push(sectionResult(section, 0));
+      continue;
+    }
+    let query = sb.from(section.table).select("*").limit(section.cap);
+    if (section.workspaceColumn) query = query.in(section.workspaceColumn, spaceIds);
+    const read = await query;
+    if (read.error) {
+      results.push(sectionResult(section, 0, read.error.message));
+      continue;
+    }
+    const rows = (read.data ?? []) as unknown[];
+    sections[section.key] = rows;
+    results.push(sectionResult(section, rows.length));
+  }
+
+  const summary = summariseSections(results);
+  // قسم فشل = ملف ناقص. مابننزّلش ملف بيقول «كل حاجة» وهو سايب قسم.
+  if (summary.failed.length > 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "export_read_failed",
+        message: "مقدرناش نقرا كل بياناتك، فالملف مش هينزل ناقص.",
+        failed: summary.failed,
+      },
+      { status: 500 },
+    );
   }
 
   const payload = {
     exported_at: new Date().toISOString(),
     account: { id: me.data.user.id, email: me.data.user.email ?? null },
-    counts: {
-      workspaces: (spaces.data ?? []).length,
-      products: (products.data ?? []).length,
-      orders: (orders.data ?? []).length,
-      order_limit: ORDER_LIMIT,
-      capped: (orders.data ?? []).length >= ORDER_LIMIT,
-    },
+    counts: { sections: summary.sections, capped: summary.capped },
+    // الحصيلة لكل قسم: اللي اتقصّ معروف بالاسم، واللي مقصوص بيتقال — مش بيتخمّن.
+    report: results,
     memberships: memberships.data ?? [],
-    workspaces: spaces.data ?? [],
-    products: products.data ?? [],
-    orders: orders.data ?? [],
+    ...sections,
   };
 
   return new NextResponse(JSON.stringify(payload, null, 2), {

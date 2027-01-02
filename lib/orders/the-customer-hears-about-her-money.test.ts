@@ -54,7 +54,10 @@ describe("العميل اللي اتردت فلوسه مش «مفتوح»", () =
     const stats = customerStats(orders, refunds);
     expect(stats.lost).toBe(2);
     expect(stats.open).toBe(0);
-    expect(stats.collected).toBe(0);
+    // الأوردرين دول `refunded` من غير `payment_status`، فالمحصّل **مش معروف** مش صفر: صفر كان بيقول
+    // «العميل مدفعش» عن عميل دفع واترد له. الكارت بيطبع «—»، و`collectedUnknown` بتقول ليه.
+    expect(stats.collected).toBeNull();
+    expect(stats.collectedUnknown).toBe(true);
     expect(stats.refunded).toBe(798);
   });
 

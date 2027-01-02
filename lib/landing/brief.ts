@@ -47,7 +47,8 @@ export type Assembly = {
 export function validateBrief(brief: Partial<Brief>): { ok: boolean; missing: string[] } {
   const missing: string[] = [];
   if (!String(brief.productName ?? "").trim()) missing.push("اسم المنتج");
-  const price = Number(brief.price ?? 0);
+  // NaN يعني «مفيش سعر مكتوب»، وصفر كان بيبقى نفس الحاجة في الفحص — والاتنين مش واحد في العرض.
+  const price = Number(brief.price ?? NaN);
   if (!Number.isFinite(price) || price <= 0) missing.push("السعر");
   return { ok: missing.length === 0, missing };
 }
@@ -86,7 +87,7 @@ const FAQ_FOR: Array<{ key: "shipping" | "cod" | "returns" | "warranty"; q: stri
 export function assemblePage(brief: Brief, options: { index?: number } = {}): Assembly {
   const index = options.index ?? 0;
   const productName = String(brief.productName ?? "").trim();
-  const price = Number(brief.price ?? 0);
+  const price = Number(brief.price ?? NaN);
   const values: Values = {};
   const placeholders: Placeholder[] = [];
   const sources: Assembly["sources"] = [];
@@ -103,7 +104,7 @@ export function assemblePage(brief: Brief, options: { index?: number } = {}): As
 
   // The sub-headline states the two facts the brief always has: the product and its price.
   if (productName && price > 0) {
-    const was = Number(brief.wasPrice ?? 0);
+    const was = Number(brief.wasPrice ?? NaN);
     values.t_subhead = `${productName} بـ${money(price)}${Number.isFinite(was) && was > price ? ` بدل ${money(was)}` : ""}`;
     sources.push({ key: "t_subhead", from: "brief", detail: "اسم المنتج والسعر" });
   }
@@ -119,7 +120,7 @@ export function assemblePage(brief: Brief, options: { index?: number } = {}): As
 
   // The offer block prints what the merchant supplied. A number nobody supplied is never printed.
   if (price > 0) {
-    const was = Number(brief.wasPrice ?? 0);
+    const was = Number(brief.wasPrice ?? NaN);
     if (Number.isFinite(was) && was > price) values.showWasPrice = true;
   }
   const factLines = lines.map((line) => line.text).join(" · ");
@@ -166,7 +167,7 @@ export function buildBriefPrompt(brief: Brief, assembly: Assembly): { system: st
     "لو الحقيقة مش موجودة سيب النص فاضي (سلسلة فارغة) وماتحاولش تكملها. ردّك JSON بس.";
   const prompt = [
     `المنتج: ${brief.productName}`,
-    `السعر: ${money(Number(brief.price ?? 0))}`,
+    Number.isFinite(Number(brief.price)) ? `السعر: ${money(Number(brief.price))}` : "السعر: (مش متورّد)",
     brief.audience ? `الجمهور: ${brief.audience}` : "الجمهور: (مش متورّد)",
     brief.angle ? `الزاوية: ${brief.angle}` : "الزاوية: (مش متورّدة)",
     "الحقائق المتورّدة:",
@@ -257,8 +258,9 @@ export function mergeAnswer(assembly: Assembly, answer: { benefits: string[]; fa
 export function briefCacheKey(brief: Brief): string {
   const normalized = {
     productName: String(brief.productName ?? "").trim(),
-    price: Number(brief.price ?? 0),
-    wasPrice: Number(brief.wasPrice ?? 0),
+    // المفتاح بيتفرّق بين «مفيش سعر» و«سعر صفر»: الاتنين كانوا بيدّوا نفس الكاش.
+    price: brief.price ?? null,
+    wasPrice: brief.wasPrice ?? null,
     audience: String(brief.audience ?? "").trim(),
     angle: String(brief.angle ?? "").trim(),
     awareness: String(brief.awareness ?? "").trim(),

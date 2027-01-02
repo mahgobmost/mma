@@ -13,6 +13,7 @@ import { cartSummary, normalizeCart, priceCart } from "../../../../lib/store/car
 import { shippingRules } from "../../../../lib/store/slice";
 import { shownPrice } from "../../../../lib/store/money";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
+import { couponPattern } from "@/lib/coupons/code";
 import { readStoreOptions } from "../../../../lib/store/store-options";
 import type { ShippingRates } from "../../../../lib/store/slice";
 import { sendEmail } from "../../../../lib/email/brevo";
@@ -211,7 +212,7 @@ export async function POST(request: Request) {
       .from("coupons")
       .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
       .eq("workspace_id", store.workspace_id)
-      .ilike("code", couponInput)
+      .ilike("code", couponPattern(couponInput))
       .maybeSingle();
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = (found.data as CouponRow | null) ?? null;
@@ -472,9 +473,15 @@ export async function POST(request: Request) {
 
   if (coupon && id && !duplicate) {
     // `0311`: صف الاستهلاك بيتكتب جوه `order_place` ومعاه `order_id` من الأول — مش من هنا.
-    const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
-    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
-      console.error("cart-order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+    // والعدّاد بيتكتب من عدد الصفوف نفسها، مش `uses_count + 1` على قيمة قديمة (شرحه في `landing/order`).
+    const total = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
+    if (total.error || typeof total.count !== "number") {
+      console.error("cart-order: coupon counter not synced", total.error?.message ?? "no count returned", { coupon: coupon.id });
+    } else {
+      const counted = await sb.from("coupons").update({ uses_count: total.count }).eq("id", coupon.id).select("id");
+      if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+        console.error("cart-order: coupon counter not written", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+      }
     }
   }
   return NextResponse.json({

@@ -351,8 +351,9 @@ async function generateFromBrief(
   }
   const brief: Brief = {
     productName: String(briefInput.productName ?? "").trim(),
-    price: Number(briefInput.price ?? 0),
-    wasPrice: Number(briefInput.wasPrice ?? 0) || undefined,
+    // NaN مش صفر: `validateBrief` بيرفض السعر اللي مش رقم، والصفر كان بيعدّي كأنه «سعر مكتوب».
+    price: Number(briefInput.price ?? NaN),
+    wasPrice: Number.isFinite(Number(briefInput.wasPrice)) ? Number(briefInput.wasPrice) : undefined,
     audience: String(briefInput.audience ?? "").trim() || undefined,
     angle: String(briefInput.angle ?? "").trim() || undefined,
     awareness: String(briefInput.awareness ?? "").trim() || undefined,

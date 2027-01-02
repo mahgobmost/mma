@@ -20,7 +20,11 @@
 // Bumped from 2026-12-31.2: the struck price and its «خصم» badge now print only when the merchant turned
 // the control on and stated a price higher than what she charges. A page already out carries the badge
 // its old template computed, and this bump is what puts it on the republish list.
-export const RENDER_VERSION = "2026-12-31.5";
+// Bumped from 2026-12-31.5: a page with no price was handing the shopper a `0` where the price goes —
+// the bar's total and the order's own `bundlePrice` were both zero, which reads as «free». An unknown
+// price is now `null` and the bar prints «—». The struck price's two comparisons also became explicit
+// numbers instead of `?? 0`, so a page that states no old price cannot print one.
+export const RENDER_VERSION = "2026-12-31.6";
 
 /** True when the page was built by an older template than this one. A page with no stamp is old. */
 export function isStaleRender(body: unknown): boolean {

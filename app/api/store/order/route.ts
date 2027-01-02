@@ -18,6 +18,7 @@ import { isConfigured } from "../../../../lib/config";
 import { publicReader, publicWriter } from "../../../../lib/landing/public-reader";
 import { lineTotal, shippingRules, type ShippingRates } from "../../../../lib/store/slice";
 import { couponCheck, normalizeCode, type CouponRow } from "../../../../lib/store/coupons";
+import { couponPattern } from "@/lib/coupons/code";
 import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-things";
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
@@ -193,7 +194,7 @@ export async function POST(request: Request) {
       .from("coupons")
       .select("id,code,kind,value,min_total,max_uses,uses_count,per_customer,starts_at,ends_at,active")
       .eq("workspace_id", store.workspace_id)
-      .ilike("code", couponInput)
+      .ilike("code", couponPattern(couponInput))
       .maybeSingle();
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = (found.data as CouponRow | null) ?? null;

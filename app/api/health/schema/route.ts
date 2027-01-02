@@ -5,12 +5,13 @@
 // «السيستم مش قادر» — which is what happened when the order route learned `channel` and the migration that
 // adds it had not been applied. The gate that can see this is a read against the database itself.
 //
-// The public answer is `{ ok }` and nothing else. The list is behind the same shared secret the cron uses,
+// The public answer says it did not check: `{ ok: true, checked: false }` — the real check needs the secret. The list is behind the same shared secret the cron uses,
 // because a list of a platform's tables is not something a browser should be able to ask for.
 import { NextResponse } from "next/server";
 import { publicReader } from "@/lib/landing/public-reader";
 import { authorized } from "@/lib/gateway/cron-auth";
 import { REQUIRED_COLUMNS, missingColumns, type RequiredColumn } from "@/lib/db/required-columns";
+import { publicSchemaAnswer } from "@/lib/health/schema-answer";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,9 @@ async function presentColumns(sb: ReturnType<typeof publicReader>): Promise<Arra
 export async function GET(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
   const cron = authorized(auth, process.env.CRON_SECRET);
-  if (!cron.ok) return NextResponse.json({ ok: true });
+  // من غير السر: «المسار شغّال» مش «المخطط سليم». كان الرد `{ ok: true }` قبل أي استعلام، فأي مراقبة
+  // uptime بتشاور هنا كانت هتفضل خضرا والقاعدة واقعة — طمأنة كاذبة أسوأ من مفيش مراقبة.
+  if (!cron.ok) return NextResponse.json(publicSchemaAnswer());
 
   const sb = publicReader();
   let missing: RequiredColumn[];

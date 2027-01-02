@@ -13,10 +13,16 @@ export type CustomerStats = {
   delivered: number;
   lost: number;
   open: number;
-  /** What came in, before anything went back. */
-  collectedGross: number;
-  /** What stayed: the number the card prints as «الصافي». */
-  collected: number;
+  /**
+   * What came in, before anything went back — or `null` when at least one delivered order never recorded
+   * what it collected. A sum with a hole in it is not a number: the card prints «—» instead of a zero that
+   * says the customer paid nothing.
+   */
+  collectedGross: number | null;
+  /** What stayed: the number the card prints as «الصافي», or `null` for the same reason. */
+  collected: number | null;
+  /** True when the money is unknown rather than zero — the screen needs to say which. */
+  collectedUnknown: boolean;
   /** What was paid back. */
   refunded: number;
   settled: number;
@@ -70,8 +76,10 @@ export function customerStats(
     delivered,
     lost,
     open,
-    collectedGross: money.collected ?? 0,
-    collected: money.net ?? 0,
+    // الرقم الغائب بيفضل غائب: `?? 0` كان بيقول «محصّل ٠» عن عميل دفع ومحدش كتبله المحصّل.
+    collectedGross: money.collected,
+    collected: money.net,
+    collectedUnknown: money.collected === null,
     refunded: money.refunded,
     settled,
     rate: settled ? Math.round((delivered / settled) * 100) : null,

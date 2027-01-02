@@ -92,7 +92,8 @@ export default function BuyForm({
   const [accepted, setAccepted] = useState(false);
   const [coupon, setCoupon] = useState("");
   const [couponNote, setCouponNote] = useState<string | null>(null);
-  const [discount, setDiscount] = useState(0);
+  // الخصم المجهول بيفضل `null`: صفر معناه «الكود ماخصمش حاجة»، وده كلام تاني.
+  const [discount, setDiscount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -104,7 +105,8 @@ export default function BuyForm({
   const phoneRef = useRef<HTMLInputElement | null>(null);
   const govRef = useRef<HTMLSelectElement | null>(null);
   const addressRef = useRef<HTMLTextAreaElement | null>(null);
-  const [done, setDone] = useState<{ number: string; total: number } | null>(null);
+  // الإجمالي راجع من السيرفر؛ لو مارجعش، التأكيد بيقول «—» بدل «٠» — العميل مايتقالهوش إن أوردره ببلاش.
+  const [done, setDone] = useState<{ number: string; total: number | null } | null>(null);
 
   // A shopper whose page reloads must not lose what she typed. The form writes itself to this browser
   // as it is typed and reads it back on mount: a draft, not an order — nothing leaves the page until
@@ -164,7 +166,7 @@ export default function BuyForm({
       });
       const out = (await res.json()) as { ok?: boolean; discount?: number; total?: number; coupon?: string | null; message?: string };
       if (!res.ok || !out.ok) throw new Error(out.message || "الكود ده مش مظبوط.");
-      setDiscount(out.discount ?? 0);
+      setDiscount(typeof out.discount === "number" ? out.discount : null);
       setCouponNote(`الكود ${out.coupon} اتطبق — خصم ${egp(out.discount, currency)} · الإجمالي ${egp(out.total, currency)}`);
     } catch (error) {
       setDiscount(0);
@@ -222,7 +224,7 @@ export default function BuyForm({
         }
         throw new Error(out.message || "الأوردر ماتسجّلش — جرّب تاني.");
       }
-      setDone({ number: out.number ?? "", total: out.total ?? 0 });
+      setDone({ number: out.number ?? "", total: typeof out.total === "number" ? out.total : null });
       // The confirmation is its own page: the customer can come back to it, and the store's link is
       // on it. The inline box stays as the fallback when the order has no id to point at.
       if (out.orderId) router.push(`/s/${slug}/thanks/${out.orderId}`);
@@ -423,7 +425,7 @@ export default function BuyForm({
             {checking ? "بنتأكد…" : "طبّقي"}
           </button>
         </div>
-        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount > 0 ? theme.ink : "#b42318" }} data-buy-coupon-note>{discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
+        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount !== null && discount > 0 ? theme.ink : "#b42318" }} data-buy-coupon-note>{discount !== null && discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
       </div>
       {note ? (
         <p

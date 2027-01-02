@@ -371,6 +371,7 @@ export async function GET(request: Request) {
     storeUrl: facts.storeUrl ?? null,
     priceCheckedAt: facts.priceCheckedAt ?? null,
     priceStale: facts.priceStale === true,
+    // صفر-مقصود: عدّاد أسعار فشلت قرايتها (عدد)، مش مبلغ.
     priceFailures: facts.priceFailures ?? 0,
   });
 }

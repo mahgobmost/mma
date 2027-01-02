@@ -32,10 +32,12 @@ export function stockValue(
   const valued = rows.filter((row) => row.value !== null && !row.missingCost);
   const missing = rows.filter((row) => row.missingCost);
   return {
+    // صفر-مقصود: الجمع على صفوف قيمتها معروفة بس (`valued`)، والسطر اللي فوقه بيرجّع null لو مفيش ولا واحد.
     value: valued.length ? Math.round(valued.reduce((sum, row) => sum + (row.value ?? 0), 0) * 100) / 100 : null,
     valued: valued.length,
     // In pieces, not in products: a merchant thinks about the shelf in units, and «٤٠ قطعة مش مسجّلة»
     // is a number she can act on.
+    // صفر-مقصود: عدد القطع الناقصة (كمية)، مش مبلغ — والصفوف دي متعرّفة إنها ناقصة.
     missingPieces: missing.reduce((sum, row) => sum + (row.total ?? 0), 0),
   };
 }

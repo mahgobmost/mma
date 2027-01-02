@@ -18,7 +18,7 @@ import { PrintOnlyLine, PrintReportButton } from "../print-report";
 
 type Reason = { key: string; label: string; inQty: number; outQty: number; moves: number };
 type ProductMove = { key: string; label: string; inQty: number; outQty: number };
-type StockRow = { key: string; label: string; total: number | null; threshold?: number };
+type StockRow = { key: string; label: string; total: number | null; threshold?: number | null };
 type Totals = {
   products: number;
   /** الخيارات اللي اتقرت فعلًا — التغطية بتقارن ده بـ`db.variants`، مش بـ«متتبَّع». */
@@ -254,13 +254,17 @@ function ReportView() {
                 {/* The value covers the pieces that have a cost. What it left out is said in pieces, not
                     only in products: a product with no cost is not one line, it is however many units sit on
                     the shelf, and that is the part of the number the merchant cannot see. */}
+                {/* صفر-مقصود: عدد قطع بلا تكلفة، مش مبلغ — الصفر هنا «مفيش ولا واحد»، والعدد نفسه صح. */}
                 {(totals.missingCostPieces ?? 0) > 0 ? (
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--warning)", marginTop: 4 }} data-cost-coverage>
+                    {/* صفر-مقصود: عدد قطع بلا تكلفة، مش مبلغ — الصفر هنا «مفيش ولا واحد»، والعدد نفسه صح. */}
                     {(totals.missingCostPieces ?? 0).toLocaleString("en-US")} قطعة بلا تكلفة — مش محسوبة.
                   </div>
                 ) : null}
+                {/* صفر-مقصود: عدد أصناف مقيّمة، مش مبلغ — الصفر هنا «مفيش ولا واحد»، والعدد نفسه صح. */}
                 {totals.value !== null && (totals.valuedProducts ?? 0) > 0 ? (
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 2 }}>
+                    {/* صفر-مقصود: عدد أصناف مقيّمة، مش مبلغ — الصفر هنا «مفيش ولا واحد»، والعدد نفسه صح. */}
                     محسوبة على {(totals.valuedProducts ?? 0).toLocaleString("en-US")} صنف مقيّم.
                   </div>
                 ) : null}
@@ -307,8 +311,9 @@ function ReportView() {
                 <Table
                   columns={[
                     { key: "label", label: "الصنف", render: (row: StockRow & { id: string }) => row.label },
-                    { key: "total", label: "الرصيد", align: "end" as const, render: (row: StockRow & { id: string }) => (row.total ?? 0).toLocaleString("en-US") },
-                    { key: "threshold", label: "حد التنبيه", align: "end" as const, render: (row: StockRow & { id: string }) => (row.threshold ?? 0).toLocaleString("en-US") },
+                    // الرصيد اللي محدش عدّه بيتكتب «—» مش «0»: صفر بيقول «مفيش قطع»، والحقيقة «مش متتبَّع».
+                    { key: "total", label: "الرصيد", align: "end" as const, render: (row: StockRow & { id: string }) => (row.total === null ? "—" : row.total.toLocaleString("en-US")) },
+                    { key: "threshold", label: "حد التنبيه", align: "end" as const, render: (row: StockRow & { id: string }) => (row.threshold === null || row.threshold === undefined ? "—" : row.threshold.toLocaleString("en-US")) },
                   ]}
                   rows={lowRows}
                   empty={

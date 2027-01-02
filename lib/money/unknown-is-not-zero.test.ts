@@ -23,12 +23,33 @@ function files(dir: string): string[] {
   return out;
 }
 
+/**
+ * كل `?? 0` على اسم فلوس، إلا السطر اللي معلَّم `// صفر-مقصود: <السبب>`.
+ *
+ * الاستثناء بقى في السطر نفسه مش في ملف baseline: اللي بيقرا الكود بيشوف ليه الصفر هنا صح، واللي بيضيف
+ * `?? 0` جديد لازم يكتب السبب — أو الاختبار بيمسكه. الملف القديم (`zero-baseline.json`) بيتفضّى ملف ملف.
+ */
 function zeros(file: string): number {
-  return readFileSync(file, "utf8").split("\n").filter((line) => MONEY.test(line)).length;
+  const lines = readFileSync(file, "utf8").split("\n");
+  let count = 0;
+  lines.forEach((line, index) => {
+    if (!MONEY.test(line)) return;
+    // العلامة تنفع في نفس السطر أو في السطر اللي فوقه — عشان تعليق طويل مايتحطش جوه JSX.
+    if (line.includes("صفر-مقصود:")) return;
+    if ((lines[index - 1] ?? "").includes("صفر-مقصود:")) return;
+    count += 1;
+  });
+  return count;
 }
 
 describe("المجهول مش صفر", () => {
-  it("مفيش ملف زاد عدد `?? 0` على أعمدة الفلوس", () => {
+  it("الـbaseline فاضي — مفيش ملف مستثنى", () => {
+    // الحارس كان «مايزيدش»: ٢٠ ملف مستثنى، يعني العيب موجود ومسموح. الاستثناء بقى في السطر نفسه
+    // (`// صفر-مقصود: <السبب>`) والملف ده لازم يفضل فاضي.
+    expect(Object.keys(baseline)).toEqual([]);
+  });
+
+  it("مفيش `?? 0` على أعمدة الفلوس في أي ملف", () => {
     const grown: string[] = [];
     // `components/` كان برّا الفحص، وفيه `?? 0` على أعمدة فلوس والبوابة خضرا. الشاشة اللي العميل
     // بيشوفها هي اللي بتكدب، مش الملف اللي جوه `lib` بس.

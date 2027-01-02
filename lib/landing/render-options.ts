@@ -739,7 +739,7 @@ ${ctaLine}
   <div class="hero-copy">
     <h1>${esc(headline)}</h1>
     <p class="sub">${esc(subhead)}</p>
-    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === true && facts.wasPrice && (facts.wasPrice ?? 0) > (facts.price ?? 0) ? `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>` : ""}${off > 0 && o.showWasPrice === true && o.showBadge !== false ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>` : ""}
+    ${facts.price ? `<div class="price"><span class="now">${esc(money(facts.price, facts.currency))}</span>${o.showWasPrice === true && facts.wasPrice && Number(facts.wasPrice) > Number(facts.price) ? `<span class="was">${esc(money(facts.wasPrice, facts.currency))}</span>` : ""}${off > 0 && o.showWasPrice === true && o.showBadge !== false ? `<span class="off">خصم <bdi dir="ltr">${off}%</bdi></span>` : ""}</div>` : ""}
     ${facts.rating && showRating ? `<div class="rating">${esc(T("hero.rating", { value: facts.rating.value, count: facts.rating.count }))}</div>` : ""}
     ${o.showStock !== false && typeof facts.stock === "number" && facts.stock > 0 ? `<div class="stock">${esc(T("hero.stock", { stock: facts.stock }))}</div>` : ""}
     ${o.showCountdown !== false && endsAt && new Date(endsAt).getTime() > Date.now() ? `<div class="countdown" id="cd" data-end="${esc(endsAt)}"><div><b>--</b><span>يوم</span></div><div><b>--</b><span>ساعة</span></div><div><b>--</b><span>دقيقة</span></div><div><b>--</b><span>ثانية</span></div></div>` : ""}
@@ -874,7 +874,7 @@ ${o.showTrustLine === false ? "" : `<p class="trustline hero-trust">${esc(trust.
       // that does not know what it already said.
       // A struck price and the badge that goes with it are the merchant's claim: they print only when she
       // turned the control on, and only when the number she stated is actually higher than what she charges.
-      const struckOn = o.showWasPrice === true && Boolean(facts.wasPrice) && (facts.wasPrice ?? 0) > (facts.price ?? 0);
+      const struckOn = o.showWasPrice === true && Boolean(facts.wasPrice) && Number(facts.wasPrice) > Number(facts.price);
       const saved = struckOn ? (facts.wasPrice as number) - (facts.price as number) : 0;
       const now = `<div class="now">${esc(money(facts.price, facts.currency))}</div>`;
       const struck = struckOn ? `<div class="was">${esc(money(facts.wasPrice, facts.currency))}</div>` : "";
@@ -1442,7 +1442,8 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
   function currentBundle() {
     var radio = form.querySelector('input[name="bundle"]:checked');
     if (radio) return Number(radio.value);
-    return bundle ? Number(bundle.value || 0) : ${Number.isFinite(facts.price) ? facts.price : 0};
+    // سعر مش معروف بيرجع null، مش صفر: صفر معناه «ببلاش» على شاشة العميل.
+    return bundle ? Number(bundle.value) : ${Number.isFinite(facts.price) ? facts.price : "null"};
   }
   var cd = document.getElementById("cd");
   if (cd) {
@@ -1472,7 +1473,8 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
     var ship = shipValue(), qty = qtyValue() || 1;
     var shipEl = document.getElementById("ship");
     if (shipEl) shipEl.textContent = ship == null ? MSG.ship_unknown : (ship === 0 ? MSG.ship_free : ship.toLocaleString("en-US") + (currency ? " " + currency : ""));
-    if (total) total.textContent = (currentBundle() * qty + (ship || 0)).toLocaleString("en-US") + (currency ? " " + currency : "");
+    var cbTotal = currentBundle();
+    if (total) total.textContent = Number.isFinite(cbTotal) ? (cbTotal * qty + (ship || 0)).toLocaleString("en-US") + (currency ? " " + currency : "") : "—";
   }
   function setErr(key, text) {
     var el = form.querySelector('[data-err="' + key + '"]');
@@ -1495,7 +1497,8 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
   // The bar's stepper is a shortcut for the form's quantity field, never a second source of truth:
   // it writes the field and lets the form's own total be the one that is computed.
   var qbar = document.getElementById("qbar");
-  var WAS = ${Number.isFinite(facts.wasPrice) && facts.wasPrice > (facts.price ?? 0) ? facts.wasPrice : 0};
+  // صفر-مقصود: صفحة من غير سعر مشطوب — الصفر هنا معناه «مفيش سعر قديم»، والشرط (WAS > 0) تحته هو اللي بيمنع عرض الشارة.
+  var WAS = ${Number.isFinite(facts.wasPrice) && facts.wasPrice > Number(facts.price) ? facts.wasPrice : 0};
   function moneyFmt(n) { return n.toLocaleString("en-US") + (currency ? " " + currency : ""); }
   // The bar's big number is what the shopper would pay for that many, so it agrees with the form's
   // total whenever delivery has not been picked yet. The struck price moves with it, or it would
@@ -1504,7 +1507,8 @@ ${o.showDemoBadge === false ? "" : `<div class="demobadge" role="note">${esc(T("
     var q = qtyValue() || 1;
     var now = document.getElementById("bar-now");
     var was = document.getElementById("bar-was");
-    if (now) now.textContent = moneyFmt(currentBundle() * q);
+    var cbNow = currentBundle();
+    if (now) now.textContent = Number.isFinite(cbNow) ? moneyFmt(cbNow * q) : "—";
     if (was && WAS > 0) was.textContent = moneyFmt(WAS * q);
   }
   function syncQty() {

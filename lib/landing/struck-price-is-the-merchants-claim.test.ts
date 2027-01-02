@@ -43,7 +43,9 @@ describe("the struck price and its badge", () => {
   it("the source route no longer invents one", () => {
     const source = read("app/api/landing/source/route.ts");
     expect(source).not.toContain("price * 1.25");
-    expect(source).toContain("parseScrapedMoney(body.wasPrice ?? 0) ?? 0");
+    // الشكل القديم كان `?? 0` — رقم مخترع بيتحوّل لسعر مشطوب. اللي بيتأكد منه دلوقتي إن الغياب بيفضل غياب.
+    expect(source).toContain("parseScrapedMoney(body.wasPrice ?? null)");
+    expect(source).not.toMatch(/wasPrice \?\? 0\) \?\? 0/);
   });
 
   it("a template change reaches pages already out", () => {

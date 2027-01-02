@@ -151,6 +151,7 @@ export function nextPriceAttempt(
   limit = 3,
 ): { priceFailures: number; priceStale: boolean; priceCheckedAt?: string; priceFailedAt?: string } {
   if (ok) return { priceFailures: 0, priceStale: false, priceCheckedAt: nowIso, priceFailedAt: undefined };
+  // صفر-مقصود: عدّاد أخطاء سعر (عدد)، مش مبلغ — والزيادة بواحد على عدّاد فاضي تبدأ من صفر.
   const priceFailures = (facts.priceFailures ?? 0) + 1;
   return { priceFailures, priceStale: priceFailures >= limit, priceCheckedAt: facts.priceCheckedAt, priceFailedAt: nowIso };
 }

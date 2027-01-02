@@ -47,6 +47,7 @@ export type CoveragePart = { label: string; scanned: number; total: number | nul
  */
 export function coverageParts(parts: CoveragePart[]): Coverage {
   const unknown = parts.filter((part) => part.total === null).map((part) => part.label);
+  // صفر-مقصود: عدد صفوف اتفحصت، مش مبلغ — و«مفيش إجمالي» هنا معناه صفر صفوف.
   const named = (part: CoveragePart) => `${part.label} ${n(part.scanned)} من ${n(part.total ?? 0)}`;
   if (unknown.length) {
     return {
@@ -54,10 +55,12 @@ export function coverageParts(parts: CoveragePart[]): Coverage {
       text: `على قد إيه من الداتا: ${parts.map(named).join(" · ")}، ومقدرناش نعدّ ${unknown.join(" و")} في القاعدة — فمش عارفين دول كاملين ولا لأ.`,
     };
   }
+  // صفر-مقصود: مقارنة أعداد صفوف، مش مبالغ.
   if (parts.every((part) => part.scanned >= (part.total ?? 0))) {
     return {
       state: "complete",
-      text: `على قد إيه من الداتا: كله — ${parts.map((part) => `${part.label} ${n(part.total ?? 0)}`).join(" · ")}.`,
+      // صفر-مقصود: عدد صفوف في جملة التغطية، مش مبلغ.
+    text: `على قد إيه من الداتا: كله — ${parts.map((part) => `${part.label} ${n(part.total ?? 0)}`).join(" · ")}.`,
     };
   }
   return { state: "partial", text: `على قد إيه من الداتا: ${parts.map(named).join(" · ")}.` };

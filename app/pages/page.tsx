@@ -295,7 +295,8 @@ function Pages() {
       // The route sends the sentence, not the code: `not_published` on a screen is a word in no language,
       // and it was the only explanation a merchant got for a page that stayed as it was.
       const why = (body.skipped_text ?? []).slice(0, 2).join(" · ");
-      setNote(`اتعاد نشر ${toArabicDigits(String(body.updated ?? 0))} صفحة من ${toArabicDigits(String(body.total ?? 0))}.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت${why ? `: ${why}` : ""}.` : ""}`);
+      // صفر-مقصود: عدد صفحات اتعاد نشرها من إجمالي صفحات، مش مبلغ.
+setNote(`اتعاد نشر ${toArabicDigits(String(body.updated ?? 0))} صفحة من ${toArabicDigits(String(body.total ?? 0))}.${skipped.length ? ` ${toArabicDigits(String(skipped.length))} اتخطّت${why ? `: ${why}` : ""}.` : ""}`);
       await load();
     } finally {
       setBusy(false);

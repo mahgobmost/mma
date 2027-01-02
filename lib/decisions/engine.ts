@@ -82,7 +82,11 @@ export function decide(options: Option[], constraints: DecisionConstraints): Dec
       refused.push({ key: option.key, code: "gate_not_cleared", reason: `محتاج اعتماد: ${gate}` });
       continue;
     }
-    if (constraints.budget !== null && (option.cost ?? 0) > constraints.budget) {
+    // التكلفة اتأكدت فوق: `incomplete_numbers` بيرفض أي خيار `cost` بتاعه null. القراية هنا صريحة —
+    // رقم، مش `?? 0` — لأن صفر كان بيخلّي خيار مجهول التكلفة يعدّي سقف الميزانية.
+    const cost = option.cost;
+    if (cost === null) continue;
+    if (constraints.budget !== null && cost > constraints.budget) {
       refused.push({
         key: option.key,
         code: "over_budget",

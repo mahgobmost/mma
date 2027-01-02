@@ -148,6 +148,7 @@ export default function CouponsPage() {
       const parsed = Number(text.replace(/[0-9]/g, (d) => String("0123456789".indexOf(d))));
       return Number.isFinite(parsed) ? parsed : Number.NaN;
     };
+    // صفر-مقصود: خانة فاضية معناها «مفيش حد أدنى للكوبون» — صفر حقيقي، مش رقم ضايع.
     const minTotalValue = numeric(minTotal) ?? 0;
     const maxUsesValue = numeric(maxUses);
     const perCustomerValue = numeric(perCustomer);
@@ -289,7 +290,8 @@ export default function CouponsPage() {
                       setCode(row.code);
                       setKind(row.kind);
                       setValue(String(row.value));
-                      setMinTotal(String(row.min_total ?? 0));
+                      // الحد الأدنى المجهول بيسيب الخانة فاضية («مفيش حد أدنى»)، مش «0 ج.م».
+                      setMinTotal(row.min_total === null ? "" : String(row.min_total));
                       setMaxUses(row.max_uses === null ? "" : String(row.max_uses));
                       setPerCustomer(row.per_customer === null ? "" : String(row.per_customer));
                       setEndsAt(row.ends_at ? String(row.ends_at).slice(0, 10) : "");

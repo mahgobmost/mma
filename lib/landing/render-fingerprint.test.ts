@@ -62,6 +62,8 @@ const TEMPLATES: Array<{ version: string; fingerprint: string }> = [
   // The template stops promising a returns window, a warranty and a delivery time the merchant never set:
   // those lines came out of the badges and the footer, which is a change in the rendered page.
   { version: "2026-12-31.5", fingerprint: "7d862d04dac4c7be" },
+  // سعر مجهول بقى null مش صفر: شريط السعر وbundlePrice كانوا بيبعتوا 0 للعميل، والمقارنتين بقت أرقام صريحة.
+  { version: "2026-12-31.6", fingerprint: "f536c73798ffea66" },
 ];
 
 function hash(html: string): string {

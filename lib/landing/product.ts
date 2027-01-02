@@ -300,8 +300,9 @@ ${variants.cta === "sticky" ? `<div class="sticky" id="sticky">` : `<div class="
   var sticky = document.getElementById("sticky");
 
   function renderTotal() {
-    var value = Number(bundle.value || 0);
-    total.textContent = value.toLocaleString("en-US") + " " + currency;
+    // باقة من غير سعر = سعر مش معروف، مش ببلاش: «—» بدل «0».
+    var value = Number(bundle.value);
+    total.textContent = Number.isFinite(value) ? value.toLocaleString("en-US") + " " + currency : "—";
   }
   bundle.addEventListener("change", renderTotal);
   renderTotal();
@@ -325,7 +326,7 @@ ${variants.cta === "sticky" ? `<div class="sticky" id="sticky">` : `<div class="
       var res = await fetch("/api/landing/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, quantity: 1, bundlePrice: Number(bundle.value || 0), name: data.name, phone: data.phone, governorate: data.governorate, address: data.address }),
+        body: JSON.stringify({ orderId: orderId, landingId: window.__LANDING_ID__ || null, bundle: label, quantity: 1, bundlePrice: Number.isFinite(Number(bundle.value)) ? Number(bundle.value) : null, name: data.name, phone: data.phone, governorate: data.governorate, address: data.address }),
       });
       var json = await res.json();
       if (json.ok) {

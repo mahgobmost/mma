@@ -62,6 +62,7 @@ export function salesTotals(orders: SalesOrder[]): SalesTotals {
       lostOrders += 1;
       if (total !== null) lostValue += total;
     } else if (total !== null) {
+      // صفر-مقصود: بداية المجموع صفر: أول أوردر في الدلو بيبدأ من صفر ويزيد عليه رقم معروف — مش رقم مجهول بيتحوّل لصفر.
       bucket.revenue = round((bucket.revenue ?? 0) + total);
     }
     if (order.landing_id) byLanding.set(order.landing_id, bucket);

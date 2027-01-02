@@ -327,9 +327,18 @@ export async function POST(request: Request) {
   // فاضي كانت بتيجي من الكتابة دي بالظبط. العداد (`coupons.uses_count`) لسه بيتكتب من هنا، ومصدر الحقيقة
   // هو صفوف الاستهلاك.
   if (coupon && savedId && !answer?.duplicate) {
-    const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
-    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
-      console.error("landing/order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+    // العدّاد بيتكتب من **عدد صفوف الاستهلاك**، مش `coupon.uses_count + 1`. الزيادة على قيمة اتقرت قبل
+    // كده بتخلي أوردرين متزامنين يكتبوا نفس الرقم (٣ و٣ → ٤ و٤) والعدّاد يتأخر عن الواقع، وفشل الكتابة
+    // كان بيتسجل في اللوج وبس. العدد الحقيقي موجود في `coupon_redemptions` (اتكتب جوه معاملة الأوردر)،
+    // فالكتابة دي بتقرّب العدّاد من الواقع كل مرة بدل ما تبعد عنه.
+    const total = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
+    if (total.error || typeof total.count !== "number") {
+      console.error("landing/order: coupon counter not synced", total.error?.message ?? "no count returned", { coupon: coupon.id });
+    } else {
+      const counted = await sb.from("coupons").update({ uses_count: total.count }).eq("id", coupon.id).select("id");
+      if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+        console.error("landing/order: coupon counter not written", counted.error?.message ?? "no row returned", { coupon: coupon.id });
+      }
     }
   }
 

@@ -236,7 +236,16 @@ export async function POST(request: Request) {
         .update({ quantity: current.quantity, unit_price: current.unit_price, total: current.total, bundle: current.bundle })
         .eq("id", orderId)
         .select("id");
-      if (revert.error) console.error("orders/amount: the revert failed", { orderId, code: revert.error.code, message: revert.error.message });
+      if (revert.error) {
+        console.error("orders/amount: the revert failed", { orderId, code: revert.error.code, message: revert.error.message });
+        // الرجوع نفسه فشل: الإجمالي الجديد قعد والسطر لسه على كميته القديمة. «مفيش حاجة اتغيرت» هنا
+        // كلام مش حقيقي — الفاتورة بتقول رقم والسطور بتقول رقم تاني. الحالة **مش معروفة**، وبنقولها.
+        return fail(
+          500,
+          "amount_state_unknown",
+          "الكمية ماتعدلتش، لكن الإجمالي ممكن يكون اتغيّر — مش عارف إذا التعديل تم كامل. راجع الأوردر قبل ما تكمّل، ولو الرقمين مش متطابقين صلّح الإجمالي من نفس الشاشة.",
+        );
+      }
       return fail(
         400,
         "line_write_failed",
