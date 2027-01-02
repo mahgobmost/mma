@@ -18,6 +18,7 @@ import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import { ProductTags } from "./product-tags";
 import { isLowStock, lowStockLine } from "@/lib/products/low-stock";
+import { normalizeImages } from "@/lib/products/images";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { egp } from "../../lib/store/money";
 import { parseMoney } from "@/lib/store/price";
@@ -43,6 +44,7 @@ type Row = {
   description: string | null;
   images: string[] | null;
   low_stock_at: number | null;
+  image_alt: string | null;
   stock: number | null;
   /** The merchant's own filing on the product (migration 0190). Not shown on the storefront. */
   tags: string[] | null;
@@ -58,7 +60,8 @@ const asForm = (row: Row): FormProduct => ({
   active: row.active,
   collection: row.collection,
   description: row.description,
-  images: Array.isArray(row.images) ? row.images : [],
+  images: normalizeImages(row.images),
+  imageAlt: row.image_alt ?? null,
   lowStockAt: row.low_stock_at,
   stock: row.stock ?? null,
 });
@@ -144,7 +147,7 @@ function ProductsPage() {
     // search only the first 60 it happened to load.
     // `tags` وصل مع مايغريشن `0331`، والكود بيوصل قبلها أحيانًا. عمود مش موجود مايكسرش الشاشة:
     // الاستعلام بيتكرر من غيره، والقايمة بتشتغل — الوسوم بس هي اللي تبقى فاضية لحد المايجريشن.
-    const COLUMNS = "id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
+    const COLUMNS = "id,name,price,sale_price,currency,image_url,image_alt,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
     const COLUMNS_WITH_TAGS = `${COLUMNS},tags`;
     // `count: "exact"` على نفس الفلاتر: العدد اللي الشاشة بتقوله هو عدد القاعدة، مش عدد الصفوف اللي
     // النداء جابهم. متجر فيه 1000 منتج كان بيقرا «200 منتج» ويسكت — والـ200 هي سقف النداء.

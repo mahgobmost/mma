@@ -73,15 +73,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!row) notFound();
   const name = (row?.name || "").trim();
   const share = storeShare(meta, `${slug}/p/${id}`, row?.image_url ?? null);
+  // `product` نوع صحيح في Open Graph ومش في تعريف Next لـ`Metadata`. تمريره في `openGraph.type` (ولو
+  // بتحويل نوع) بيخلّي Next يرفض كائن الـmetadata كله: الصفحة كانت بتطلع **بلا `title` وبلا أي وسم
+  // مشاركة** — مقاس على الحي. فالنوع بيتشال من هنا، والوسم بيتكتب في الصفحة نفسها (تحت)، وReact
+  // بيرفعه للـ`head`. النتيجة: وسوم مشاركة سليمة + `og:type=product` واحد.
+  // `type` مش في تعريف Next، فبيتشال من الكائن **قبل** ما Next يقراه — مش بتحويل نوع.
+  const shareOpenGraph: Record<string, unknown> = { ...(share.openGraph ?? {}) };
+  delete shareOpenGraph.type;
   return {
     title: withBrand(name || null, meta.brand),
     description: storeDescription(meta, name || null),
     ...share,
-    // صفحة منتج مش صفحة موقع: `og:type=product` هو اللي بيقول للمشاركة وللمحرك إن ده صنف بسعر،
-    // والمشاركة الافتراضية بتفضل `website` للصفحات اللي مش منتجات.
-    // `product` نوع صحيح في Open Graph ومش في تعريف Next لـ`Metadata` (اللي بيسرد website/article/book/…)،
-    // فالتحويل هنا بيحفظ القيمة اللي بتطلع في الوسم بدل ما ننزّل لـ`website` ونكذب على المشاركة.
-    openGraph: { ...share.openGraph, title: withBrand(name || null, meta.brand), type: "product" as unknown as "website" },
+    openGraph: { ...shareOpenGraph, title: withBrand(name || null, meta.brand) },
   };
 }
 
@@ -127,7 +130,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   if (!hasStoreSlug(store.body)) return notFound();
 
   // النسختين في القراية الواسعة بس: قاعدة لسه ماعندهاش العمود بترجع للقراية البسيطة بدل ما الصفحة تقع.
-  const PRODUCT_COLUMNS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock,active";
+  const PRODUCT_COLUMNS = "id,name,price,sale_price,displayed_price,currency,image_url,image_alt,collection,description,images,stock,active";
   const readProduct = (columns: string) =>
     sb.from("store_products").select(columns).is("deleted_at", null).eq("id", id).eq("workspace_id", store.workspace_id);
   // الموقوف بيتقرا زي الشغّال، والفرق في الرد: شاشة المنتجات بتوعد إن «موقوف» بيخلي صفحته تقول
@@ -149,6 +152,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
     // The merchant's own words and gallery, written from the products screen. Null and empty are the
     // normal case for a product that came from a page generator.
     description: string | null;
+    image_alt: string | null;
     images: unknown;
     // What the shop has counted. Null means it does not count stock for this product.
     stock: number | null;
@@ -247,7 +251,8 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   ]
     .filter((shot, index, all) => all.findIndex((other) => other.url === shot.url) === index)
     .slice(0, 5);
-  const alts = shots.map(altText);
+  // الصورة الأساسية: وصف التاجر، وإلا اسم المنتج — الاسم بيتحسب هنا مش بيتخزن في القاعدة.
+  const alts = shots.map((shot) => (shot.url === row.image_url ? row.image_alt || row.name : altText(shot)));
   const images = shots.map((shot) => shot.url);
   const description = (row.description ?? "").trim();
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
@@ -319,6 +324,9 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
 
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
+      {/* Next's Metadata مابيعرفش `product`، وتمريره بيكسر كل وسوم المشاركة — فالوسم بيتكتب هنا،
+          وReact بيرفعه للـ`head`. صفحة منتج مش صفحة موقع. */}
+      <meta property="og:type" content="product" />
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
       <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currencies={pricing.choices} currency={shopMoney} />
       {/* What the shopper is looking at, sent once per product page. */}

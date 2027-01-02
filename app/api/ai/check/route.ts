@@ -5,6 +5,7 @@
 // provider separately with the smallest possible request and reports what came back, in the
 // provider's own words. It is a diagnostic, not a feature: nothing is written and nothing is spent
 // beyond one short call per provider.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -54,6 +55,11 @@ export async function POST(request: Request) {
       { ok: false, code: "workspace_read_failed", message: "مقدرناش نعرف مساحة العمل، فمش هنصرف نداء من غير حساب." },
       { status: 500 },
     );
+  }
+  // فحص البرومبت بيتسجل في `prompt_runs` على المساحة (وبيتصرف من رصيدها) — تعديل، مش قراية.
+  if (space.id) {
+    const allowed = await requireEditor(request, space.id);
+    if (!allowed.ok) return allowed.response;
   }
   const org = space.id
     ? await sb.from("workspaces").select("organization_id").eq("id", space.id).maybeSingle()

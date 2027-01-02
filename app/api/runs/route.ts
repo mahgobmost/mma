@@ -7,6 +7,7 @@
 //
 // This route is the one door. It refuses by name, it never leaves a run «running» for ever, and every model
 // call inside it passes the same spend gate every other route passes.
+import { requireEditor } from "../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
@@ -114,6 +115,11 @@ export async function POST(request: Request) {
   }
   const row = project.data as { product_name: string | null; workspace_id: string; organization_id: string | null } | null;
   if (!row) return NextResponse.json({ ok: false, code: "project_not_found", message: "المشروع مش موجود أو مش من حقك." }, { status: 404 });
+  // التشغيل بيصرف من رصيد المساحة وبيعمل صفوف فيها — تعديل، مش قراية.
+  {
+    const allowed = await requireEditor(request, row.workspace_id);
+    if (!allowed.ok) return allowed.response;
+  }
   if (!row.organization_id) {
     return NextResponse.json({ ok: false, code: "no_organization", message: "المشروع مش مربوط بمؤسسة، فمش هينفع يتحسب على حد." }, { status: 409 });
   }

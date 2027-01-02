@@ -33,6 +33,16 @@ const NOT_A_WORKSPACE_WRITE = [
   "app/api/store/track/",
   // `landing/route` بيرسم HTML ويرجّعه، مابيكتبش صف ولا بيعدّل متجر (مفيش `.from(` في الملف).
   "app/api/landing/route.ts",
+  // تعليم الإشعار مقروء: الصف في `notification_reads` مفتاحه `(notification_id, user_id)` — حالة
+  // قراءة شخصية، مش تعديل على بيانات متجر.
+  "app/api/notifications/",
+  // راوتس بترسم/بتحسب وترجّع، مابتكتبش صف ولا بتعدّل متجر (مفيش `.from(` كتابة فيهم).
+  "app/api/social/",
+  "app/api/competitors/",
+  "app/api/report/",
+  "app/api/analyze/",
+  "app/api/search/probe/",
+  "app/api/model/probe/",
   // مهام داخلية بتاعة النظام: بتحرسها `CRON_SECRET` (`lib/gateway/cron-auth.ts`)، مش عضوية مساحة.
   "app/api/jobs/",
   "app/api/schedules/",

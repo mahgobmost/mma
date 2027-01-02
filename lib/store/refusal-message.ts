@@ -42,11 +42,19 @@ export function looksTechnical(text: string): boolean {
 
 /** رسالة العميل للكود، وإلا رسالة السيرفر نفسها، وإلا الجملة اللي الشاشة بتبعتها. */
 export function refusalMessage(code: string, serverMessage: string, fallback: string): string {
-  const known = REFUSAL_MESSAGES[String(code ?? "").trim()];
-  if (known) return known;
   const said = String(serverMessage ?? "").trim();
-  // رسالة السيرفر بتتعرض بس لو هي جملة عميل: أي كود داخلي بيرجع للجملة العامة.
-  if (said && !looksTechnical(said)) return said;
+  const customerSaid = said && !looksTechnical(said) ? said : "";
+  // كود الكوبون: `couponCheck` بيرجّع السبب بالرقم (البضاعة كام، ناقص كام، الاستخدامات خلصت،
+  // استخدمتيه قبل كده). الجملة العامة «الكود ده ماتقبلش» بتقول للعميل إن فيه مشكلة ومش بتقوله
+  // يعمل إيه — فالسبب المحدد بياخد الأولوية، والجملة العامة تبقى شبكة أمان لما السبب مش متاح.
+  const known = REFUSAL_MESSAGES[String(code ?? "").trim()];
+  // السبب المحدد بياخد الأولوية **لما الكود مالوش جملة مكتوبة**، أو لما المكتوب هو الجملة العامة
+  // (`coupon_refused`). الكود اللي ليه جملة محددة — زي «الكوبون انتهى» — بيفضل عليها: الجملة
+  // المكتوبة اتراجعت، ونص السيرفر ممكن يكون أطول وأقل وضوحًا.
+  const generic = REFUSAL_MESSAGES.coupon_refused;
+  if (isCouponCode(code) && customerSaid && (!known || known === generic)) return customerSaid;
+  if (known) return known;
+  if (customerSaid) return customerSaid;
   return fallback;
 }
 

@@ -11,6 +11,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { Badge, Banner, Button, Card, PageHeader, Skeleton, Toast } from "@/components/ui/kit";
 import { supabase } from "@/lib/supabase";
+import { normalizeImages } from "@/lib/products/images";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { readProductRow } from "@/lib/products/read-a-product";
@@ -35,13 +36,14 @@ type Row = {
   images: unknown;
   active: boolean;
   low_stock_at: number | null;
+  image_alt: string | null;
   stock: number | null;
   product_url: string | null;
   tags: string[] | null;
   sku?: string | null;
 };
 
-const FIELDS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,active,low_stock_at,stock,product_url,tags,sku";
+const FIELDS = "id,name,price,sale_price,displayed_price,currency,image_url,image_alt,collection,description,images,active,low_stock_at,stock,product_url,tags,sku";
 // نفس الأعمدة + نسخة ٨٠٠px. القراية الواسعة الأول؛ لو العمود لسه مش متطبق بترجع للضيقة.
 const WIDE_FIELDS = `${FIELDS},image_800_url,image_390_url`;
 
@@ -58,7 +60,9 @@ const asForm = (row: Row): FormProduct => ({
   active: row.active,
   collection: row.collection,
   description: row.description,
-  images: Array.isArray(row.images) ? (row.images as string[]) : [],
+  // الشكل الجديد `{url, alt, decorative}` والقديم نص — القارئ بيوحّدهم قبل ما الفورم يشوفهم.
+  images: normalizeImages(row.images),
+  imageAlt: row.image_alt ?? null,
   lowStockAt: row.low_stock_at,
   stock: row.stock ?? null,
   tags: Array.isArray(row.tags) ? row.tags : [],
@@ -237,7 +241,7 @@ function ProductPage() {
 
   const saved = (next: SavedProduct) => {
     // The route answers with the row it wrote; the page shows that, not what the form hoped for.
-    setRow((current) => (current ? { ...current, ...{ name: next.name, price: next.price, sale_price: next.salePrice, displayed_price: next.displayedPrice, currency: next.currency, image_url: next.imageUrl, collection: next.collection, description: next.description, images: next.images, active: next.active, low_stock_at: next.lowStockAt } } : current));
+    setRow((current) => (current ? { ...current, ...{ name: next.name, price: next.price, sale_price: next.salePrice, displayed_price: next.displayedPrice, currency: next.currency, image_url: next.imageUrl, collection: next.collection, description: next.description, images: next.images, active: next.active, low_stock_at: next.lowStockAt, stock: next.stock, sku: next.sku ?? current.sku } } : current));
     setFormOpen(false);
     // كل مسار بيحفظ منتج بيقول إنه حفظ. نفس الجملة على الشاشة، والقايمة بتقراها من نفس المكان.
     setToast("المنتج اتعدّل.");

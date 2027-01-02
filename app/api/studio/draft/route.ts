@@ -4,6 +4,7 @@
 // closed the laptop and opened the shop on her phone found her work gone. This route writes the same
 // settings into the page row they belong to — read, merge, write, read back — so a save is a save
 // anywhere, and the read-back refuses to say «اتحفظ» unless the stored value is the one that was sent.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -38,10 +39,15 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  const read = await sb.from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
+  const read = await sb.from("landing_pages").select("id,workspace_id,body").eq("id", sourceId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تعدّليها." }, { status: 404 });
+  // حفظ مسودة على صفحة متجر تعديل: العضو المشاهد مابيحفظش.
+  {
+    const allowed = await requireEditor(request, String((row as unknown as { workspace_id?: string }).workspace_id ?? ""));
+    if (!allowed.ok) return allowed.response;
+  }
 
   // A partial PATCH on a jsonb column replaces it whole. The merge happens here, on the server, from
   // the row as it is right now — never from what the browser thinks the row holds.

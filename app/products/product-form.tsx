@@ -13,6 +13,7 @@ import { moneyState } from "@/lib/validation/money-field";
 import { firstAmbiguousField, readMoneyInput } from "@/lib/products/money-fields";
 import { priceColumns, priceFields } from "@/lib/products/price-columns";
 import { moveImage } from "@/lib/products/image-order";
+import { normalizeImages, type ProductImage } from "@/lib/products/images";
 import { clipName, nameLengthState } from "@/lib/products/name-length";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
@@ -29,6 +30,8 @@ export type FormProduct = {
   salePrice: number | null;
   currency: string | null;
   imageUrl: string | null;
+  /** اللي التاجر كتبه لوصف الصورة الأساسية — فاضي = `null`، والاسم بيتحسب وقت العرض. */
+  imageAlt?: string | null;
   /** نسخة ٨٠٠px اللي الهيرو بيقراها على الموبايل، لو الصورة اترفعت بعد `0356`. */
   image800Url?: string | null;
   image390Url?: string | null;
@@ -36,7 +39,7 @@ export type FormProduct = {
   collection: string | null;
   sku?: string | null;
   description: string | null;
-  images: string[];
+  images: ProductImage[];
   lowStockAt: number | null;
   /** What the shop has counted, or null when it does not count this product. */
   stock: number | null;
@@ -54,6 +57,7 @@ export type SavedProduct = {
   displayedPrice: number | null;
   currency: string | null;
   imageUrl: string | null;
+  imageAlt: string | null;
   collection: string | null;
   active: boolean;
   productUrl: string | null;
@@ -61,6 +65,8 @@ export type SavedProduct = {
   images: string[];
   lowStockAt: number | null;
   stock: number | null;
+  /** كود التاجر على المنتج — بيرجع في رد الحفظ عشان الشاشة تعرض اللي اتخزن. */
+  sku?: string | null;
 };
 
 const amount = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
@@ -96,6 +102,8 @@ export default function ProductForm({
   const [price, setPrice] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  // وصف الصورة الأساسية: فاضي = اسم المنتج وقت الرندر، مش اسم مخزّن.
+  const [imageAlt, setImageAlt] = useState("");
   // نسخة ٨٠٠px بتمشي مع الصورة: بتترفع معاها، وبتتحفظ معاها، وبتتشال معاها. مصدر واحد للصورة.
   const [image800Url, setImage800Url] = useState<string | null>(null);
   const [image390Url, setImage390Url] = useState<string | null>(null);
@@ -104,7 +112,7 @@ export default function ProductForm({
   // فأي كود كان بيتكتب في CSV كان بيضيع.
   const [sku, setSku] = useState("");
   const [description, setDescription] = useState("");
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<ProductImage[]>([]);
   const [lowStockAt, setLowStockAt] = useState("");
   // «الكمية» is the number the shop has counted. The switch is what makes the difference between a
   // product that is sold until it is counted and one that stops at zero.
@@ -136,12 +144,13 @@ export default function ProductForm({
     setPrice(fields.selling);
     setSalePrice(fields.list);
     setImageUrl(product?.imageUrl ?? "");
+    setImageAlt(product?.imageAlt ?? "");
     setImage800Url(product?.image800Url ?? null);
     setImage390Url(product?.image390Url ?? null);
     setCollection(product?.collection ?? "");
     setSku(product?.sku ?? "");
     setDescription(product?.description ?? "");
-    setImages(product?.images ?? []);
+    setImages(normalizeImages(product?.images));
     setLowStockAt(amount(product?.lowStockAt));
     // A product with options is not counted here at all: its count is the options', and the switch
     // would promise a number the shop does not sell from.
@@ -191,7 +200,7 @@ export default function ProductForm({
         workspaceId,
         onProgress: (progress: UploadProgress) => setUploadNote(progressLabel(progress)),
       });
-      setImages((prev) => [...prev, photo.url].slice(0, 5));
+      setImages((prev) => [...prev, { url: photo.url, alt: "", decorative: false }].slice(0, 5));
     } catch (failure) {
       setError(failure instanceof UploadRefused ? failure.message : humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
@@ -249,6 +258,7 @@ export default function ProductForm({
             // في `price` — عكس اللي كان، وده اللي كان بيرجّع `400 store_products_sale_not_above_price`.
             ...priceColumns({ selling: numbers.price ?? null, list: numbers.salePrice ?? null }),
             imageUrl,
+            imageAlt,
             image800Url,
             image390Url,
             collection,
@@ -407,10 +417,10 @@ export default function ProductForm({
 
         <Field label="صور إضافية" help="لحد 5 صور. الأولى في الرف بتفضل هي الصورة الأساسية فوق.">
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            {images.map((url, index) => (
-              <span key={`${url}-${index}`} style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+            {images.map((image, index) => (
+              <span key={`${image.url}-${index}`} style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", display: "block" }} />
+                <img src={image.url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", display: "block" }} />
                 {/* الترتيب جزء من الصورة: اللي فوق هنا هو اللي الزائر بيشوفه الأول بعد الصورة الأساسية. */}
                 {/* سبب قفل السهمين مكتوب مرة واحدة فوق المعرض: الأول مالهاش فوقها، والآخر مالهاش تحتها. */}
                 <span id="image-order-hint" style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>أول صورة ثابتة في المقدمة، وآخر صورة ثابتة في الآخر.</span>
@@ -464,6 +474,42 @@ export default function ProductForm({
             {uploadNote ? <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>{uploadNote}</span> : null}
           </div>
         </Field>
+
+        <Field
+          label="وصف الصورة الأساسية"
+          help="قارئ الشاشة بيقرا الوصف ده. سايبه فاضي = بيستخدم اسم المنتج — والاسم بيتكتب وقت العرض مش في القاعدة."
+        >
+          <Input label="وصف الصورة الأساسية" value={imageAlt} onChange={(next) => setImageAlt(next.slice(0, 160))} placeholder="كيس مخدة قطن أبيض على سرير" />
+        </Field>
+
+        {images.length ? (
+          <Field label="وصف صور المعرض" help="لكل صورة وصفها. الصورة الزخرفية تتعلّم «زخرفية» — ساعتها بتترسم بلا وصف عن قصد، مش بالسهو.">
+            <div style={{ display: "grid", gap: 8 }}>
+              {images.map((image, index) => (
+                <div key={`${image.url}-${index}`} style={{ display: "grid", gap: 6 }}>
+                  <Input
+                    label={`وصف الصورة ${index + 1}`}
+                    value={image.alt}
+                    onChange={(next) =>
+                      setImages((prev) => prev.map((item, at) => (at === index ? { ...item, alt: next.slice(0, 160) } : item)))
+                    }
+                    placeholder="زجاجة زيت جوز الهند على رخام"
+                  />
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>
+                    <input
+                      type="checkbox"
+                      checked={image.decorative}
+                      onChange={(event) =>
+                        setImages((prev) => prev.map((item, at) => (at === index ? { ...item, decorative: event.target.checked } : item)))
+                      }
+                    />
+                    صورة زخرفية — قارئ الشاشة بيتخطاها
+                  </label>
+                </div>
+              ))}
+            </div>
+          </Field>
+        ) : null}
 
         <Field label="المجموعة" help="اسم مجموعة بسيط: «عروض»، «العناية بالبشرة». سيبيه فاضي لو مش في مجموعة.">
           <Input label="المجموعة" value={collection} onChange={setCollection} placeholder="عروض" />

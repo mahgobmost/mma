@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { movementReason } from "../../lib/inventory/reasons";
 import Link from "next/link";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, ErrorLine, Input, PageHeader, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, ErrorLine, Input, PageHeader, Select, Skeleton } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { stockLevels } from "./levels";
@@ -18,7 +18,9 @@ import { useTeamRole } from "@/lib/auth/role";
 
 type ProductRow = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
 type VariantRow = { id: string; product_id: string; label: string; stock: number | null; position?: number | null };
-type MoveRow = { id: string; variant_id: string | null; delta: number; reason: string; created_at: string };
+// `product_id` جزء من الحركة نفسها (ميجريشن 0116): من غيره الصف بيقول «‑٣» من غير ما يقول من أنهي منتج،
+// والتاجر بيدوّر على الحركة في القايمة بدل ما يقراها.
+type MoveRow = { id: string; product_id: string | null; variant_id: string | null; delta: number; reason: string; created_at: string };
 
 
 export default function InventoryPage() {
@@ -40,6 +42,10 @@ export default function InventoryPage() {
   const [reason, setReason] = useState("adjust");
   const [busy, setBusy] = useState(false);
   const [onlyLow, setOnlyLow] = useState(false);
+  // فلتر الحركات: منتج واحد بس، وعدد صفوف بيتزيد بزرار. «آخر ٦٠» رقم في الكود كان بيتقري كأنه كل
+  // التاريخ — وحركة قديمة مش ظاهرة معناها إن الرقم الحالي مالوش تفسير.
+  const [moveFilter, setMoveFilter] = useState("");
+  const [moveLimit, setMoveLimit] = useState(60);
   // The lists came back as a prefix, not as the table. With one option missing, its product looks like a
   // product without options, and the box on the product's own number is the one that sells stock the shop
   // does not have. The screen says so and closes the edit instead of guessing.
@@ -100,7 +106,14 @@ export default function InventoryPage() {
           return page.limit(take);
         },
       }),
-      sb.from("stock_movements").select("id,variant_id,delta,reason,created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(60),
+      (() => {
+        let movesQuery = sb
+          .from("stock_movements")
+          .select("id,product_id,variant_id,delta,reason,created_at")
+          .eq("workspace_id", ws);
+        if (moveFilter) movesQuery = movesQuery.eq("product_id", moveFilter);
+        return movesQuery.order("created_at", { ascending: false }).limit(moveLimit);
+      })(),
     ]);
     const failed = p.error ?? v.error ?? m.error?.message;
     if (failed) {
@@ -119,11 +132,15 @@ export default function InventoryPage() {
     setMoves((m.data ?? []) as MoveRow[]);
     setPartial(!p.complete || !v.complete);
     setState("ready");
-  }, []);
+  }, [moveFilter, moveLimit]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // اسم المنتج والخيار على سطر الحركة: الحركة لوحدها رقم، والرقم من غير اسم مش تفسير.
+  const productName = useMemo(() => new Map(products.map((product) => [product.id, product.name])), [products]);
+  const variantLabel = useMemo(() => new Map(variants.map((variant) => [variant.id, variant.label])), [variants]);
 
   // One counter per product, and it is the one a sale moves: the options when there are options, the
   // product's own number otherwise. `stockLevels` is that rule, tested on its own.
@@ -370,6 +387,19 @@ export default function InventoryPage() {
               title="آخر الحركات"
               description="آخر 60 حركة على المخزون: كل واحدة بسببها. أوردرات صفحة اللاندنج مش بتخصم من مخزون المتجر — الصفحة مش مربوطة بمنتج في الكتالوج، فالبيع اللي جاي منها مش بيظهر هنا."
             >
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginBottom: 10 }}>
+                <Select
+                  label="المنتج"
+                  value={moveFilter}
+                  onChange={(next) => setMoveFilter(next)}
+                  options={[{ value: "", label: "كل المنتجات" }, ...products.map((product) => ({ value: product.id, label: product.name }))]}
+                />
+                {moves.length >= moveLimit ? (
+                  <Button kind="secondary" size="sm" onClick={() => setMoveLimit((current) => Math.min(current * 2, 600))}>
+                    شوفي حركات أكتر
+                  </Button>
+                ) : null}
+              </div>
               {moves.length === 0 ? (
                 <EmptyState art="generic" title="مفيش حركات لسه" description="أول بيع أو تعديل هيسجّل حركة هنا." />
               ) : (
@@ -378,6 +408,10 @@ export default function InventoryPage() {
                     <div key={move.id} style={{ display: "flex", gap: 10, fontSize: "var(--text-xs)", color: "var(--text-secondary)", padding: "6px 0", borderTop: "1px solid var(--border-hair)" }}>
                       <span style={{ fontVariantNumeric: "tabular-nums", minWidth: 48, color: move.delta < 0 ? "var(--danger-text, #b42318)" : "var(--text-primary)", fontWeight: 700 }}>
                         {move.delta > 0 ? `+${move.delta}` : move.delta}
+                      </span>
+                      <span>
+                        {move.product_id ? productName.get(move.product_id) ?? "منتج" : "منتج"}
+                        {move.variant_id ? ` · ${variantLabel.get(move.variant_id) ?? ""}` : ""}
                       </span>
                       <span>{movementReason(move.reason)}</span>
                       <span style={{ marginInlineStart: "auto", color: "var(--text-muted)" }}>{new Date(move.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>

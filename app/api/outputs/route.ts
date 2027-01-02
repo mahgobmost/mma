@@ -7,6 +7,7 @@
 //
 // Nothing here talks to the database with a service key: the caller's own token is used, so RLS
 // decides what may be read and written.
+import { requireEditor } from "../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
@@ -207,6 +208,11 @@ export async function POST(request: Request) {
   if (project.error) return fail(400, "project_read_failed", humanError(project.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
   const proj = project.data as { id: string; workspace_id: string; organization_id: string };
+  // المخرجات بتتكتب على مشروع المتجر: العضو المشاهد بيقرا المخرجات ومابيكتبش فيها.
+  {
+    const allowed = await requireEditor(request, proj.workspace_id);
+    if (!allowed.ok) return allowed.response;
+  }
 
   // The next number comes from the rows that exist, not from the client: two tabs saving at once must
   // not both call themselves v2.
@@ -277,6 +283,14 @@ export async function PUT(request: Request) {
   if (!id) return fail(400, "missing_id", "مفيش رقم النسخة.");
   if (!text.trim()) return fail(400, "empty_body", "النسخة فاضية — اكتب حاجة قبل الحفظ.");
   const sb = clientFor(token);
+  // النسخة بتخص مساحة، والحفظ عليها تعديل: العضو المشاهد بيقرا ومابيحفظش.
+  const owner = await sb.from("stage_output_versions").select("workspace_id").eq("id", id).maybeSingle();
+  if (owner.error) return fail(400, "version_read_failed", humanWriteError(owner.error, "مقدرناش نقرا النسخة — جرّب تاني."));
+  const ownerWorkspace = String((owner.data as { workspace_id?: string } | null)?.workspace_id ?? "");
+  if (ownerWorkspace) {
+    const allowed = await requireEditor(request, ownerWorkspace);
+    if (!allowed.ok) return allowed.response;
+  }
   const updated = await sb
     .from("stage_output_versions")
     .update({ body: text, updated_at: new Date().toISOString() })

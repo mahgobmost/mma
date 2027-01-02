@@ -1,4 +1,5 @@
 // Running one benchmark case: the model answers, the code scores, the row is kept.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { aiBinding } from "../../../../lib/ai/binding";
 import { createClient } from "@supabase/supabase-js";
@@ -39,6 +40,12 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (benchCase.error) return NextResponse.json({ ok: false, code: "case_read_failed", message: humanError(benchCase.error, "حالة الاختبار ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });
   if (!benchCase.data) return NextResponse.json({ ok: false, code: "case_not_found" }, { status: 404 });
+
+  // تشغيل الحالة بيتسجل في `benchmark_runs` على مساحة الحالة — تعديل على المساحة.
+  {
+    const allowed = await requireEditor(request, String(benchCase.data.workspace_id ?? ""));
+    if (!allowed.ok) return allowed.response;
+  }
 
   // The two ceilings, read before the model is asked: the day's count for this workspace and the
   // organization's month. A benchmark run spends the same allowance a stage does.

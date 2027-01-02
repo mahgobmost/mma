@@ -44,6 +44,7 @@ type StoredRow = {
   displayed_price: number | string | null;
   currency: string | null;
   image_url: string | null;
+  image_alt: string | null;
   collection: string | null;
   sku: string | null;
   active: boolean;
@@ -100,6 +101,7 @@ function shape(row: StoredRow) {
     displayedPrice: number(row.displayed_price),
     currency: row.currency,
     imageUrl: row.image_url,
+    imageAlt: row.image_alt ?? null,
     collection: row.collection,
     sku: row.sku,
     active: row.active,
@@ -107,10 +109,13 @@ function shape(row: StoredRow) {
     description: row.description,
     images: normalizeImages(row.images),
     lowStockAt: number(row.low_stock_at),
+    // الكمية اللي اتكتبت فعلًا. الرد كان بيقول كل حاجة إلا هي، فالشاشة بعد الحفظ كانت بتفضل
+    // على «غير متتبَّع» لحد ما تعمل reload — والعمود مكتوب ومقروء في القاعدة، ناقص في الرد بس.
+    stock: number(row.stock),
   };
 }
 
-const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at,stock,sku";
+const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,image_alt,collection,active,product_url,description,images,low_stock_at,stock,sku";
 // The same row plus the soft-delete marker: a product the merchant deleted is read so the answer can say
 // so, instead of being written to as if it were on the shelf.
 const SELECT_DELETED = `${SELECT},deleted_at`;
@@ -362,6 +367,8 @@ export async function POST(request: Request) {
   if (currency === "bad")
     return fail(400, `العملة: «${shown(input.currency)}» مش كود عملة — لازم 3 حروف زي EGP أو USD أو SAR.`, { name: "currency", value: input.currency, reason: "كود عملة من 3 حروف" });
   const imageUrl = text(input.imageUrl, URL_MAX);
+  // وصف الصورة الأساسية: اللي التاجر كتبه وبس. فاضي = null، والرندر بيرجع لاسم المنتج.
+  const imageAlt = text(input.imageAlt, 160);
   // `undefined` = الشاشة مابعتتش النسخة المصغّرة (سيب العمود زي ما هو)، `null` = الصورة اتشالت.
   const smallCopy = sentField(input, "image800Url") ? text(input.image800Url, URL_MAX) || null : undefined;
   const tinyCopy = sentField(input, "image390Url") ? text(input.image390Url, URL_MAX) || null : undefined;
@@ -398,6 +405,7 @@ export async function POST(request: Request) {
         displayed_price: displayed,
         currency,
         image_url: imageUrl || null,
+        image_alt: imageAlt || null,
         collection: collection || null,
         sku: sku || null,
         active,

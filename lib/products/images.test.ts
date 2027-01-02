@@ -1,6 +1,11 @@
 // صور المنتج: الشكل الجديد `{url, alt, decorative}`، والقديم (نص) بيتقري «من غير وصف» — مش وصف مخترع.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { altReport, altText, imagesForSave, isMissingAlt, normalizeImages } from "./images";
+
+const root = process.cwd();
+const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 describe("قراية الصور", () => {
   it("النص القديم بيتقري صورة من غير وصف ومن غير قرار زخرفي", () => {
@@ -49,5 +54,28 @@ describe("الوصف والقرار", () => {
       { url: "3", alt: "", decorative: true },
     ]);
     expect(report).toEqual({ total: 3, missing: 1, decorative: 1 });
+  });
+});
+
+describe("وصف الصورة الأساسية", () => {
+  it("الميجريشن بيضيف العمود، ومابيكتبش اسم المنتج في القاعدة", () => {
+    const sql = read("supabase/migrations/0441_product_image_alt.sql");
+    expect(sql).toContain("add column if not exists image_alt");
+    // الاسم بيتحسب وقت الرندر. كتابته في القاعدة بتفضل بعد ما المنتج يتسمى من جديد.
+    expect(sql).not.toMatch(/update\s+public\.store_products/i);
+  });
+
+  it("الحفظ بيكتب الوصف لما يتبعت بس — الغايب مش فاضي", () => {
+    expect(read("app/api/products/save/partial.ts")).toContain('if (sent("imageAlt")) patch.image_alt');
+  });
+
+  it("الرندر بيرجع لاسم المنتج لما الوصف فاضي", () => {
+    expect(read("app/s/[slug]/p/[id]/page.tsx")).toContain("row.image_alt || row.name");
+  });
+
+  it("الفورم بيبعت الوصف ومبيكتبوش من نفسه", () => {
+    const form = read("app/products/product-form.tsx");
+    expect(form).toContain("imageAlt,");
+    expect(form).not.toContain("setImageAlt(product?.name");
   });
 });

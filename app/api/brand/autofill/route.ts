@@ -8,6 +8,7 @@
 // Nothing is written into the brain here. Rows land in `brand_brain_proposals` with their tag
 // and their quote, and a person approves them — the owner's rule is that the brain is the one
 // source of truth, so an automatic write straight into it would be a second one.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -83,6 +84,11 @@ async function handle(request: Request) {
   if (!project.data) return fail(404, "project_not_found", "المشروع مش موجود أو مش من حقك.");
   // Held in a local: the awaits below lose the narrowing on `project.data`.
   const projectRow = project.data as { id: string; workspace_id: string; organization_id: string; product_name: string | null };
+  // الاقتراحات بتتكتب على مشروع المتجر: العضو المشاهد بيقرا البراند ومابيولّدش اقتراحات.
+  {
+    const allowed = await requireEditor(request, projectRow.workspace_id);
+    if (!allowed.ok) return allowed.response;
+  }
 
   // The brand's own published pages, when nothing else was handed in. Their text is the words
   // the owner already shipped, so a proposal built from them quotes the owner, not a guess.

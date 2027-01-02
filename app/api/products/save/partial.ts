@@ -20,6 +20,8 @@ export type ParsedProduct = {
   salePrice: number | null;
   currency: string;
   imageUrl: string;
+  /** وصف الصورة الأساسية. فاضي معناه «مفيش وصف» — والرندر بيستخدم اسم المنتج. */
+  imageAlt?: string;
   collection: string;
   description: string;
   images: string[];
@@ -93,6 +95,7 @@ export function updateProduct(parsed: ParsedProduct, sent: (key: string) => bool
   // being rewritten to the default because a screen sent null.
   if (sent("currency") && parsed.currency) patch.currency = parsed.currency;
   if (sent("imageUrl")) patch.image_url = parsed.imageUrl || null;
+  if (sent("imageAlt")) patch.image_alt = (parsed.imageAlt ?? "").trim() || null;
   if (sent("collection")) patch.collection = parsed.collection || null;
   if (sent("description")) patch.description = parsed.description || null;
   if (sent("images")) patch.images = parsed.images;
