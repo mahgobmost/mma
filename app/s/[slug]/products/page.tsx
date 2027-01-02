@@ -16,6 +16,7 @@ import { storeMeta, storeDescription, withBrand } from "../../metadata";
 import { storePath } from "../../../../lib/store/slice";
 import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
+import { displayFor } from "../../pixels";
 import { egp, shownPrice } from "../../../../lib/store/money";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
 import { ProductImage } from "../../../../components/store/product-image";
@@ -72,6 +73,7 @@ export default async function ProductsPage({
   searchParams: Promise<Params>;
 }) {
   const { slug } = await params;
+  // عملة العرض: اللي الزائر اختارها بسعر الصرف اللي التاجر كتبه (وإلا عملة المتجر زي الأول).
   const query = await searchParams;
   const asked = Math.floor(Number(query.page ?? "1"));
   const page = Number.isFinite(asked) && asked >= 1 ? asked : 1;
@@ -83,6 +85,7 @@ export default async function ProductsPage({
 
   const store = await storePage(slug, query.theme ?? null);
   if (!store) return notFound();
+  const money = (await displayFor(store.body?.options)).money;
   // مسودة مش صفحة مش موجودة: المتجر موجود وبيتجهّز، والزائر يتقاله كده بدل «مفيش حاجة هنا».
   if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
   const { theme, brand } = store;
@@ -184,7 +187,7 @@ export default async function ProductsPage({
       ) : null}
       {min !== null || max !== null ? (
         <p style={{ margin: 0, paddingTop: 10, color: theme.muted, fontSize: 13 }}>
-          {`السعر: ${min === null ? "من الأول" : egp(min)} — ${max === null ? "لآخره" : egp(max)} · `}
+          {`السعر: ${min === null ? "من الأول" : egp(min, money)} — ${max === null ? "لآخره" : egp(max, money)} · `}
           <Link href={hrefWith({ min: undefined, max: undefined, page: undefined })} style={{ color: theme.ink, fontWeight: 700 }}>
             شيل فلتر السعر
           </Link>
@@ -204,7 +207,7 @@ export default async function ProductsPage({
             <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
-              <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>
+              <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), money)}</span>
               {/* نفس عمود المخزون اللي الفلتر بيقرا منه، عشان اللي مكتوب على الكارت مايخالفش الفلتر. */}
               {typeof product.stock === "number" && product.stock <= 0 ? <span style={{ fontSize: 12, fontWeight: 700, color: theme.muted }}>خلص</span> : null}
               {typeof product.stock === "number" && product.stock > 0 && product.stock <= 5 ? <span style={{ fontSize: 12, fontWeight: 700, color: theme.ink }}>{`آخر ${product.stock} قطع`}</span> : null}

@@ -19,11 +19,11 @@ describe("عملة المتجر", () => {
 
   it("والمتجر بيقرا العملة من نفس مكان الإعدادات", () => {
     const page = read("app/s/[slug]/page.tsx");
-    expect(page).toContain("storeCurrency(slug)");
-    // القراية بقت في `Promise.all` واحدة، والقيمة بتوصل من هناك لكل شاشة.
-    expect(page).toContain("options.currency");
+    // العملة بقت من إعدادات الصف اللي الصفحة قارياها أصلًا + كوكي الزائر: مفيش قراية داتا زيادة.
+    expect(page).toContain("displayFor(store.body?.options)");
+    expect(page).toContain("pricing.money");
     // والرف بيستقبلها، مش بيفترض الجنيه.
-    expect(page).toContain("currency={shopCurrencyCode}");
-    expect(read("components/store/shelf.tsx")).toContain("shopCurrency(currency, product.currency)");
+    expect(page).toContain("currency={shopMoney}");
+    expect(read("components/store/shelf.tsx")).toContain("shopMoney(currency, product.currency)");
   });
 });

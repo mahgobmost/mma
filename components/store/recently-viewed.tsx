@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { egp } from "@/lib/store/money";
+import { moneyCode, type Money } from "@/lib/store/currency";
 import { LEGACY_RECENT_KEY, RECENT_LIMIT, othersRecent, pushRecent, readRecent, recentKey, type RecentProduct } from "@/lib/store/recently-viewed";
 
 export default function RecentlyViewed({
@@ -16,9 +17,12 @@ export default function RecentlyViewed({
   accent,
   ink,
   muted,
+  money: displayMoney,
 }: {
   slug: string;
-  current: { id: string; name: string; price: number | null; currency: string; image: string | null };
+  current: { id: string; name: string; price: number | null; currency: string | Money; image: string | null };
+  /** عملة العرض اللي السعر بيتكتب بيها (المخزّن في المتصفح رقم جنيه). */
+  money?: string | Money;
   accent: string;
   ink: string;
   muted: string;
@@ -35,7 +39,8 @@ export default function RecentlyViewed({
     } catch {
       stored = [];
     }
-    const next = pushRecent(stored, { ...current, at: Date.now() }, RECENT_LIMIT);
+    // المخزّن في المتصفح كود عملة، مش كائن: القايمة دي بتتقرا بعدين، والكود بيفضل مقروء.
+    const next = pushRecent(stored, { ...current, currency: moneyCode(current.currency), at: Date.now() }, RECENT_LIMIT);
     try {
       window.localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -49,7 +54,7 @@ export default function RecentlyViewed({
   const money = (row: RecentProduct) => {
     if (row.price === null) return "بلا سعر";
     // «350 EGP» في شريط عربي: العملة بتتكتب زي ما باقي الشاشة بتكتبها (`ج.م`)، مش بكودها.
-    return egp(row.price, row.currency);
+    return egp(row.price, displayMoney ?? row.currency);
   };
 
   return (

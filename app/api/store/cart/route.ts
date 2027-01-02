@@ -55,6 +55,9 @@ export async function POST(request: Request) {
   if (!slug) return fail(400, "missing_store", "مفيش متجر في الطلب.");
   if (!token) return fail(400, "missing_token", "مفيش توكن للسلة.");
 
+  // «بدأت الدفع»: العميلة وصلت لخطوة البيانات. الحقيقة دي ليها دالة صغيرة لوحدها، لأن زيادة بارامتر
+  // على `cart_update` بتعمل نسخة تانية من الدالة ونداء الستة بارامترات بيبقى غامض.
+  const checkoutStarted = body.checkoutStarted === true;
   const lines = cleanLines(body.lines);
   const rawPhone = String(body.phone ?? "").replace(/[\s-]/g, "").slice(0, PHONE_MAX);
   const phone = /^0?1[0-9]{9}$/.test(rawPhone) ? rawPhone : null;
@@ -95,5 +98,11 @@ export async function POST(request: Request) {
     console.error("store/cart: cart not written", write.error.message, write.error.details ?? "");
     return fail(400, "cart_write_failed", "السلة ماتحفظتش دلوقتي — جرّب تاني، ولو اتكرر كلّمنا.");
   }
-  return NextResponse.json({ ok: true, lines: lines.length, phone: Boolean(phone) });
+  // بعد ما الصف اتكتب: أول لحظة دفع. فشلها مش فشل السلة — السلة اتحفظت، والخبر الناقص مش سبب
+  // يمنع عميلة من الشراء، فبيتسجل في اللوج وبيتكمل.
+  if (checkoutStarted) {
+    const started = await sb.rpc("cart_checkout_started", { p_token: token, p_workspace: store.workspace_id, p_store: store.id });
+    if (started.error) console.error("store/cart: checkout start not written", started.error.message, started.error.details ?? "");
+  }
+  return NextResponse.json({ ok: true, lines: lines.length, phone: Boolean(phone), checkoutStarted });
 }

@@ -17,6 +17,8 @@ import { sectionSpaceCss } from "../../lib/store/section-space";
 import { CartDrawer, OPEN_CART_EVENT } from "./cart-drawer";
 import { MenuDrawer, type MenuTile } from "./menu-drawer";
 import { cartLabel } from "@/lib/ui/cart-label";
+import { CurrencySwitch } from "./currency-switch";
+import type { Money } from "../../lib/store/currency";
 
 const BAG = (
 <Icon name="bag" size={20} />
@@ -33,6 +35,8 @@ export default function StoreHeaderBar({
   returnsDays = null,
   announce = null,
   collectionTiles = [],
+  currencies = [],
+  currency,
 }: {
   slug: string;
   brand: string;
@@ -49,6 +53,10 @@ export default function StoreHeaderBar({
   announce?: string | null;
   /** صورة أول منتج لكل مجموعة — الصفحة اللي قرتها بتبعتها، والدرج بيعرضها في تاب الفئات. */
   collectionTiles?: MenuTile[];
+  /** العملات اللي المتجر بيعرض بيها. واحدة = مفيش زرار تبديل. */
+  currencies?: Money[];
+  /** العملة اللي الصفحة اترسمت بيها — القايمة بتفتح عليها، والدرج بيكتب بيها الأرقام. */
+  currency?: Money;
 }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -428,6 +436,8 @@ main>section{border-top:1px solid var(--st-line)}
             {brand}
           </Link>
           <div className="st-side end">
+            {/* تبديل العملة: بيتشاف بس لما التاجر يكتب سعر صرف لعملة تانية. */}
+            <CurrencySwitch choices={currencies} current={currency?.code ?? "EGP"} theme={theme} />
             {/* A cash-on-delivery shopper asks «بتوصلوا فين؟» before ordering, and WhatsApp is where she
                 asks it. The number comes from the merchant's settings: a shop without one draws nothing. */}
             {wa ? (
@@ -471,7 +481,7 @@ main>section{border-top:1px solid var(--st-line)}
         whatsapp={whatsapp}
       />
       {/* سلة الدرج: نفس الشنطة اللي فوق، بس بتعرض الأصناف والإجمالي من غير ما الزائر يسيب الصفحة. */}
-      <CartDrawer slug={slug} theme={theme} />
+      <CartDrawer slug={slug} theme={theme} currency={currency ?? null} />
     </>
   );
 }

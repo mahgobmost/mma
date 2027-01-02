@@ -2,12 +2,13 @@
 // product's, and the COD form. A sticky bar on a phone repeats the price and the button, because the
 // form is far down the page and a shopper should not have to scroll back to find it.
 import { crossedPrice, egp, shownPrice } from "../../../../../lib/store/money";
+import type { Money } from "../../../../../lib/store/currency";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasStoreSlug } from "../../../../../lib/store/published";
 import { publicReader } from "../../../../../lib/landing/public-reader";
-import { storeCurrency, storePixels } from "../../../pixels";
+import { displayFor, storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, storeDescription, storeShare, withBrand } from "../../../metadata";
@@ -66,7 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // What the customer is told about delivery. Zero everywhere is «شحن مجاني» — saying «يبدأ من 0 ج.م»
 // for a store that charges nothing reads like a price that was forgotten. A real price keeps the
 // «يبدأ من» because it depends on the governorate.
-function shippingLine(shipping: number | null, currency: string): string {
+function shippingLine(shipping: number | null, currency: string | Money): string {
   if (shipping === null) return "الشحن بيتحدد حسب المحافظة";
   if (shipping === 0) return "شحن مجاني";
   return `الشحن من ${egp(shipping, currency)}`;
@@ -87,8 +88,6 @@ export default async function ProductPage({
   const { slug, id } = await params;
   const previewTheme = (await searchParams)?.theme ?? null;
   const sb = publicReader();
-  // عملة المتجر من الإعداد، مش من نص ثابت في الفوتر.
-  const shopCurrencyCode = await storeCurrency(slug);
   // الصفحة المؤرشفة مش متجر: نفس القراية المشتركة، وإلا المنتج يفضل شغّال بعد أرشفة متجره.
   const page = await readSlugPage<{ id: string; workspace_id: string; headline: string | null; body?: unknown }>(sb as never, slug, "id,workspace_id,headline,body");
   const store = page as {
@@ -98,6 +97,9 @@ export default async function ProductPage({
     body?: { theme?: string; themeOverrides?: Record<string, string | number>; facts?: Facts; options?: { shipping?: Record<string, number>; shippingRules?: unknown; contact?: { phone?: string; whatsapp?: string }; menu?: unknown; warranty?: string; returnsDays?: number; minQty?: number; maxQty?: number } };
   } | null;
   if (!store) return notFound();
+  // العملة اللي الصفحة بتعرض بيها + قايمة التبديل: من الإعداد اللي فوق + كوكي الزائر.
+  const pricing = await displayFor(store.body?.options);
+  const shopMoney = pricing.money;
   // A product in a shop that is not published is not for sale yet, whatever its own `active` says.
   // The same rule the home page and every other storefront page use: no finished HTML, no page.
   if (!hasStoreSlug(store.body)) return notFound();
@@ -172,7 +174,10 @@ export default async function ProductPage({
   const facts = store.body?.facts ?? {};
   // The delivery prices the shop charges today. The body only carries a copy taken at publish time.
   const rates = await liveRates(publicReader(), store.workspace_id, store.body?.options?.shipping ?? null);
-  const currency = row.currency ?? "EGP";
+  // عملة الفلوس: كود المتجر/المنتج — البيكسل وبيانات جوجل بيقولوا اللي بيتدفع فعلاً (جنيه).
+  const baseCurrency = row.currency ?? "EGP";
+  // عملة العرض: اللي الزائر اختارها بسعر الصرف اللي التاجر كتبه. الأرقام اللي على الشاشة بتتحوّل بيها.
+  const currency = shopMoney;
   // The shop's own numbers: it sells at the displayed price and crosses out the list price. Reading only
   // the list price put 1,300 on a product the shop sells for 699.
   const price = shownPrice(row);
@@ -243,9 +248,9 @@ export default async function ProductPage({
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
       <style>{`@media (max-width: 640px){.store-sticky{display:flex !important}}`}</style>
-      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
+      <StoreHeader menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currencies={pricing.choices} currency={shopMoney} />
       {/* What the shopper is looking at, sent once per product page. */}
-      <PixelEvent event="ViewContent" data={{ content_ids: [row.id], content_name: row.name, content_type: "product", value: price ?? 0, currency: currency || "EGP" }} />
+      <PixelEvent event="ViewContent" data={{ content_ids: [row.id], content_name: row.name, content_type: "product", value: price ?? 0, currency: baseCurrency }} />
       <StorePixels pixels={await storePixels(slug)} />
       <script
         type="application/ld+json"
@@ -264,7 +269,7 @@ export default async function ProductPage({
                   offers: {
                     "@type": "Offer",
                     price: String(price),
-                    priceCurrency: (row.currency ?? "EGP").replace("ج.م", "EGP"),
+                    priceCurrency: baseCurrency.replace("ج.م", "EGP"),
                     availability: (() => {
                       const counted = variants.filter((variant) => variant.stock !== null);
                       if (!counted.length) return "https://schema.org/InStock";
@@ -348,7 +353,7 @@ export default async function ProductPage({
                   press. The button is rendered whenever the product can be bought at all; the option she
                   picks carries the price. */}
               {price !== null || variants.some((variant) => variant.price !== null) ? (
-                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} stock={row.stock} currency={(row as { currency?: string | null }).currency ?? "EGP"} />
+                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} stock={row.stock} currency={currency} />
               ) : null}
               {variants.length ? (
                 <p style={{ margin: "10px 0 0", fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
@@ -479,6 +484,7 @@ export default async function ProductPage({
             {/* The visitor's own history, not the shop's: nothing here is sent anywhere. */}
             <RecentlyViewed
               slug={slug}
+              money={currency}
               current={{ id: row.id, name: row.name, price: row.displayed_price ?? price, currency, image: row.image_url }}
               accent={theme.accent}
               ink={theme.ink}
@@ -501,7 +507,7 @@ export default async function ProductPage({
       />
 
       <div style={{ height: 72 }} />
-      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopCurrencyCode} />
+      <StoreFooter menu={readMenu(store.body?.options?.menu)} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopMoney} />
     </div>
   );
 }

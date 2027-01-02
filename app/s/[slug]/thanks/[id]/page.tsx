@@ -10,7 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicReader } from "../../../../../lib/landing/public-reader";
-import { storeCurrency, storePixels } from "../../../pixels";
+import { displayFor, storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
 import { storeMeta, withBrand } from "../../../metadata";
@@ -84,7 +84,7 @@ export default async function ThanksPage({
   // القرايات المستقلة كلها مع بعض: البكسلات وعملة المنتج وعملة المتجر ومجموعات الترويسة. قبل كده
   // كانت واحدة ورا التانية، والعميل بيقف بعد ما الأوردر يتسجل **١.٥ ثانية** على شاشة فاضية قبل ما
   // صفحة الشكر تظهر — والانتظار ده على أهم لحظة في الرحلة.
-  const [pixels, productCurrencyRow, shopCurrency, menuCollections] = await Promise.all([
+  const [pixels, productCurrencyRow, pricing, menuCollections] = await Promise.all([
     // The pixel script and the events that use it come from the same answer: a shop with no pixel gets
     // no script and no event, instead of an event aimed at a function nobody loaded.
     storePixels(slug),
@@ -93,14 +93,16 @@ export default async function ThanksPage({
     order.product_id
       ? publicReader().from("store_products").select("currency").is("deleted_at", null).eq("id", order.product_id).maybeSingle()
       : Promise.resolve({ data: null }),
-    // The shop's own currency when the merchant saved one in its settings, then the product's, then the
-    // pound. The settings field is the one she can see; the product's is the older answer.
-    storeCurrency(slug),
+    // العملة اللي الصفحة بتعرض بيها + قايمة العملات. عملة المتجر الأساسية (اللي الفلوس بتتسجل بيها)
+    // هي أول عنصر في القايمة — البيكسل بيبلّغ بيها، والأرقام المعروضة بتتحوّل في `egp()`.
+    displayFor(store.body?.options),
     collectionsFor(store.workspace_id),
   ]);
   const hasPixel = Boolean(pixels.meta || pixels.tiktok);
   const productCurrency = (productCurrencyRow.data as { currency?: string | null } | null)?.currency ?? null;
-  const currency = (shopCurrency ?? productCurrency ?? "EGP").trim() || "EGP";
+  // عملة الفلوس اللي اتخصمت فعلاً: عملة المتجر الأساسية. الأوردر بيتسجل بالجنيه، والبيكسل بياخد الكود
+  // ده — عرض الصفحة ممكن يكون بعملة تانية، والحدث لازم يوصف اللي اتدفع.
+  const currency = (pricing.choices[0]?.code ?? productCurrency ?? "EGP").trim() || "EGP";
   // The shop's own order number when the row has one, and the first characters of the id only as the
   // fallback for an order written before the number existed. A customer reads this back on the phone.
   const number = order.order_no === null || order.order_no === undefined ? order.id.slice(0, 8) : String(order.order_no);
@@ -152,7 +154,7 @@ export default async function ThanksPage({
           <Row theme={theme} label="اللي طلبته" value={order.bundle ?? "—"} />
           <Row theme={theme} label="المحافظة" value={order.governorate} />
           <Row theme={theme} label="العنوان" value={order.address} />
-          <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : egp(order.total)} strong />
+          <Row theme={theme} label="الإجمالي" value={order.total === null ? "مش مسجّل" : egp(order.total, pricing.money)} strong />
           <Row theme={theme} label="الدفع" value={cancelled ? "—" : "عند الاستلام"} />
         </div>
 

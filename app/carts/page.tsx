@@ -20,6 +20,7 @@ import { waNumber } from "@/lib/store/whatsapp";
 import { humanError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { money as moneyOf } from "@/lib/money/format";
+import { abandonedAfterMinutes, cartStatus, cartStatusLabel, DEFAULT_ABANDONED_AFTER_MINUTES, readCartsSettings, type CartStatus } from "@/lib/store/cart-status";
 
 type Line = { productId: string; variantId?: string | null; qty: number };
 type Cart = {
@@ -29,6 +30,9 @@ type Cart = {
   lines: Line[];
   last_seen_at: string;
   recovered_order_id: string | null;
+  /** أول لحظة وصلت فيها العميلة لخطوة البيانات. null = السلة لسه في التصفح. */
+  checkout_started_at?: string | null;
+  store_id?: string | null;
 };
 
 // Priced by what the line actually names: a cart line that picked «60 مل» costs what that option
@@ -83,6 +87,13 @@ function CartsPage() {
   const [carts, setCarts] = useState<Cart[]>([]);
   /** عدد السلات في القاعدة (مش الصفوف اللي وصلت). `null` = مش معروف. */
   const [total, setTotal] = useState<number | null>(null);
+  /**
+   * مهلة «متروكة» لكل متجر، من إعداداته. الافتراضي ٣٠ دقيقة لما المتجر مش كاتب حاجة.
+   *
+   * المهلة لكل متجر مش للمساحة: متجرين في نفس الحساب ممكن يكون واحد شغال بعربية وواحد ببطاقة،
+   * والمهلة اللي تناسب واحد مش بالضرورة تناسب التاني.
+   */
+  const [thresholds, setThresholds] = useState<Record<string, number>>({});
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +109,7 @@ function CartsPage() {
       }
       // Filtered in the query, not on the page: a busy shop has more than the sixty carts that fit.
       // `count: "exact"` على نفس الفلاتر: القايمة بتعرض أول ٢٠٠ سلة، والعدّاد لازم يقول عدد القاعدة.
-      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id", { count: "exact" }).eq("workspace_id", workspaceId);
+      let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id,checkout_started_at,store_id", { count: "exact" }).eq("workspace_id", workspaceId);
       if (query.trim()) request = request.ilike("phone", `%${query.trim()}%`);
       if (only === "reachable") request = request.not("phone", "is", null).is("recovered_order_id", null);
       if (only === "recovered") request = request.not("recovered_order_id", "is", null);
@@ -117,6 +128,17 @@ function CartsPage() {
       const rows = ((read.data ?? []) as Cart[]).filter((cart) => (cart.lines ?? []).length > 0);
       setCarts(rows);
       setState("ready");
+
+      // مهل «متروكة» من إعدادات المتاجر اللي ليها سلال في القايمة — قراية واحدة، ومن غيرها الافتراضي.
+      const storeIds = [...new Set(rows.map((cart) => cart.store_id).filter((id): id is string => Boolean(id)))];
+      if (storeIds.length) {
+        const pages = await supabase().from("landing_pages").select("id,body").in("id", storeIds);
+        const next: Record<string, number> = {};
+        for (const page of (pages.data ?? []) as Array<{ id: string; body?: { options?: { carts?: { abandonedAfterMinutes?: unknown } } } }>) {
+          next[page.id] = abandonedAfterMinutes(readCartsSettings(page.body?.options));
+        }
+        setThresholds(next);
+      }
 
       // The products those carts point at, so the screen can say «سيرم فيتامين سي × 2» instead of an id.
       const ids = [...new Set(rows.flatMap((cart) => (cart.lines ?? []).map((line) => line.productId)).filter(Boolean))];
@@ -147,8 +169,30 @@ function CartsPage() {
   }, [load]);
 
   const shown = carts;
+  const nowMs = Date.now();
+  // المهلة اللي المتجر كتبها، والافتراضي لما مش كاتب: «متروكة» بعد ٣٠ دقيقة من آخر زيارة.
+  const thresholdOf = (cart: Cart) => (cart.store_id ? thresholds[cart.store_id] ?? DEFAULT_ABANDONED_AFTER_MINUTES : DEFAULT_ABANDONED_AFTER_MINUTES);
+  const statusOf = (cart: Cart): CartStatus =>
+    cartStatus({ lines: cart.lines, recoveredOrderId: cart.recovered_order_id, lastSeenAt: cart.last_seen_at }, nowMs, thresholdOf(cart));
+  // القيمة من أسعار المنتجات نفسها، مش من المتصفح. سطر مالوش سعر بيخلي القيمة «مش مكتملة» — مش صفر.
+  const valueOf = (cart: Cart): { total: number; unknown: boolean } => {
+    const lines = cart.lines ?? [];
+    const unitOf = (line: Line) => {
+      const own = line.variantId ? variantPrice.get(line.variantId) : null;
+      return own === undefined || own === null ? priceOf.get(line.productId)?.price ?? null : own;
+    };
+    return {
+      total: lines.reduce((sum, line) => sum + (unitOf(line) ?? 0) * line.qty, 0),
+      unknown: lines.some((line) => unitOf(line) === null),
+    };
+  };
   const reachable = carts.filter((cart) => cart.phone && !cart.recovered_order_id).length;
   const recovered = carts.filter((cart) => cart.recovered_order_id).length;
+  // «متروكة» بتتحسب من الوقت، فمفيش عمود في القاعدة يتفلتر عليه — الفلتر بيتعمل على الصفوف اللي وصلت.
+  const abandoned = carts.filter((cart) => statusOf(cart) === "abandoned");
+  const abandonedValue = abandoned.reduce((sum, cart) => sum + valueOf(cart).total, 0);
+  const abandonedUnknown = abandoned.some((cart) => valueOf(cart).unknown);
+  const listed = only === "abandoned" ? abandoned : shown;
 
   return (
     <Shell title="السلال المتروكة">
@@ -170,6 +214,10 @@ function CartsPage() {
           <Badge tone={total !== null && total > carts.length ? "warning" : "neutral"}>
             {state === "loading" ? "بنقرا…" : total === null ? `${carts.length} سلة (العدد الكلي مش معروف)` : total > carts.length ? `معروض ${carts.length} من ${total.toLocaleString("en-US")} سلة` : `${total.toLocaleString("en-US")} سلة`}
           </Badge>
+          {state === "ready" ? <Badge tone={abandoned.length ? "warning" : "neutral"}>{`${abandoned.length} متروكة`}</Badge> : null}
+          {state === "ready" ? (
+            <Badge tone="neutral">{abandonedUnknown ? "قيمة السلال المتروكة مش مكتملة — فيه منتج بلا سعر" : `قيمة السلال المتروكة ${moneyOf(abandonedValue)}`}</Badge>
+          ) : null}
           {state === "ready" ? <Badge tone={reachable ? "info" : "neutral"}>{reachable} ليها رقم</Badge> : null}
           {state === "ready" && recovered ? <Badge tone="success">{recovered} رجعت أوردر</Badge> : null}
         </div>
@@ -183,6 +231,7 @@ function CartsPage() {
               onChange={(next) => setParam("only", next)}
               options={[
                 { value: "", label: "الكل" },
+                { value: "abandoned", label: "متروكة" },
                 { value: "reachable", label: "ليها رقم ولسه متروكة" },
                 { value: "lost", label: "من غير رقم" },
                 { value: "recovered", label: "رجعت أوردر" },
@@ -215,7 +264,7 @@ function CartsPage() {
           </Card>
         ) : null}
 
-        {state === "ready" && !shown.length ? (
+        {state === "ready" && !listed.length ? (
           <Card>
             <EmptyState
               art="orders"
@@ -231,16 +280,10 @@ function CartsPage() {
         ) : null}
 
         <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "var(--space-3)" }}>
-          {shown.map((cart) => {
+          {listed.map((cart) => {
             const lines = cart.lines ?? [];
-            // The option's price when the line names one that has a price of its own; the product's
-            // price otherwise. Never a number that belongs to a different size.
-            const unitOf = (line: Line) => {
-              const own = line.variantId ? variantPrice.get(line.variantId) : null;
-              return own === undefined || own === null ? priceOf.get(line.productId)?.price ?? null : own;
-            };
-            const total = lines.reduce((sum, line) => sum + (unitOf(line) ?? 0) * line.qty, 0);
-            const anyUnknown = lines.some((line) => unitOf(line) === null);
+            const status = statusOf(cart);
+            const { total, unknown: anyUnknown } = valueOf(cart);
             return (
               <li
                 key={cart.id}
@@ -251,9 +294,11 @@ function CartsPage() {
                   <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text-primary)" }}>
                     {cart.phone ? cart.phone : "من غير رقم"}
                   </span>
-                  <Badge tone={cart.recovered_order_id ? "success" : cart.phone ? "warning" : "neutral"}>
-                    {cart.recovered_order_id ? "رجعت أوردر" : cart.phone ? "ممكن تتكلم" : "مفيش رقم"}
-                  </Badge>
+                  <Badge tone={status === "recovered" ? "success" : status === "abandoned" ? "warning" : "info"}>{cartStatusLabel(status)}</Badge>
+                  {/* «بدأت الدفع» حقيقة تانية غير الحالة: سلة مفتوحة ممكن تكون وصلت لخطوة البيانات،
+                      وسلة متروكة ممكن تكون قفلت من التصفح. الاتنين بيتقالوا. */}
+                  {cart.checkout_started_at ? <Badge tone="neutral">بدأت الدفع</Badge> : null}
+                  {cart.phone ? null : <Badge tone="neutral">مفيش رقم</Badge>}
                   <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{ago(cart.last_seen_at)}</span>
                 </div>
 

@@ -5,7 +5,8 @@
 // picture itself, so the shelf is a row of products and not a row of boxes.
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { egp, shopCurrency, shownPrice } from "../../lib/store/money";
+import { egp, shopMoney, shownPrice } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { TITLE_GAP, type StoreTheme } from "../../lib/store/themes";
 import { sectionSpaceStyle, type SectionSpaceKey } from "../../lib/store/section-space";
 import { storePath } from "../../lib/store/slice";
@@ -18,7 +19,7 @@ export type ShelfProduct = {
   price: number | null;
   sale_price?: number | null;
   displayed_price?: number | null;
-  currency: string | null;
+  currency: string | Money | null;
   image_url: string | null;
   created_at?: string | null;
   /** The group the product sits in. It is the card's one quiet line, the way the reference shop prints a fit. */
@@ -47,7 +48,7 @@ export function Shelf({
   slug: string;
   theme: StoreTheme;
   /** عملة المتجر اللي التاجر حفظها. `null` = استعمل عملة المنتج، وبعدها الجنيه. */
-  currency?: string | null;
+  currency?: string | Money | null;
   id?: string;
   viewAllHref?: string;
   viewAllLabel?: string;
@@ -113,7 +114,7 @@ export function Shelf({
                 <div className="st-tile-body">
                   <strong className="st-tile-name st-display">{product.name}</strong>
                   {product.collection ? <span className="st-tile-sub">{product.collection}</span> : null}
-                  <span className="st-tile-price st-num">{shown === null ? "السعر مش متحدد" : egp(shown, shopCurrency(currency, product.currency))}</span>
+                  <span className="st-tile-price st-num">{shown === null ? "السعر مش متحدد" : egp(shown, shopMoney(currency, product.currency))}</span>
                   {typeof product.rating === "number" && product.rating > 0 ? (
                     <span className="st-tile-rating st-num">
                       <span className="st-tile-rating-value">{product.rating.toFixed(1)}</span>

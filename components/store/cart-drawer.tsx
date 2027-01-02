@@ -18,6 +18,7 @@ import type { StoreTheme } from "../../lib/store/themes";
 import { normalizeCart, priceCart, type CartLine } from "../../lib/store/cart";
 import { storePath } from "../../lib/store/slice";
 import { egp } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { buttonStyle } from "./shell";
 
 type CatalogItem = { id: string; name: string; price: number | null; sale_price: number | null; displayed_price: number | null; image: string | null; stock_state: "sold_out" | "low" | "in" };
@@ -48,7 +49,7 @@ function unitPrice(item: CatalogItem): number | null {
   return item.displayed_price ?? item.sale_price ?? item.price;
 }
 
-export function CartDrawer({ slug, theme, currency }: { slug: string; theme: StoreTheme; currency?: string | null }) {
+export function CartDrawer({ slug, theme, currency }: { slug: string; theme: StoreTheme; /** عملة العرض: كود، أو كود + سعر صرف. */ currency?: string | Money | null }) {
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [catalog, setCatalog] = useState<Record<string, CatalogItem> | null>(null);

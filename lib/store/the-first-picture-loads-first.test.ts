@@ -41,7 +41,8 @@ describe("أول صورة في الصفحة", () => {
 
   it("قرايات الصفحة بتبدأ مع بعض، مش واحدة ورا التانية", () => {
     // Six independent reads: currency, catalogue, sold counts, groups, motion, pixels.
-    const wait = /const \[shopCurrencyCode, products(?:, sold)?, groups, motion, pixels(?:, options)?\] = await Promise\.all\(\[/.exec(page);
+    // «العملة» بقت `pricing` (العملة + قايمة التبديل) في نفس `Promise.all` — قراية واحدة لصف المتجر.
+    const wait = /const \[(?:shopCurrencyCode|pricing), products(?:, sold)?, groups, motion, pixels(?:, options)?\] = await Promise\.all\(\[/.exec(page);
     expect(wait).not.toBeNull();
     // ولا واحدة منهم لسه بتستنى التانية في سطر لوحده.
     expect(page).not.toMatch(/await storeCurrency\(slug\)/);

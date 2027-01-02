@@ -13,7 +13,8 @@ describe("الفوتر بيسمّي العملة", () => {
   it("كل مكان بيرندر الفوتر بيبعت العملة", () => {
     expect(frame).toContain("currency={(await storeOptions(slug)).currency}");
     // الصفحة الرئيسية بتقرا الإعدادات مرة واحدة جوه `Promise.all` وبتسلّم عملتها للفوتر.
-    expect(home).toContain("currency={options.currency}");
+    // الصفحة الرئيسية بتبعت عملة العرض (كود + سعر الصرف) للفوتر — الجملة بتقول السعر اللي الأرقام بيه.
+    expect(home).toContain("currency={shopMoney}");
     // ومفيش مكان تاني بيرندر الفوتر من غيرها.
     const renders = [frame, home].join("\n").match(/<StoreFooter[^>]*>/g) ?? [];
     expect(renders.length).toBeGreaterThan(0);

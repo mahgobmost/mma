@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import type { OfferPopup, PopupPage, PopupPlace } from "../../lib/store/offer-popup";
 import { popupButtonColor, popupButtonLabel, popupDue, popupFrame, popupPlace, popupValueLabel } from "../../lib/store/offer-popup";
+import { moneyCode, type Money } from "../../lib/store/currency";
 import { POPUP_GAP_MS, whenIntroDone } from "../../lib/store/intro-timing";
 
 export function OfferPopupCard({
@@ -25,7 +26,7 @@ export function OfferPopupCard({
   slug: string;
   popup: OfferPopup;
   theme: StoreTheme;
-  currency?: string | null;
+  currency?: string | Money | null;
   /** الصفحة اللي العرض بيتعرض عليها — `popup.pages` بيقرر. */
   page?: Exclude<PopupPage, "all">;
 }) {
@@ -115,7 +116,7 @@ export function OfferPopupCard({
   }, [open]);
 
   if (!open) return null;
-  const value = popupValueLabel(popup, currency ?? "ج.م");
+  const value = popupValueLabel(popup, moneyCode(currency ?? "ج.م"));
   const place = popupPlace(popup);
   const frame = popupFrame(place, popup.style) as { wrap: React.CSSProperties; card: React.CSSProperties };
   const motion = popup.motion === "slide" ? "st-offer-slide" : popup.motion === "scale" ? "st-offer-scale" : "st-offer-fade";

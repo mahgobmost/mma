@@ -32,7 +32,8 @@ describe("اختيار الخيار", () => {
 describe("نصوص الشاشة", () => {
   it("«شوفت قبل كده» بيكتب العملة زي باقي الشاشة، مش كودها", () => {
     const recent = read("components/store/recently-viewed.tsx");
-    expect(recent).toContain("egp(row.price, row.currency)");
+    // السعر بيتكتب بعملة العرض اللي الصفحة بتبعتها (كود + سعر صرف)، والكود المخزّن في المتصفح بديل.
+    expect(recent).toContain("egp(row.price, displayMoney ?? row.currency)");
     expect(recent).not.toContain("${row.currency}");
   });
 

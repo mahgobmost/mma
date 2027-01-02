@@ -43,7 +43,8 @@ describe("الزرار بيستخدم الجسم ده، ومفيش صفر مخت
   it("add-to-cart مابيقولش `unit ?? 0`", () => {
     const source = read("components/store/add-to-cart.tsx");
     expect(source).not.toContain("unit ?? 0");
-    expect(source).toContain("addToCartData({ productId, unit, currency })");
+    // الحدث بياخد كود العملة اللي الفلوس بتتدفع بيها، مش عملة العرض اللي الزائر بدّل لها.
+    expect(source).toContain("addToCartData({ productId, unit, currency: moneyCode(currency) })");
   });
 
   it("نفس الجسم بيروح لـMeta ولـTikTok — مش جسمين", () => {

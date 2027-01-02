@@ -13,6 +13,7 @@ import { storeMeta, storeDescription, withBrand } from "../../metadata";
 import { storePath } from "../../../../lib/store/slice";
 import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
+import { displayFor } from "../../pixels";
 import { egp } from "../../../../lib/store/money";
 import { STATUS_LABELS } from "../../../../lib/cod/lifecycle";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
@@ -38,6 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function MyOrdersPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ phone?: string }> }) {
   const { slug } = await params;
+  // عملة العرض اللي الزائر اختارها بسعر صرف التاجر — الإجمالي المعروض مش رقم مخزّن.
   const { phone: phoneRaw, asked: askedRaw } = await searchParams as { phone?: string; asked?: string };
   const phone = (phoneRaw ?? "").replace(/[\s-]/g, "");
   const valid = /^0?1[0-9]{9}$/.test(phone);
@@ -50,6 +52,7 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
   const refusal = !asked || valid ? "" : phone ? "الرقم مش مظبوط — اكتب 11 رقم يبدأوا بـ 01." : "اكتب رقم الموبايل اللي طلبت بيه.";
   const store = await storePage(slug);
   if (!store) return notFound();
+  const money = (await displayFor(store.body?.options)).money;
   const { theme, brand } = store;
 
   // The same number written four ways is the same customer, so the four spellings are asked for as
@@ -155,7 +158,7 @@ export default async function MyOrdersPage({ params, searchParams }: { params: P
                 <span style={{ fontSize: 13, color: theme.ink, fontWeight: 700 }}>{STATUS_LABELS[order.status as keyof typeof STATUS_LABELS] ?? "قيد المتابعة"}</span>
                 {order.bundle ? <span style={{ fontSize: 13, color: theme.muted, lineHeight: 1.8 }}>{order.bundle}</span> : null}
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 13, color: theme.muted }}>{order.governorate ?? ""}{order.total === null ? "" : ` · ${egp(order.total)}`}</span>
+                  <span style={{ fontSize: 13, color: theme.muted }}>{order.governorate ?? ""}{order.total === null ? "" : ` · ${egp(order.total, money)}`}</span>
                   <Link href={storePath(slug, "track")} style={{ fontSize: 13, fontWeight: 700, color: theme.accent, textDecoration: "none" }}>
                     تتبّع الطلب
                   </Link>

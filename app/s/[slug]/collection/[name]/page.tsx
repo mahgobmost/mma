@@ -12,6 +12,7 @@ import { storeMeta, storeDescription, withBrand } from "../../../metadata";
 import { storePath } from "../../../../../lib/store/slice";
 import { sectionPad } from "../../../../../lib/store/themes";
 import { storePage } from "../../../../../lib/store/page";
+import { displayFor } from "../../../pixels";
 import { egp, shownPrice } from "../../../../../lib/store/money";
 import { StoreFrame, StorePageTitle } from "../../../../../components/store/frame";
 import { ProductImage } from "../../../../../components/store/product-image";
@@ -44,11 +45,13 @@ export default async function CollectionPage({
   searchParams: Promise<{ sort?: string; theme?: string }>;
 }) {
   const { slug, name } = await params;
+  // عملة العرض اللي الزائر اختارها بسعر صرف التاجر.
   const { sort: sortRaw, theme: previewTheme } = await searchParams;
   const sort = SORTS.some((entry) => entry.key === sortRaw) ? String(sortRaw) : "name";
   const collection = decodeURIComponent(name).trim();
   const store = await storePage(slug, previewTheme ?? null);
   if (!store) return notFound();
+  const money = (await displayFor(store.body?.options)).money;
   // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
   // that instead of «مفيش حاجة هنا».
   if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
@@ -190,7 +193,7 @@ export default async function CollectionPage({
             <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
-              <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>
+              <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), money)}</span>
               {(() => {
                 const left = stockOf.get(product.id);
                 if (left === undefined) return null;

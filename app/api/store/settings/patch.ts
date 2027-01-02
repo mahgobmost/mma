@@ -4,7 +4,8 @@
 // (`landing_pages.body.options`), and both are refused by name when they are wrong: a pixel with a typo
 // silently stops the shop's ads being measured, and the merchant has no way to see that.
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
-import { isValidCurrency } from "@/lib/store/store-options";
+import { currencyRatesFromFields, isValidCurrency } from "@/lib/store/store-options";
+import { MAX_ABANDONED_AFTER_MINUTES, MIN_ABANDONED_AFTER_MINUTES } from "@/lib/store/cart-status";
 import { qtySettingProblem } from "@/lib/store/qty-limits";
 
 export type SettingsPatch =
@@ -42,6 +43,39 @@ export function settingsPatch(input: Record<string, unknown>): SettingsPatch {
       return { ok: false, field: "currency", value: currency, reason: "عملة من القايمة (EGP، SAR، AED …)" };
     }
     options.currency = code;
+  }
+
+  // أسعار الصرف اللي الزائر بيبدّل بيها: رقم ثابت بيكتبه التاجر، وبيتحوّل بيه العرض بس. الخانة الفاضية
+  // معناها العملة مش معروضة، والقايمة الفاضية بتشيل التبديل كله (السلوك القديم بالحرف).
+  const rates = input.currencyRates;
+  if (rates !== undefined) {
+    const parsed = currencyRatesFromFields(rates);
+    if (!parsed.ok) return { ok: false, field: parsed.field, value: rates, reason: parsed.reason };
+    options.currencyRates = parsed.rates;
+  }
+
+  // مهلة «متروكة»: بعد كام دقيقة من آخر زيارة السلة تتحسب متروكة. الفاضي بيرجّع الافتراضي (٣٠)،
+  // والرقم بره الحدود بيترفض بالاسم — مهلة ٠ بتعلّم كل سلة متروكة، و٠٠٠٠ مهلة مابتعلّمش حاجة.
+  const carts = input.carts;
+  if (carts !== undefined) {
+    if (!carts || typeof carts !== "object" || Array.isArray(carts)) {
+      return { ok: false, field: "carts", value: carts, reason: "كائن فيه abandonedAfterMinutes" };
+    }
+    const raw = (carts as { abandonedAfterMinutes?: unknown }).abandonedAfterMinutes;
+    if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
+      options.carts = {};
+    } else {
+      const minutes = typeof raw === "number" ? raw : Number(String(raw).trim());
+      if (!Number.isFinite(minutes) || !Number.isInteger(minutes) || minutes < MIN_ABANDONED_AFTER_MINUTES || minutes > MAX_ABANDONED_AFTER_MINUTES) {
+        return {
+          ok: false,
+          field: "carts.abandonedAfterMinutes",
+          value: raw,
+          reason: `عدد دقايق من ${MIN_ABANDONED_AFTER_MINUTES} لـ${MAX_ABANDONED_AFTER_MINUTES} — أو سيبها فاضية للافتراضي`,
+        };
+      }
+      options.carts = { abandonedAfterMinutes: minutes };
+    }
   }
 
   const pixels = input.pixels;

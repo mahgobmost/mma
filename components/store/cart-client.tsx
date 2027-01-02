@@ -25,6 +25,7 @@ import { shownPrice } from "../../lib/store/money";
 import { buttonStyle } from "./shell";
 import { roundMoney } from "../../lib/money/round";
 import { egp } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { flatShippingLine } from "../../lib/store/shipping-rates";
 
 type Product = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; image_url: string | null; collection?: string | null; currency?: string | null; stock?: number | null };
@@ -47,7 +48,7 @@ type Placed = { orderId: string | null; number: string | null; total: number | n
 // printed whole pounds with «ج.م» typed into the component: a 349.75 line read as 350, and a shop selling
 // in riyals showed pounds over its own prices. Then it printed the raw code — «2,890 EGP» in a bag whose
 // every other screen said «2,890 ج.م», the same price in two alphabets inside one session.
-const money = (value: number, currency = "EGP") => egp(roundMoney(value), currency);
+const money = (value: number, currency: string | Money = "EGP") => egp(roundMoney(value), currency);
 
 /**
  * Whether the bag's own card is on screen.
@@ -82,7 +83,7 @@ export function confirmReady(lineCount: number, hasQuote: boolean): boolean {
 // العميل بيقراه كسعر، مش كنقص في البيانات.
 export type ConfirmLine = { name: string; qty: number; unit: number | null };
 
-export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[]; currency: string; theme: StoreTheme }) {
+export function ConfirmLines({ items, currency, theme }: { items: ConfirmLine[]; currency: string | Money; theme: StoreTheme }) {
   if (!items.length) return null;
   return (
     <div data-cart-confirm-lines style={{ display: "grid", gap: 6, borderBottom: `1px solid ${theme.line}`, paddingBottom: 8, marginBottom: 2 }}>
@@ -158,6 +159,8 @@ export default function CartClient({
   rates,
   variantsByProduct = {},
   loadFailed: catalogueFailed = false,
+  currency = "EGP",
+  baseCurrency,
 }: {
   slug: string;
   theme: StoreTheme;
@@ -166,10 +169,18 @@ export default function CartClient({
   variantsByProduct?: Record<string, Variant[]>;
   /** The catalogue could not be read. The bag is not empty — nobody knows what is in it. */
   loadFailed?: boolean;
+  /**
+   * عملة العرض اللي الأرقام بتتكتب بيها: كود، أو كود + سعر صرف لما الزائر يبدّل.
+   *
+   * دي عرض بس. الأوردر بيتسجل بالجنيه، والسيرفر بيسعّره من صف المنتج — رقم الشاشة مش داخل في أي حساب.
+   */
+  currency?: string | Money;
+  /** عملة الفلوس اللي بتتدفع فعلاً — البيكسل بيبلّغ بيها، مش بعملة العرض. */
+  baseCurrency?: string;
 }) {
   const key = `mma-cart:${slug}`;
   // The currency the shop sells in. A shop with no product read yet falls back to the storefront's own.
-  const currency = products.find((product) => product.currency)?.currency ?? "EGP";
+  const charged = baseCurrency ?? products.find((product) => product.currency)?.currency ?? "EGP";
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
   // The bag can hold a product the page did not read: the storefront reads a window of the catalogue,
@@ -436,7 +447,7 @@ export default function CartClient({
       // منتج مش متسعّر مش صفر: الحدث بيروح من غير `value` بدل ما يعلّم المنصة إن السلة قيمتها صفر.
       trackPixel(
         "AddToCart",
-        value === null ? { currency, num_items: after - before, content_type: "product" } : { currency, value, num_items: after - before, content_type: "product" },
+        value === null ? { currency: charged, num_items: after - before, content_type: "product" } : { currency: charged, value, num_items: after - before, content_type: "product" },
       );
     }
     setLines(next);
@@ -459,9 +470,11 @@ export default function CartClient({
     // the tab was invisible, because the only beacon was a quantity button or a typed phone number. The
     // cart screen reading its own storage is the moment the shop can first see what she is holding.
     if (!ready || lines.length === 0) return;
-    const timer = setTimeout(() => saveCart(slug, lines, phone), 700);
+    // `step >= 2` = العميلة على «بياناتك» أو «التأكيد»: بدأت الدفع فعلاً. الخبر بيتبعت مع نفس الحفظ،
+    // والقاعدة بتحتفظ بأول لحظة بس.
+    const timer = setTimeout(() => saveCart(slug, lines, phone, step >= 2), 700);
     return () => clearTimeout(timer);
-  }, [phone, lines, ready, slug]);
+  }, [phone, lines, ready, slug, step]);
   const byId = useMemo(() => Object.fromEntries(mergeById(products, readProducts).map((row) => [row.id, row])), [products, readProducts]);
   // «Add it»: products from the same group as something already in the bag. The catalogue is the
   // source — nothing recommended that the shop does not sell, and nothing already in the cart.
@@ -531,7 +544,7 @@ export default function CartClient({
     // المزايدة عليه.
     trackPixel(
       "InitiateCheckout",
-      cartValue === null ? { num_items: count, currency } : { value: roundMoney(cartValue), num_items: count, currency },
+      cartValue === null ? { num_items: count, currency: charged } : { value: roundMoney(cartValue), num_items: count, currency: charged },
     );
   }, [ready, priced.length, cartValue, count]);
   // Every governorate the shop delivers to, not only the ones carrying a price. A place that vanished
@@ -633,7 +646,7 @@ export default function CartClient({
   if (placed) {
     return (
       <div style={{ ...card, display: "grid", gap: 12, textAlign: "center", padding: 28 }} data-cart-placed>
-        <PixelEvent event="Purchase" data={{ value: placed.total, currency, num_items: count, content_ids: priced.map((line) => line.productId) }} />
+        <PixelEvent event="Purchase" data={{ value: placed.total, currency: charged, num_items: count, content_ids: priced.map((line) => line.productId) }} />
         <strong style={{ fontSize: 22, color: theme.ink }}>وصلنا أوردرك</strong>
         <span style={{ color: theme.muted, lineHeight: theme.body.line }}>
           {placed.number ? `رقم الأوردر ${placed.number} · ` : ""}الإجمالي {placed.total === null ? "مش مقاس" : money(placed.total, currency)} · الدفع عند الاستلام. هنكلّمك على الرقم اللي سبتيه قبل الشحن.
@@ -746,7 +759,7 @@ export default function CartClient({
           key={added}
           event="AddToCart"
           data={{
-            currency,
+            currency: charged,
             num_items: priced.reduce((sum, line) => sum + line.qty, 0),
           }}
         />

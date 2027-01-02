@@ -11,6 +11,7 @@ import { collectionsFor } from "../../collections";
 import { storePath } from "../../../../lib/store/slice";
 import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
+import { displayFor } from "../../pixels";
 import { Eyebrow, TrustBadges } from "../../../../components/store/shell";
 import { StoreFrame } from "../../../../components/store/frame";
 import { StorePixels } from "../../../../components/store/pixels";
@@ -48,6 +49,8 @@ export default async function CartPage({
   // carries a copy taken at publish time, and a shop that was never republished answered «not shipped»
   // for every governorate the merchant had already priced.
   const rates = await liveRates(publicReader(), store.workspace_id, store.body.options?.shipping ?? null);
+  // عملة العرض اللي الزائر اختارها (بسعر صرف التاجر)، وعملة الفلوس اللي بتتدفع فعلاً.
+  const pricing = await displayFor(store.body?.options);
   const { theme, brand } = store;
   const sb = publicReader();
 
@@ -103,7 +106,7 @@ export default async function CartPage({
             كمّل تسوق
           </Link>
         </div>
-        <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
+        <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} currency={pricing.money} baseCurrency={pricing.choices[0]?.code} />
         <TrustBadges theme={theme} returnsDays={store.body?.options?.returnsDays ?? null} />
       </div>
     </StoreFrame>

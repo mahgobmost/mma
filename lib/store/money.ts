@@ -6,6 +6,7 @@
 // the pound is written EGP on every screen: the hero, the cards, the product page, the cart and the
 // checkout all call this one function, so a price cannot be written two ways in the same shop.
 import { money } from "../money/format";
+import { convertFromEgp, isMoney, type Money } from "./currency";
 
 const NBSP = "\u00A0";
 
@@ -22,16 +23,20 @@ const SYMBOLS: Record<string, string> = {
   JOD: "د.أ",
 };
 
-export function egp(value: number | null | undefined, currency = "EGP"): string {
-  const raw = (currency ?? "").trim();
+export function egp(value: number | null | undefined, currency: string | Money | null | undefined = "EGP"): string {
+  // عملة بسعر صرف: الرقم بيتحوّل الأول، وبعدها بيتكتب بعملته. التحويل للعرض بس — اللي بيتخزّن في
+  // الأوردر جنيه، والسيرفر بيسعّر من صف المنتج مش من رقم المتصفح.
+  const amount = typeof value === "number" && Number.isFinite(value) ? value : null;
+  const shown = isMoney(currency) && amount !== null ? convertFromEgp(amount, currency) : amount;
+  const raw = isMoney(currency) ? currency.code : (currency ?? "").trim();
   const code = raw.toUpperCase();
   // The pound is one shape across the whole product, so it goes through the one formatter. Any other
   // currency keeps its own label: the shop may sell in dollars, and pretending it does not would be a
   // worse lie than a second format.
-  if (!raw || code === "EGP" || raw === "ج.م") return money(value);
-  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  if (!raw || code === "EGP" || raw === "ج.م") return money(shown);
+  if (shown === null || shown === undefined || !Number.isFinite(shown)) return "—";
   const label = SYMBOLS[code] ?? SYMBOLS[raw] ?? raw;
-  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}${NBSP}${label}`;
+  return `${shown.toLocaleString("en-US", { maximumFractionDigits: 2 })}${NBSP}${label}`;
 }
 
 /** A product row's two prices: what the shop sells it for, and what it crossed out. */
@@ -75,6 +80,19 @@ export function shopCurrency(saved: string | null | undefined, productCurrency?:
   return pick(saved) || pick(productCurrency) || "EGP";
 }
 
+/**
+ * نفس الاختيار، ومعاه سعر الصرف لما يكون فيه.
+ *
+ * الكومبوننتس كانت بتاخد كود العملة (`shopCurrency`) وبعدها بتنادي `egp` بالكود — فالسعر بالدولار
+ * كان رقم الجنيه نفسه وعليه علامة $. دلوقتي الصفحة بتبعت `Money` (كود + سعر)، و`egp` بتحوّل. الكود
+ * لوحده لسه مقبول: متجر من غير سعر صرف بيتصرف زي الأول بالحرف.
+ */
+export function shopMoney(saved: string | Money | null | undefined, productCurrency?: string | Money | null): Money {
+  if (isMoney(saved)) return saved;
+  if (isMoney(productCurrency)) return productCurrency;
+  return { code: shopCurrency(typeof saved === "string" ? saved : null, typeof productCurrency === "string" ? productCurrency : null), rate: 1 };
+}
+
 const CURRENCY_NAMES: Record<string, string> = {
   EGP: "الجنيه المصري",
   USD: "الدولار الأمريكي",
@@ -91,8 +109,14 @@ const CURRENCY_NAMES: Record<string, string> = {
  * «الأسعار بالجنيه المصري» كانت نصًا ثابتًا في الفوتر: التاجر يحوّل المتجر لدولار، والكروت تعرض «$»،
  * والفوتر يقول للعميل إن الأسعار بالجنيه. الجملة دي كذب صريح على العميل، وأسوأ من مفيش جملة.
  */
-export function currencyNote(currency?: string | null): string {
-  const code = (typeof currency === "string" ? currency : "").trim().toUpperCase();
+export function currencyNote(currency?: string | Money | null): string {
+  // عملة مسعّرة: الجملة بتقول السعر اللي الأرقام متحوّلة بيه، عشان العميلة تقدر تتأكد من الرقم بنفسها
+  // بدل ما تاخده على الثقة. من غير سعر، الجملة زي ما كانت.
+  if (isMoney(currency) && currency.rate !== 1 && currency.code !== "EGP") {
+    const name = CURRENCY_NAMES[currency.code] ?? currency.code;
+    return `الأسعار ب${name} — الواحد = ${money(currency.rate)}`;
+  }
+  const code = (typeof currency === "string" ? currency : isMoney(currency) ? currency.code : "").trim().toUpperCase();
   const name = CURRENCY_NAMES[code] ?? "";
   if (!name) return `الأسعار بعملة ${code || "غير محددة"}`;
   return `الأسعار ب${name}`;

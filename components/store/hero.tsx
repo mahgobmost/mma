@@ -9,14 +9,15 @@ import type { StoreTheme } from "../../lib/store/themes";
 import { sectionSpaceStyle } from "../../lib/store/section-space";
 import { withAlpha } from "../../lib/store/themes";
 import { Eyebrow, TrustBadges } from "./shell";
-import { egp, shopCurrency } from "../../lib/store/money";
+import { egp, shopMoney } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { heroSources } from "../../lib/store/hero-image";
 
 export type HeroProduct = {
   id: string;
   name: string;
   image_url: string | null;
-  currency?: string | null;
+  currency?: string | Money | null;
   /** نسخة ٨٠٠px من نفس الصورة، لو الرفع خزّنها. غيابها معناه إن الهيرو بينزّل الأصل بس. */
   image_800_url?: string | null;
 };
@@ -62,14 +63,14 @@ function Photo({ product, theme, ratio, maxHeight, priority = false }: { product
   );
 }
 
-export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null, currency: shopCurrencyCode = null, cta = null }: HeroProps & { currency?: string | null }) {
+export function StoreHero({ brand, headline, theme, products, line, eyebrow, fromPrice = null, currency: shopCurrencyCode = null, cta = null }: HeroProps & { currency?: string | Money | null }) {
   const title = headline ?? brand;
   const ctaLabel = typeof cta === "string" && cta.trim() ? cta.trim() : null;
   // One formatter for the whole shop: the banner asks `money` for the price the way the cart and the
   // product page do. No price, no line — never «من 0», never a number we made up.
   // عملة المتجر من الإعداد الأول، وعملة المنتج بديل — مش العكس. الهيرو كان بياخد عملة أول منتج بس،
   // فالمتجر بالدولار يطلع هيرو «ج.م» وكروت «$» في نفس الصفحة.
-  const currency = shopCurrency(shopCurrencyCode, products.find((product) => product.currency)?.currency ?? null);
+  const currency = shopMoney(shopCurrencyCode, products.find((product) => product.currency)?.currency ?? null);
   const from = typeof fromPrice === "number" && Number.isFinite(fromPrice) && fromPrice > 0 ? fromPrice : null;
   const priceLine = from === null ? null : (
     <span data-hero-from style={{ display: "inline-flex", alignItems: "baseline", gap: 6, marginTop: 10, fontFamily: theme.fontDisplay, fontSize: "clamp(15px, 1.6vw, 18px)", fontWeight: 700, letterSpacing: "-0.01em" }}>

@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { StoreMenuLink } from "../../lib/store/menu";
 import { currencyNote } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { type StoreTheme } from "../../lib/store/themes";
 import { sectionSpaceStyle } from "../../lib/store/section-space";
 import { POLICY_KEYS, policyTitle } from "../../lib/store/policies";
@@ -16,15 +17,15 @@ import StoreHeaderBar from "./header-client";
 import { whatsappHref } from "./whatsapp";
 import { returnsPromise } from "./promises";
 
-export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; collectionTiles?: Array<{ name: string; image: string | null }>; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; announce?: string | null }) {
+export function StoreHeader(props: { slug: string; brand: string; theme: StoreTheme; cartCount?: number; hasContact?: boolean; collections?: string[]; collectionTiles?: Array<{ name: string; image: string | null }>; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; announce?: string | null; currencies?: Money[]; currency?: Money }) {
   // One bar, one place: the client component owns the sticky behaviour, the bag count and the drawer.
   // The menu arrives from the page that read the store, so the header holds no reader and no page can
   // end up with a different header from its neighbours.
   const menu = props.menu ?? [];
-  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} collectionTiles={props.collectionTiles} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} announce={props.announce} />;
+  return <StoreHeaderBar slug={props.slug} brand={props.brand} theme={props.theme} hasContact={props.hasContact} collections={props.collections} collectionTiles={props.collectionTiles} menu={menu} whatsapp={props.whatsapp} returnsDays={props.returnsDays} announce={props.announce} currencies={props.currencies} currency={props.currency} />;
 }
 
-export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null, currency = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; /** عملة المتجر: جملة الفوتر بتتبني منها، مش نص ثابت. */ currency?: string | null }) {
+export function StoreFooter({ slug, brand, theme, hasContact = true, menu = [], whatsapp = null, returnsDays = null, currency = null }: { slug: string; brand: string; theme: StoreTheme; hasContact?: boolean; menu?: StoreMenuLink[]; whatsapp?: string | null; returnsDays?: number | string | null; /** عملة المتجر: جملة الفوتر بتتبني منها، مش نص ثابت. */ currency?: string | Money | null }) {
   // The reference shop's footer: two columns of short link groups over a quiet bottom bar. The groups
   // are the shop's own pages — nothing is invented to fill a column, and a page the shop does not have
   // is not listed.

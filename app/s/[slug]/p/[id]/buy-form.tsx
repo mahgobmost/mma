@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { egp } from "../../../../../lib/store/money";
 import { lowestVariantPrice, pickVariant, usePickedVariant } from "@/components/store/variant-pick";
 import { saveCart } from "../../../../../lib/store/cart-capture";
+import type { Money } from "../../../../../lib/store/currency";
 import { MOBILE_HINT } from "../../../../../lib/orders/blocklist";
 import { BUY_REFUSALS, buyFormCheck } from "../../../../../lib/orders/buy-form-check";
 import { isEgyptMobile, normalizePhone } from "../../../../../lib/orders/phone";
@@ -33,7 +34,7 @@ export default function BuyForm({
   productId: string;
   productName: string;
   price: number | null;
-  currency: string;
+  currency: string | Money;
   governorates: string[];
   /** What each governorate actually costs. A place with no rate is shown and refused, never hidden. */
   rates: Record<string, number>;

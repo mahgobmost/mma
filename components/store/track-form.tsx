@@ -6,6 +6,7 @@
 "use client";
 
 import { egp } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { storeDate } from "../../lib/store/dates";
 import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
@@ -25,7 +26,7 @@ type Result =
       governorate: string | null;
     };
 
-export function TrackForm({ slug, theme, currency = null }: { slug: string; theme: StoreTheme; /** عملة المتجر: الإجمالي بيتكتب بعملة المتجر، مش بالجنيه دايمًا. */ currency?: string | null }) {
+export function TrackForm({ slug, theme, currency = null }: { slug: string; theme: StoreTheme; /** عملة المتجر: الإجمالي بيتكتب بعملة المتجر، مش بالجنيه دايمًا. */ currency?: string | Money | null }) {
   const [number, setNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<Result>({ kind: "idle" });

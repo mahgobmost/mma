@@ -15,11 +15,12 @@ import { egp } from "../../lib/store/money";
 import { trackPixel } from "../../lib/store/track";
 import { addToCartData } from "./pixel-payload";
 import { saveCart } from "../../lib/store/cart-capture";
+import { moneyCode, type Money } from "../../lib/store/currency";
 import { addBlocked } from "../../lib/store/can-add";
 
 export type VariantChoice = { id: string; label: string; price: number | null; stock: number | null };
 
-export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null, currency = "EGP", stock = null }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null; /** The shop's own currency: a shop selling in dollars must not report EGP. */ currency?: string; /** What the shop counted. Null means it does not count stock for this product. */ stock?: number | null }) {
+export default function AddToCart({ slug, productId, theme, variants = [], basePrice = null, currency = "EGP", stock = null }: { slug: string; productId: string; theme: StoreTheme; variants?: VariantChoice[]; basePrice?: number | null; /** عملة العرض: كود، أو كود + سعر صرف لما الزائر يبدّل. */ currency?: string | Money; /** What the shop counted. Null means it does not count stock for this product. */ stock?: number | null }) {
   const key = `mma-cart:${slug}`;
   const [count, setCount] = useState(0);
   // A product sold in sizes is not bought until a size is chosen: adding «the product» would leave the
@@ -75,7 +76,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     // No price recorded means no `value` at all: `value: 0` is a claim that the shop sells for nothing,
     // and the campaign is optimised on it. The rest of the store already did this; this button was the
     // one place that did not.
-    trackPixel("AddToCart", addToCartData({ productId, unit, currency }));
+    trackPixel("AddToCart", addToCartData({ productId, unit, currency: moneyCode(currency) }));
     // نفس اللي «أضف بسرعة» بيعمله: الدرج بيفتح على الإضافة، فالزائر بيشوف الإجمالي على طول.
     window.dispatchEvent(new Event("mma-open-cart"));
   };

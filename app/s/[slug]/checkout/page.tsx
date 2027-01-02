@@ -16,7 +16,7 @@ import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../components/store/shell";
 import { StorePixels } from "../../../../components/store/pixels";
-import { storeCurrency, storePixels } from "../../pixels";
+import { displayFor, storePixels } from "../../pixels";
 import CartClient from "../../../../components/store/cart-client";
 import { PixelEvent } from "../../../../components/store/pixel-event";
 
@@ -59,8 +59,8 @@ export default async function CheckoutPage({
   // The number the merchant published for her shop; no number, no button.
   const whatsapp = store.body?.options?.contact?.whatsapp ?? null;
   const sb = publicReader();
-  // عملة المتجر: الفوتر والشحن بيقروا منها، مش من نص ثابت.
-  const shopCurrencyCode = await storeCurrency(slug);
+  // عملة العرض (اختيار الزائر بسعر صرف التاجر) وعملة الفلوس اللي بتتدفع فعلاً.
+  const pricing = await displayFor(store.body?.options);
 
   const products = await sb
     .from("store_products")
@@ -83,7 +83,7 @@ export default async function CheckoutPage({
 
   return (
     <div className="st-page" dir="rtl" lang="ar" style={{ background: theme.paper, color: theme.ink, fontFamily: theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} collections={await collectionsFor(store.workspace_id)} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currencies={pricing.choices} currency={pricing.money} />
       <PixelEvent event="InitiateCheckout" />
       <StorePixels pixels={await storePixels(slug)} />
       <style>{`.store-cart-main:has([data-cart-empty]){justify-content:center}`}</style>
@@ -101,11 +101,11 @@ export default async function CheckoutPage({
               </Link>
             </p>
           </div>
-          <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} />
+          <CartClient slug={slug} theme={theme} products={rows} rates={rates} variantsByProduct={variantsByProduct} loadFailed={Boolean(products.error)} currency={pricing.money} baseCurrency={pricing.choices[0]?.code} />
           <TrustBadges theme={theme} warranty={store.body?.options?.warranty ?? null} returnsDays={store.body?.options?.returnsDays ?? null} />
         </section>
       </main>
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopCurrencyCode} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={store.hasContact} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={pricing.money} />
     </div>
   );
 }

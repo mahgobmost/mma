@@ -11,7 +11,8 @@ const cart = readFileSync("components/store/cart-client.tsx", "utf8");
 
 describe("عملة السلة", () => {
   it("بتمشي على نفس formatter الستور", () => {
-    expect(cart).toMatch(/const money = \(value: number, currency = "EGP"\) => egp\(roundMoney\(value\), currency\)/);
+    // عملة العرض بقت كود أو كود + سعر صرف (`Money`)؛ التحويل جوه `egp()`، والصياغة لسه واحدة.
+    expect(cart).toMatch(/const money = \(value: number, currency: string \| Money = "EGP"\) => egp\(roundMoney\(value\), currency\)/);
     expect(cart).not.toMatch(/\}\s\$\{currency\}`/);
   });
 

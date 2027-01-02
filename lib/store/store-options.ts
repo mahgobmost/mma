@@ -32,19 +32,84 @@ export function isValidCurrency(value: string): boolean {
   return CURRENCIES.some((currency) => currency.code === value.trim().toUpperCase());
 }
 
-export type StoreOptions = { pixels: Pixels; currency: string };
+/** أقصى سعر صرف مقبول — حاجز ضد خانة اتكتب فيها رقم بالغلط (٥٠٠٠٠٠ بدل ٥٠). */
+export const MAX_RATE = 100000;
+
+/** أقصى عدد عملات بيعرضها المتجر: تبديل في الهيدر، مش منيو من ١٥ سطر. */
+export const MAX_CURRENCIES = 6;
+
+/** عملة مسعّرة: كود، وكام جنيه بيساوي الواحد منها. */
+export type CurrencyRate = { code: string; rate: number };
+
+/**
+ * أسعار الصرف زي ما صف الإعدادات بيحفظها (`landing_pages.body.options.currencyRates`).
+ *
+ * كل سطر بيتفحص لوحده: كود من القايمة، ورقم أكبر من صفر ومش لانهائي وبحد أقصى `MAX_RATE`. السطر الغلط
+ * بيتشال بدل ما يوقّف المتجر كله — تاجر كتب رقم بالغلط في خانة الدولار مايفقدش باقي العملات. الجنيه
+ * مابيتحفظش بسعر: سعره ١ بالتعريف، وكتابته في الجدول بتخلي رقمه قابل للتغيير بالغلط.
+ */
+export function parseCurrencyRates(raw: unknown): CurrencyRate[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CurrencyRate[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const row = entry as { code?: unknown; rate?: unknown };
+    const code = typeof row.code === "string" ? row.code.trim().toUpperCase() : "";
+    if (!code || code === "EGP" || !isValidCurrency(code)) continue;
+    if (out.some((seen) => seen.code === code)) continue;
+    const rate = typeof row.rate === "number" ? row.rate : Number(String(row.rate ?? "").trim());
+    if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_RATE) continue;
+    out.push({ code, rate: Math.round(rate * 10000) / 10000 });
+    if (out.length >= MAX_CURRENCIES) break;
+  }
+  return out;
+}
+
+/**
+ * أسعار الصرف زي ما الشاشة بتبعتها: خانات بكود العملة (`{ USD: "50", SAR: "13.3" }`).
+ *
+ * الخانة الفاضية معناها «العملة دي مش معروضة»، مش صفر: صفر معناه إن الواحد بيساوي صفر جنيه، وده سعر
+ * بيخلّي كل الأسعار مجانية. الرقم الغلط بيترفض بالاسم — تاجر كتب «٥٠ جنيه» في خانة الدولار لازم يعرف
+ * إن الخانة دي هي المشكلة، مش إن الحفظ فشل من غير سبب.
+ */
+export type RatesFromFields = { ok: true; rates: CurrencyRate[] } | { ok: false; field: string; reason: string };
+
+export function currencyRatesFromFields(fields: unknown): RatesFromFields {
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+    return { ok: false, field: "currencyRates", reason: "خانات أسعار الصرف لازم تكون كائن بكود العملة" };
+  }
+  const rates: CurrencyRate[] = [];
+  for (const [rawCode, rawValue] of Object.entries(fields as Record<string, unknown>)) {
+    const code = rawCode.trim().toUpperCase();
+    if (code === "EGP") continue;
+    if (!isValidCurrency(code)) return { ok: false, field: "currencyRates", reason: `«${rawCode}» مش عملة من القايمة` };
+    if (rawValue === null || rawValue === undefined || (typeof rawValue === "string" && rawValue.trim() === "")) continue;
+    const rate = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
+    if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_RATE) {
+      return { ok: false, field: `currencyRates.${code}`, reason: `${code}: سعر الصرف لازم يكون أكبر من صفر وأقل من ${MAX_RATE} — كام جنيه بيساوي الواحد` };
+    }
+    if (rates.some((row) => row.code === code)) return { ok: false, field: "currencyRates", reason: `${code} مكرر` };
+    rates.push({ code, rate: Math.round(rate * 10000) / 10000 });
+  }
+  if (rates.length > MAX_CURRENCIES) {
+    return { ok: false, field: "currencyRates", reason: `أقصى ${MAX_CURRENCIES} عملات — القايمة الطويلة مش تبديل` };
+  }
+  return { ok: true, rates };
+}
+
+export type StoreOptions = { pixels: Pixels; currency: string; /** عملات بسعر صرف بيكتبها التاجر؛ فاضية = مفيش تبديل. */ currencyRates?: CurrencyRate[] };
 
 /** What the storefront acts on. An unknown currency falls back to the pound, never to an empty string. */
 export function readStoreOptions(raw: unknown): StoreOptions {
-  const options = (raw ?? {}) as { pixels?: Pixels; currency?: unknown };
+  const options = (raw ?? {}) as { pixels?: Pixels; currency?: unknown; currencyRates?: unknown };
   const currency = typeof options.currency === "string" && isValidCurrency(options.currency) ? options.currency.trim().toUpperCase() : DEFAULT_CURRENCY;
-  return { pixels: cleanPixels(options.pixels), currency };
+  return { pixels: cleanPixels(options.pixels), currency, currencyRates: parseCurrencyRates(options.currencyRates) };
 }
 
-/** The body to write: everything the page already had, with these two fields replaced. */
+/** The body to write: everything the page already had, with these fields replaced. */
 export function mergeStoreOptions(body: Record<string, unknown> | null, next: StoreOptions): Record<string, unknown> {
   const current = (body ?? {}) as { options?: Record<string, unknown> };
-  const options = { ...(current.options ?? {}), pixels: next.pixels, currency: next.currency };
+  const options = { ...(current.options ?? {}), pixels: next.pixels, currency: next.currency, ...(next.currencyRates ? { currencyRates: next.currencyRates } : {}) };
   return { ...current, options };
 }
 

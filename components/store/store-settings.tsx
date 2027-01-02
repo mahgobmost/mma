@@ -13,7 +13,8 @@ import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { readReturnsDays } from "./promises";
 import { maintenanceKey, readMaintenance } from "@/lib/storefront/maintenance";
-import { CURRENCIES, DEFAULT_CURRENCY, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
+import { CURRENCIES, DEFAULT_CURRENCY, currencyRatesFromFields, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
+import { readCartsSettings } from "@/lib/store/cart-status";
 import { qtyFieldsFrom, qtySettingProblem } from "@/lib/store/qty-limits";
 
 /** What the settings screen's own save button calls: null when it saved, a reason when it did not. */
@@ -31,6 +32,11 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   const [gtag, setGtag] = useState("");
   const [gtm, setGtm] = useState("");
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
+  // أسعار الصرف: خانة لكل عملة، والفاضية معناها «مش معروضة». الرقم اللي هنا هو اللي بيحوّل السعر في
+  // المتجر — ثابت بيكتبه التاجر، مش سعر سوق بيتحرك لوحده.
+  const [rateFields, setRateFields] = useState<Record<string, string>>({});
+  // بعد كام دقيقة من آخر زيارة السلة تتحسب «متروكة». فاضية = الافتراضي (٣٠).
+  const [abandonedAfter, setAbandonedAfter] = useState("");
   // The returns window, in the merchant's hands: the storefront used to promise fourteen days for every
   // shop. Empty means the shop promises nothing about returns.
   const [returnsDays, setReturnsDays] = useState("");
@@ -56,6 +62,11 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     setGtag(options.pixels.gtag ?? "");
     setGtm(options.pixels.gtm ?? "");
     setCurrency(options.currency);
+    const fields: Record<string, string> = {};
+    for (const rate of options.currencyRates ?? []) fields[rate.code] = String(rate.rate);
+    setRateFields(fields);
+    const carts = readCartsSettings((row.body as { options?: unknown } | undefined)?.options);
+    setAbandonedAfter(carts === null ? "" : String(carts));
     setReturnsDays(readReturnsDays((row.body as { options?: unknown } | undefined)?.options));
     const qtyFields = qtyFieldsFrom((row.body as { options?: unknown } | undefined)?.options);
     setMinQty(qtyFields.min);
@@ -136,6 +147,14 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     const qtyProblem = qtySettingProblem(minValue, maxValue);
     if (qtyProblem) return `${qtyProblem.reason}.`;
     if (!isValidCurrency(currency)) return "اختار عملة المتجر من القايمة.";
+    // نفس الفحص اللي الراوت بيعمله، هنا الأول: التاجر مايفقدش تعديل البيكسل عشان خانة سعر مكتوبة غلط.
+    const rateCheck = currencyRatesFromFields(rateFields);
+    if (!rateCheck.ok) return `${rateCheck.reason}.`;
+    const minutesRaw = abandonedAfter.trim();
+    const minutes = minutesRaw === "" ? null : Number(minutesRaw);
+    if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 10080)) {
+      return "مهلة السلة المتروكة: عدد دقايق صحيح من 1 لـ10080 — أو سيبها فاضية للافتراضي (30).";
+    }
     try {
       // One write, through the server: the route merges the two values into the row the database already
       // holds (`save_store_options`). The screen used to read the body, merge in the browser and write the
@@ -151,6 +170,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           pageId,
           pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) },
           currency,
+          // الخانات كلها بتروح، والفاضية منها بتشيل العملة: الخانة اللي اتفرّغت مش «سيب القديم».
+          currencyRates: rateFields,
+          carts: { abandonedAfterMinutes: minutes },
           // Null is a value here: it takes the promise off the storefront. Omitted would keep the old one.
           returnsDays: returnsDays.trim() === "" ? null : Number(returnsDays.trim()),
           // The same rule: null takes the limit off the storefront, omitted would keep the old one.
@@ -163,7 +185,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
         return answer.message ?? "إعدادات المتجر ماتحفظتش — جرّب تاني.";
       }
       // What the database holds, not what was typed: the route reads the row back and answers with it.
-      const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency }).options;
+      const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency, currencyRates: rateCheck.rates }).options;
       // The two quantity boxes are the values just sent: the answer carries the pixels and the currency, and
       // the screen must not show a limit the row does not hold.
       setBody({ ...(body ?? {}), options: { ...(saved as Record<string, unknown>), minQty: minValue, maxQty: maxValue } });
@@ -239,6 +261,33 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           ) : null}
           <strong style={{ fontSize: "var(--text-13)", fontWeight: 700, color: "var(--text-secondary)", marginTop: 4 }}>المتجر</strong>
           <Select label="عملة المتجر" value={currency} onChange={setCurrency} options={CURRENCIES.map((row) => ({ value: row.code, label: `${row.label} (${row.code})` }))} help="البيكسل بيبعت القيمة بالعملة دي." />
+          {/* أسعار الصرف: رقم التاجر بيحوّل السعر للعرض بس. الأوردر بيتسجل بالجنيه، والسيرفر بيسعّره من
+              صف المنتج — الرقم اللي الزائر شايفه مش داخل في أي حساب فلوس. */}
+          <strong style={{ fontSize: "var(--text-13)", fontWeight: 700, color: "var(--text-secondary)", marginTop: 4 }}>أسعار الصرف للعرض</strong>
+          <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+            اكتب كام جنيه بيساوي الواحد من العملة، والزائر هيقدر يبدّل ويشوف الأسعار بالرقم ده. سيبها فاضية لو مش عايز تبديل —
+            ومهما الزائر بدّل، الأوردر بيتسجل بالجنيه.
+          </p>
+          <Input
+            label="السلة تتعلّم «متروكة» بعد (بالدقايق)"
+            value={abandonedAfter}
+            onChange={setAbandonedAfter}
+            placeholder="30"
+            inputMode="numeric"
+            help="بعد كام دقيقة من آخر زيارة تتحسب السلة متروكة في شاشة السلال. سيبها فاضية للافتراضي (30 دقيقة)."
+          />
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))" }}>
+            {CURRENCIES.filter((row) => row.code !== "EGP").map((row) => (
+              <Input
+                key={row.code}
+                label={`${row.label} (${row.code})`}
+                value={rateFields[row.code] ?? ""}
+                onChange={(next) => setRateFields((current) => ({ ...current, [row.code]: next }))}
+                placeholder="مش معروضة"
+                inputMode="numeric"
+              />
+            ))}
+          </div>
           {/* The returns window is the shop's own promise. Left empty, the storefront says nothing about
               returns: the template used to promise fourteen days for every shop, and the merchant never
               agreed to it. */}

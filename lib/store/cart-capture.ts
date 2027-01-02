@@ -27,12 +27,17 @@ export function cartToken(slug: string): string {
   }
 }
 
-export function saveCart(slug: string, lines: CartLine[], phone?: string): void {
+/**
+ * @param checkoutStarted العميلة وصلت لخطوة البيانات/الدفع. بتتبعت مرة (أول مرة)، والقاعدة بتحتفظ
+ *   بأول لحظة — الشاشة بتقول «متروكة» من وقت آخر زيارة، وده اللي بيفرّق سلة اتصفحت من سلة كانت هتتشتري.
+ */
+export function saveCart(slug: string, lines: CartLine[], phone?: string, checkoutStarted = false): void {
   if (!slug) return;
   const payload = {
     slug,
     token: cartToken(slug),
     lines: lines.map((line) => ({ productId: line.productId, variantId: line.variantId ?? null, qty: line.qty })),
+    ...(checkoutStarted ? { checkoutStarted: true } : {}),
     ...(phone && /^0?1[0-9]{9}$/.test(phone.replace(/[\s-]/g, "")) ? { phone: phone.replace(/[\s-]/g, "") } : {}),
   };
   void fetch("/api/store/cart", {

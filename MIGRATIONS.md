@@ -132,3 +132,15 @@ folder.
 invariant test fails on a gap), and they apply nothing. The work that used to sit at
 `0113`/`0136`/`0137` was applied to production as `0153`/`0154`/`0156`, and keeping both copies would
 apply the same change twice under two names.
+
+## 2027-01-02 — السلة المتروكة (بلا رقم: الباني بيخصصه)
+
+| الملف | بيعمل إيه | Rollback |
+|---|---|---|
+| `cart_checkout_started.sql` | `store_carts.checkout_started_at` (أول لحظة وصلت فيها العميلة لخطوة البيانات) + دالة `cart_checkout_started(p_token, p_workspace, p_store)` — security definer، مقيّدة بالمتجر المنشور والمساحة، وبتحتفظ بأول وقت بـ`coalesce` | `cart_checkout_started.rollback.sql` |
+
+ليه دالة جديدة مش بارامتر زيادة على `cart_update`: زيادة بارامتر بـ`default` بتعمل نسخة تانية من الدالة
+بنفس الاسم، ونداء الستة بارامترات بيبقى غامض (`function is not unique`). الستورفرنت القديم لسه بينادي
+`cart_update` بستة، فالدالة الجديدة بتضيف الحقيقة من غير ما تلمس العقد القديم.
+
+الملفان في نفس الدفعة، والرقم بيتحط وقت التطبيق.

@@ -12,6 +12,7 @@ import { storeMeta, storeDescription, withBrand } from "../../metadata";
 import { storePath } from "../../../../lib/store/slice";
 import { sectionPad } from "../../../../lib/store/themes";
 import { storePage } from "../../../../lib/store/page";
+import { displayFor } from "../../pixels";
 import { egp, shownPrice } from "../../../../lib/store/money";
 import { ProductImage } from "../../../../components/store/product-image";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
@@ -29,10 +30,12 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
 
 export default async function SearchPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }) {
   const { slug } = await params;
+  // عملة العرض اللي الزائر اختارها بسعر صرف التاجر.
   const { q } = await searchParams;
   const term = (q ?? "").trim().slice(0, 60);
   const store = await storePage(slug);
   if (!store) return notFound();
+  const money = (await displayFor(store.body?.options)).money;
   // A draft is not a missing page: the shop exists and is being prepared, and the visitor is told
   // that instead of «مفيش حاجة هنا».
   if (!store.published) return <StoreNotFound slug={slug} kind="draft" theme={store.theme} brand={store.brand} hasContact={store.hasContact} />;
@@ -113,7 +116,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
               <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
               <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
                 <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
-                <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), product.currency ?? undefined)}</span>
+                <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), money)}</span>
               </span>
             </Link>
           ))}

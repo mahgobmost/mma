@@ -5,7 +5,8 @@
 // ومنتجش عليه خصم حقيقي مش داخل في الشريط خالص: شريط عروض فيه منتج بسعره الكامل بيقول للعميل إن سعره
 // عرض، وده أرخص من إن الشريط يبقى قصير.
 import Link from "next/link";
-import { egp, shopCurrency, shownPrice } from "../../lib/store/money";
+import { egp, shopMoney, shownPrice } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { storePath } from "../../lib/store/slice";
 
 export type OfferCardProduct = {
@@ -14,7 +15,7 @@ export type OfferCardProduct = {
   price: number | null;
   sale_price?: number | null;
   displayed_price?: number | null;
-  currency: string | null;
+  currency: string | Money | null;
   image_url: string | null;
 };
 
@@ -53,7 +54,7 @@ export function OfferCards({
 }: {
   products: OfferCardProduct[];
   slug: string;
-  currency?: string | null;
+  currency?: string | Money | null;
   title?: string;
 }) {
   const cards = products.map((product) => ({ product, offer: offerOf(product) })).filter((entry): entry is { product: OfferCardProduct; offer: { now: number; was: number; percent: number } } => entry.offer !== null).slice(0, 4);
@@ -100,8 +101,8 @@ export function OfferCards({
             <div className="st-offer-body">
               <p className="st-offer-name" data-bidi="auto">{product.name}</p>
               <div className="st-offer-price">
-                <span className="st-offer-now st-num">{egp(offer.now, shopCurrency(currency, product.currency))}</span>
-                <span className="st-offer-was st-num">{egp(offer.was, shopCurrency(currency, product.currency))}</span>
+                <span className="st-offer-now st-num">{egp(offer.now, shopMoney(currency, product.currency))}</span>
+                <span className="st-offer-was st-num">{egp(offer.was, shopMoney(currency, product.currency))}</span>
               </div>
               <span className="st-offer-btn">اختار العرض</span>
             </div>

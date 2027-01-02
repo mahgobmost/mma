@@ -32,7 +32,8 @@ describe("الناقص بيتعد، مش بيتحول صفر", () => {
     const cart = read("components/store/cart-client.tsx");
     expect(cart).not.toContain("shownPrice(item.row) ?? 0");
     expect(cart).toContain("unpricedLines");
-    expect(cart).toContain("cartValue === null ? { num_items: count, currency }");
+    // البيكسل بياخد عملة الفلوس اللي بتتدفع فعلاً (`charged`)، مش عملة العرض اللي الزائر بدّل لها.
+    expect(cart).toContain("cartValue === null ? { num_items: count, currency: charged }");
     // والعميل مايشوفش «0 ج.م» على سطر سعره مش مسجّل.
     expect(cart).toContain("السعر مش مسجّل");
   });

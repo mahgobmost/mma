@@ -11,7 +11,7 @@ import { StoreFooter, StoreHeader } from "../../../components/store/shell";
 import { shownPrice } from "../../../lib/store/money";
 import { allFree, storeFaqs } from "../../../lib/store/sections";
 import { publicReader } from "../../../lib/landing/public-reader";
-import { storeCurrency, storeOptions, storePixels } from "../pixels";
+import { displayFor, storeOptions, storePixels } from "../pixels";
 import { StorePixels } from "../../../components/store/pixels";
 import { StoreIntro } from "../../../components/store/intro";
 import { OfferPopupCard } from "../../../components/store/offer-popup";
@@ -99,14 +99,17 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   // even ask for the hero picture. Nothing below depends on another's answer, so they all start now.
   // عملة المتجر من نفس المكان اللي `/settings` بيكتب فيه. المنتج بيحمل عملته هو كبديل، والجنيه آخر
   // واحد. الرمز للعرض بس — الأرقام ماتتحولش بسعر صرف.
-  const [shopCurrencyCode, products, groups, motion, pixels, options] = await Promise.all([
-    storeCurrency(slug),
+  // عملة العرض وقايمة العملات اللي التاجر سعّرها: قراية واحدة، والسعر بيتحوّل في `egp()`.
+  const [pricing, products, groups, motion, pixels, options] = await Promise.all([
+    displayFor(store.body?.options),
     readCatalogue(),
     collectionsFor(store.workspace_id),
     storeMotion(slug),
     storePixels(slug),
     storeOptions(slug),
   ]);
+  const shopMoney = pricing.money;
+  const shopCurrencies = pricing.choices;
   const rows = ((products.data ?? []) as unknown as Array<ProductRow & { deleted_at?: string | null }>).filter(
     (row) => !row.deleted_at,
   );
@@ -192,13 +195,13 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         }
       `}</style>
       <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{brand}</h1>
-      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} collectionTiles={groupTiles.map((tile) => ({ name: tile.name, image: tile.image }))} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} announce={copy.announce} />
+      <StoreHeader menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} collections={groups} collectionTiles={groupTiles.map((tile) => ({ name: tile.name, image: tile.image }))} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} announce={copy.announce} currencies={shopCurrencies} currency={shopMoney} />
       <StorePixels pixels={pixels} />
       {/* الإنترو: صور المتجر اللي الهوم هيعرضها بعد لحظة، بتتحرك أول ما الصفحة تفتح. مرة واحدة في
           الجلسة، وبتتخطى بأي دوس، وبتقف خالص لو المستخدم طالب حركة أقل. */}
       {/* بوب-أب الخصم: بيظهر بعد أول رسم، مرة في الجلسة، وبس لو فيه كود. */}
       {popupHasOffer(offerPopup) ? (
-        <OfferPopupCard slug={slug} popup={offerPopup} theme={theme} currency={shopCurrencyCode} />
+        <OfferPopupCard slug={slug} popup={offerPopup} theme={theme} currency={shopMoney} />
       ) : null}
       {/* الإنترو بيتحمل دايمًا — حتى وهو مقفول — عشان يعلن للبوب-أب إنه خلص. الطبقتين مش بيتلاقوا:
           الإنترو يختفي بالكامل، والصفحة تستقر، وبعد 400ms البوب-أب. */}
@@ -232,7 +235,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           products={rows}
           line={heroLine}
           fromPrice={fromPrice}
-          currency={shopCurrencyCode}
+          currency={shopMoney}
           cta={copy.heroCta}
         />
       )}
@@ -247,7 +250,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ]}
       />
       {/* أربع كروت عروض، وكروت أقسام دايرية: اللي المرجع بيبدأ بيهم قبل صفوف المنتجات. */}
-      <OfferCards products={rows} slug={slug} currency={shopCurrencyCode} />
+      <OfferCards products={rows} slug={slug} currency={shopMoney} />
       <CategoryCircles tiles={groupTiles} slug={slug} />
       <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The shopper never reads an error. A failed read and an empty shelf look the same from the
@@ -269,7 +272,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
               // زرار الهيرو بيقول `#products`، فلازم يكون فيه عنصر بالـid ده: أول صف هو اللي بياخده.
               // من غير كده الزرار الرئيسي في أول شاشة بيحط `#products` في العنوان ومابيعملش حاجة.
               id={at === 0 ? "products" : undefined}
-              currency={shopCurrencyCode}
+              currency={shopMoney}
               title={group.name}
               items={group.items}
               slug={slug}
@@ -282,7 +285,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         ) : (
           // A shop that never grouped its products still has products. One row, under the shop's own
           // word for them — an empty home page would be a worse answer than a plain shelf.
-          <Shelf currency={shopCurrencyCode} id="products" title="منتجات المتجر" items={rows} slug={slug} theme={theme} snap viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
+          <Shelf currency={shopMoney} id="products" title="منتجات المتجر" items={rows} slug={slug} theme={theme} snap viewAllHref={viewAllHref} viewAllLabel="شوف الكل" />
         )}
       </main>
       {/* The reference's last two content blocks are a questions section with a WhatsApp card beside
@@ -291,7 +294,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           has none — so it draws nothing rather than a heading over empty frames. */}
       <StoreSections theme={theme} features={[]} faqs={faqs} offer={offer} whatsapp={whatsapp} sections={readSections(store.body.sections)} />
       <StoreBottomBar slug={slug} />
-      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={options.currency} />
+      <StoreFooter menu={store.menu} slug={slug} brand={brand} theme={theme} hasContact={contactReady} whatsapp={whatsapp} returnsDays={store.body?.options?.returnsDays ?? null} currency={shopMoney} />
     </div>
   );
 }

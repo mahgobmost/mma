@@ -8,11 +8,12 @@
 import { useEffect, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import { egp } from "../../lib/store/money";
+import type { Money } from "../../lib/store/currency";
 import { buttonStyle } from "./shell";
 
 export const VARIANT_EVENT = "mma:variant-chosen";
 
-export default function StickyBuy({ theme, price, currency, fromPrice, hasVariants }: { theme: StoreTheme; price: number | null; currency: string; fromPrice: number | null; hasVariants: boolean }) {
+export default function StickyBuy({ theme, price, currency, fromPrice, hasVariants }: { theme: StoreTheme; price: number | null; currency: string | Money; fromPrice: number | null; hasVariants: boolean }) {
   const [chosenPrice, setChosenPrice] = useState<number | null>(null);
   const [chosen, setChosen] = useState(!hasVariants);
 
