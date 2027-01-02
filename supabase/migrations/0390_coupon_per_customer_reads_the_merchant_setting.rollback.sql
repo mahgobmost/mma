@@ -1,0 +1,67 @@
+-- rollback لـ 0390.
+--
+-- بيرجّع العمود `max_uses_per_customer` وشكله اللي كان على الحي، ويسقط الدالة اللي الراوتس هتقرا منها.
+-- **تحذير:** الرجوع ده بيرجّع العيب: الحارس بيقرا عمود فاضي، فالحد لكل عميل مش بيتفرض. مطلوب بس لو
+-- 0390 كسر مسار.
+--
+-- القيم اللي اتنقلت من `max_uses_per_customer` لـ`per_customer` مابتترجعش — `per_customer` هو العمود
+-- الصح، والرجوع مش بياخد إعداد تاجر صح ويرجّعه لعمود مهجور.
+begin;
+
+alter table public.coupons
+  add column if not exists max_uses_per_customer integer;
+
+alter table public.coupons
+  drop constraint if exists coupons_max_uses_per_customer_check;
+
+alter table public.coupons
+  add constraint coupons_max_uses_per_customer_check
+  check (max_uses_per_customer is null or max_uses_per_customer > 0);
+
+create or replace function public.coupon_per_customer_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_cap   integer;
+  v_phone text;
+  v_used  integer;
+begin
+  select c.max_uses_per_customer into v_cap
+    from public.coupons c
+   where c.id = new.coupon_id;
+
+  if v_cap is null then
+    return new;
+  end if;
+
+  select public.normalized_phone(o.phone) into v_phone
+    from public.landing_orders o
+   where o.id = new.order_id;
+
+  if v_phone is null or v_phone = '' then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(new.coupon_id::text || ':' || v_phone, 0));
+
+  select count(*) into v_used
+    from public.coupon_redemptions r
+    join public.landing_orders o on o.id = r.order_id
+   where r.coupon_id = new.coupon_id
+     and public.normalized_phone(o.phone) = v_phone;
+
+  if v_used >= v_cap then
+    raise exception 'coupon_used_by_customer: الكوبون % اتستخدم قبل كده على الرقم ده % مرة',
+      new.coupon_id, v_used using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$function$;
+
+drop function if exists public.coupon_per_customer_uses(uuid, text);
+
+commit;

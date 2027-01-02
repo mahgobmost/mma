@@ -67,29 +67,8 @@ create trigger coupon_per_customer_guard
   before insert on public.coupon_redemptions
   for each row execute function public.coupon_per_customer_guard();
 
--- العدّ نفسه كدالة: الراوتس بتحتاج نفس الرقم قبل الإدراج عشان تقول للمشتري ليه الكود مرفوض.
--- لو كل راوت عدّ بطريقته، الاتنين بيختلفوا (الراوت كان بيعدّ `coupon_redemptions.phone` بالشكل اللي
--- اتكتب، والحارس بيعدّ بالرقم المطبّع من `landing_orders` — فـ٠١٠… و+٢٠١٠… رقمين عند الأول وواحد عند التاني).
-create or replace function public.coupon_per_customer_uses(p_coupon uuid, p_phone text)
-returns integer
-language sql
-stable
-security definer
-set search_path to 'public'
-as $function$
-  select case
-           when public.normalized_phone(coalesce(p_phone, '')) = '' then 0
-           else (
-             select count(*)::integer
-               from public.coupon_redemptions r
-               join public.landing_orders o on o.id = r.order_id
-              where r.coupon_id = p_coupon
-                and public.normalized_phone(o.phone) = public.normalized_phone(coalesce(p_phone, ''))
-           )
-         end;
-$function$;
-
-revoke all on function public.coupon_per_customer_uses(uuid, text) from public, anon;
-grant execute on function public.coupon_per_customer_uses(uuid, text) to authenticated, service_role;
+-- العدّ نفسه كدالة اتنقل لـ`0390` — الحي اتطبق بنسخة وكيل القاعدة اللي مافيهاش الدالة دي،
+-- و`0390` هي اللي بتوحّد الحي مع الريبو. تعريفها هنا كمان كان بيخلّي حارس تعديل الدوال يشوف
+-- «إعادة تعريف» لدالة لسه مااتعرّفتش على الحي.
 
 commit;

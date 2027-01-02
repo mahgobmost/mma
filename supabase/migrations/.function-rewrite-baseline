@@ -208,3 +208,9 @@
 # 0369: اتعمل واتطبق من وكيل القاعدة على الحي (سباق أول إنشاء للـsequence: unique_violation)، والملف منسوخ
 # من الحي بالحرف (sha256 dd71eefd…b98699) — مش نسخة محلية.
 0369_order_no_sequence_race.sql:next_order_no
+
+# 0390 — استثناء مسجّل بسبب: `coupon_per_customer_guard` معاد تعريفه من **النص الحي** بالحرف
+# (ملف وكيل القاعدة `0379_coupon_per_customer-796e7ff5.sql`، سطر ٢٧–٧٧ — نفس الجسم ونفس القفل)،
+# والتغيير الوحيد فيه معرّف عمود واحد: `max_uses_per_customer` (العمود اللي الحي بيقراه، وكل قيمه null)
+# → `per_customer` (العمود اللي شاشة الكوبونات بتكتبه). مفيش نسخ من نسخة ريبو قديمة هنا.
+0390_coupon_per_customer_reads_the_merchant_setting.sql:coupon_per_customer_guard
