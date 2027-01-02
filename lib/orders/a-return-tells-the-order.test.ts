@@ -65,3 +65,22 @@ describe("المرتجع بيعلّم الأوردر", () => {
     expect(read("supabase/migrations/0402_order_mark_returned.rollback.sql")).toContain("drop function if exists public.order_mark_returned(uuid)");
   });
 });
+
+// أي تحويل حالة على الأوردر بيكتب سطر في السجل.
+//
+// المقيس على الحي: أوردر #72 بقى `returned` و`returned_at` مضبوط، وسجل الأوردر لسه ٤ سطور كلهم بتاريخ
+// ١ يناير. الحالة اتغيّرت والسجل مابيقولش إمتى ولا ليه. السطر بيتكتب من نفس النقطة اللي غيّرت.
+describe("التحويل بيسيب أثر في السجل", () => {
+  it("الدالة بتكتب سطر في order_tracking_events", () => {
+    const sql = read("supabase/migrations/0404_order_mark_returned_writes_the_event.sql");
+    expect(sql).toContain("insert into public.order_tracking_events");
+    // ومن نفس النقطة اللي غيّرت — مش من الراوت.
+    expect(sql).toMatch(/get diagnostics v_stamped = row_count/);
+    expect(sql).toMatch(/get diagnostics v_flipped = row_count/);
+  });
+
+  it("ومابيكتبش سطر لما مفيش تغيير", () => {
+    const sql = read("supabase/migrations/0404_order_mark_returned_writes_the_event.sql");
+    expect(sql).toMatch(/if v_stamped \+ v_flipped > 0 then/);
+  });
+});

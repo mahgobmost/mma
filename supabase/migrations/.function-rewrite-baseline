@@ -214,3 +214,8 @@
 # والتغيير الوحيد فيه معرّف عمود واحد: `max_uses_per_customer` (العمود اللي الحي بيقراه، وكل قيمه null)
 # → `per_customer` (العمود اللي شاشة الكوبونات بتكتبه). مفيش نسخ من نسخة ريبو قديمة هنا.
 0390_coupon_per_customer_reads_the_merchant_setting.sql:coupon_per_customer_guard
+
+# 0404 — استثناء مسجّل بسبب: `order_mark_returned` معاد تعريفه على نفسه اللي في `0402` (اللي نزل على
+# الحي) بزيادة **سطر واحد**: إدخال في `order_tracking_events` من نفس نقطة التحويل، بشرط إن حاجة اتغيّرت
+# فعلًا (`v_stamped + v_flipped > 0`). مفيش نسخ من نسخة ريبو قديمة — الجسم هو جسم 0402 بالحرف + الإدخال.
+0404_order_mark_returned_writes_the_event.sql:order_mark_returned
