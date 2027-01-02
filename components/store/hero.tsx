@@ -211,7 +211,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     const photo = withPhoto[0];
     const shot = heroSources(photo, "(max-width: 640px) 100vw, 50vw");
     return (
-      <section className="st-hero">
+      <section className="st-hero" data-hero="split">
         {photo ? (
           <div className="st-hero-media">
             <link
@@ -224,7 +224,19 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={shot.src} srcSet={shot.srcSet} sizes={shot.sizes} alt={photo.name} fetchPriority="high" loading="eager" decoding="async" />
           </div>
-        ) : null}
+        ) : (
+          // متجر بلا صور: النص بياخد النص التاني وبلوك الأكسنت بياخد الأول — بدل ما الشكل يسقط
+          // لبلوك نصي زي أي شكل تاني. الشكل بيتقاس بالـDOM: `data-hero="split"` + البلوك اللوني.
+          <div
+            aria-hidden
+            className="st-hero-panel"
+            style={{
+              background: `linear-gradient(135deg, ${theme.accent}, ${withAlpha(theme.ink, 0.42)})`,
+              borderRadius: theme.radius,
+              minHeight: "clamp(240px, 28vw, 360px)",
+            }}
+          />
+        )}
         <div className="st-hero-copy">
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.6px", color: theme.muted, textTransform: "uppercase" }}>{brand}</span>
           <h1 data-bidi="auto" className="st-hero-title st-hero-h1" style={{ marginTop: 10 }}>{title}</h1>
@@ -238,13 +250,47 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
 
   // الكولاج محتاج صور فعلية. متجر مالهوش صور كان بيطلع قسم فاضي تمامًا — الهيدر وبعده
   // المنتجات على طول، من غير أي هيرو. من غير صورة بنرجع للتركيبة النصية بدل الفاضي.
+  if (theme.hero === "collage" && withPhoto.length === 0) {
+    // كولاج من غير صور: تلات خلايا نصية بأحجام مختلفة — الخلية الكبيرة بتحمل الكلام، والاتنين
+    // الصغيرين لونين من الثيم. قبل كده كان بيسقط على `stacked`، فثيم الكولاج وثيم الستاكد
+    // بيطلعوا نفس الشكل على أي متجر لسه مارفعش صور.
+    return (
+      <section
+        data-hero="collage"
+        className="st-collage st-hero"
+        style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", minHeight: "clamp(260px, 26vw, 400px)" }}
+      >
+        <div
+          style={{
+            gridColumn: "span 2",
+            background: theme.accent,
+            color: theme.accentInk,
+            borderRadius: theme.radius,
+            padding: "clamp(20px, 3vw, 36px)",
+            display: "grid",
+            alignContent: "end",
+            gap: 10,
+          }}
+        >
+          <Eyebrow theme={theme}>{eyebrow ?? brand}</Eyebrow>
+          <h1 data-bidi="auto" className="st-hero-h1" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(24px, 3vw, 42px)", fontWeight: 800, lineHeight: 1.35, maxWidth: "22ch" }}>{title}</h1>
+          {priceLine}
+          <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, maxWidth: "38ch", opacity: 0.95 }}>{line}</p>
+          <a href="#products" style={{ justifySelf: "start", marginTop: 6, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 52, padding: "0 28px", borderRadius: 12, background: theme.accentInk, color: theme.accent, fontWeight: 800, fontSize: 15, textDecoration: "none" }}>{ctaLabel ?? "اتفرج على المنتجات"}<span aria-hidden>←</span></a>
+        </div>
+        <div aria-hidden style={{ background: theme.soft, borderRadius: theme.radius, minHeight: 90 }} />
+        <div aria-hidden style={{ background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius, minHeight: 90 }} />
+      </section>
+    );
+  }
+
   if (theme.hero === "collage" && withPhoto.length > 0) {
     // كولاج ٣ صور والنص محقون في الوسطى — فتحة المرجع (fluffbluff): تلات أعمدة متساوية، ارتفاع مقاس
     // ٤٣٢px على الديسكتوب، والعنوان الأكبر فوق الصورة الوسطى. على الموبايل صورة واحدة والكلام تحتها.
     const shots = withPhoto.slice(0, 3);
     const middle = shots[1] ?? shots[0] ?? null;
     return (
-      <section className="st-collage st-hero">
+      <section data-hero="collage" className="st-collage st-hero">
         <style>{`
           .st-collage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:clamp(320px,30vw,432px);position:relative}
           .st-collage-cell{position:relative;overflow:hidden;background:${theme.soft}}
@@ -298,9 +344,23 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
         </div>
       </div>
     );
-    const photo = withPhoto[0] ? <Photo product={withPhoto[0]} theme={theme} ratio="4 / 5" maxHeight={520} priority /> : null;
+    // من غير صورة: كارت الكلام على اليمين وبلوك الأكسنت على الشمال — معكوس `split` بالبنية، مش
+    // نفس البلوك النصي بلون تاني.
+    const photo = withPhoto[0] ? (
+      <Photo product={withPhoto[0]} theme={theme} ratio="4 / 5" maxHeight={520} priority />
+    ) : (
+      <div
+        aria-hidden
+        style={{
+          background: `linear-gradient(200deg, ${withAlpha(theme.accent, 0.9)}, ${theme.soft})`,
+          border: `1px solid ${theme.line}`,
+          borderRadius: theme.radius,
+          minHeight: "clamp(240px, 30vw, 420px)",
+        }}
+      />
+    );
     return (
-      <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
+      <section data-hero="reverse" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 36, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "center" }}>
             {photo}
@@ -313,9 +373,9 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
 
   if (theme.hero === "mosaic") {
     // Words on one side, two real product photos stacked on the other: the shop's own shelf, not a
-    // stock banner.
+    // stock banner. متجر بلا صور: شبكة خلايا بنِسَب مختلفة بدل العمود الفاضي.
     return (
-      <section style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
+      <section data-hero="mosaic" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "center" }}>
             <div>
@@ -333,7 +393,22 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
                   <Photo key={product.id} product={product} theme={theme} ratio="3 / 4" priority={index === 0} />
                 ))}
               </div>
-            ) : null}
+            ) : (
+              <div
+                aria-hidden
+                style={{
+                  display: "grid",
+                  gap: 12,
+                  gridTemplateColumns: "1.5fr 1fr",
+                  gridTemplateRows: "1.2fr 1fr 0.8fr",
+                  minHeight: "clamp(240px, 28vw, 380px)",
+                }}
+              >
+                <div style={{ gridRow: "span 2", background: theme.accent, borderRadius: theme.radius }} />
+                <div style={{ background: theme.soft, borderRadius: theme.radius }} />
+                <div style={{ gridColumn: "span 2", background: theme.card, border: `1px solid ${theme.line}`, borderRadius: theme.radius }} />
+              </div>
+            )}
           </div>
         </div>
       </section>

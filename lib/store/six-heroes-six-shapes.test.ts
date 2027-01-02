@@ -66,4 +66,34 @@ describe("ست تركيبات", () => {
       expect(html, `${hero}: مفيش عنوان`).toMatch(/<h1/);
     }
   });
+
+  // العيب اللي الملف ده بيمنعه دلوقتي: متجر جديد لسه مارفعش صور — أغلب التجار الجدد — كان بيطلع
+  // أربعة من الستة نفس البلوك النصي بالحرف، فأول انطباع عن المنصة إن «كل الثيمات زي بعض».
+  // الشرط: ستة أشكال على متجر بلا صور، وستة مختلفة على متجر فيه صور. البصمة من البنية
+  // (عناصر · صور · عنوان · data-hero · عدد البلوكات) مش من اسم الـvariant في الكود.
+  const blocks = (html: string) => (html.match(/<(section|div)/g) ?? []).length;
+  const shapeNoPhoto = (html: string) =>
+    [blocks(html), (html.match(/<img/g) ?? []).length, (html.match(/<h1/g) ?? []).length, html.match(/data-hero="([a-z]+)"/)?.[1] ?? "-"].join("|");
+
+  it("من غير صور، الست تركيبات ست أشكال مختلفة — مش بلوك نصي واحد", () => {
+    const empty = [{ id: "x", name: "منتج", image_url: null, currency: "EGP" }];
+    const seen = new Map<string, string>();
+    for (const hero of HEROES) {
+      const html = render(hero, empty);
+      const key = shapeNoPhoto(html);
+      expect(seen.has(key), `${hero}: نفس شكل ${seen.get(key)} على متجر بلا صور`).toBe(false);
+      seen.set(key, hero);
+    }
+    expect(seen.size).toBe(HEROES.length);
+  });
+
+  it("كل شكل بيقول اسمه في الـDOM — عشان يُقاس على الحي", () => {
+    for (const hero of HEROES) {
+      const withPhotos = render(hero);
+      const noPhotos = render(hero, [{ id: "x", name: "منتج", image_url: null, currency: "EGP" }]);
+      const marker = hero === "band" ? "st-hero-band" : `data-hero="${hero}"`;
+      expect(withPhotos, `${hero}: مفيش علامة الشكل مع صور`).toContain(marker);
+      expect(noPhotos, `${hero}: مفيش علامة الشكل من غير صور`).toContain(marker);
+    }
+  });
 });
