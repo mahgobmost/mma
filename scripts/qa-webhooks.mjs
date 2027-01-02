@@ -40,7 +40,7 @@ async function main() {
   try {
     const exists = await client.query(`select to_regprocedure('public.webhook_create_endpoint(uuid,text,text[])') is not null as ok`);
     if (!exists.rows[0]?.ok) {
-      console.error("دوال الويب هوكس مش موجودة — الميجريشن webhook_delivery لسه مااتطبقش. مش فشل، بس مش قياس.");
+      console.error("دوال الويب هوكس مش موجودة — الميجريشن 0384 لسه مااتطبقش. مش فشل، بس مش قياس.");
       await client.query("rollback");
       process.exit(2);
     }

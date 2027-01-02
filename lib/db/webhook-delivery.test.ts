@@ -8,7 +8,7 @@ import { join } from "node:path";
 // (استثناء ملغي جوّاه)، إن الأسرار مش مقروءة للتاجر (RLS بلا سياسة + منع الصلاحية)، وإن المحاولات
 // محدودة بجدول فواصل متزايد وبعدها `failed`.
 const root = process.cwd();
-const SQL = readFileSync(join(root, "supabase/migrations/webhook_delivery.sql"), "utf8").toLowerCase();
+const SQL = readFileSync(join(root, "supabase/migrations/0384_webhooks_delivery.sql"), "utf8").toLowerCase();
 
 describe("تسجيل الحدث", () => {
   it("قيد فريد على (endpoint, event) + on conflict do nothing", () => {

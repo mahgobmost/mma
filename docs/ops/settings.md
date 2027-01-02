@@ -56,7 +56,7 @@
 
 | السر | بيتقرا في | مطلوب لـ | لو غاب |
 |---|---|---|---|
-| `app.webhook_key` (إعداد قاعدة: `alter database <db> set app.webhook_key = '…'`) | `public.webhook_key()` في `supabase/migrations/webhook_delivery.sql` | تشفير أسرار الـwebhooks (`pgp_sym_encrypt`) وفكها | **إنشاء الـendpoint وتوليد سر جديد بيفشلوا** بـ`webhook_key_missing` — والتسليم بيتسجل `failed` بسببه بدل ما يبعت مكشوف. الـwebhooks المسجّلة قبل كده بتفضل زي ما هي |
+| `app.webhook_key` (إعداد قاعدة: `alter database <db> set app.webhook_key = '…'`) | `public.webhook_key()` في `supabase/migrations/0384_webhooks_delivery.sql` | تشفير أسرار الـwebhooks (`pgp_sym_encrypt`) وفكها | **إنشاء الـendpoint وتوليد سر جديد بيفشلوا** بـ`webhook_key_missing` — والتسليم بيتسجل `failed` بسببه بدل ما يبعت مكشوف. الـwebhooks المسجّلة قبل كده بتفضل زي ما هي |
 
 المفتاح ده **مش** في الريبو ولا في متغيّرات الـWorker: بيتظبط على القاعدة مرة واحدة. الحد الأدنى ١٦ حرف، وأي تغيير ليه بيلغي القدرة على فك الأسرار القديمة (فبيتعمل مع إعادة توليد).
 
