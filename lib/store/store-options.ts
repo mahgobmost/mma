@@ -97,7 +97,8 @@ export function currencyRatesFromFields(fields: unknown): RatesFromFields {
   return { ok: true, rates };
 }
 
-export type StoreOptions = { pixels: Pixels; currency: string; /** عملات بسعر صرف بيكتبها التاجر؛ فاضية = مفيش تبديل. */ currencyRates?: CurrencyRate[]; /** ساعة القطع (٠–٢٣)؛ null = مفيش عدّاد «اطلب خلال». */ cutoffHour?: number | null; /** آخر لحظة لعرض اليوم (ISO)؛ null = مفيش تايمر. */ dealEndsAt?: string | null };
+export type StoreOptions = { pixels: Pixels; currency: string; /** عملات بسعر صرف بيكتبها التاجر؛ فاضية = مفيش تبديل. */ currencyRates?: CurrencyRate[]; /** ساعة القطع (٠–٢٣)؛ null = مفيش عدّاد «اطلب خلال». */ cutoffHour?: number | null;
+  /** لينك صورة الهيرو اللي التاجر اختارها؛ null = أول صورة منتج زي الأصل. */ heroImageUrl?: string | null; /** آخر لحظة لعرض اليوم (ISO)؛ null = مفيش تايمر. */ dealEndsAt?: string | null };
 
 /**
  * ساعة القطع اللي التاجر بيكتبها: الساعة (٠–٢٣) اللي بعدها الطلب بيطلع بكره.
@@ -179,8 +180,21 @@ export function timerSettings(input: { cutoffHour?: unknown; dealEndsAt?: unknow
 }
 
 /** What the storefront acts on. An unknown currency falls back to the pound, never to an empty string. */
+/**
+ * لينك صورة الهيرو، أو null.
+ *
+ * الهيرو كان بياخد أول صورة منتج — والتاجر اللي عايز صورة تانية للفتحة مكنش قدامه غير إنه يغيّر صورة
+ * منتج. اللينك لازم http(s) مطلق: مسار نسبي أو `javascript:` مش صورة.
+ */
+export function parseHeroImageUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  if (!value) return null;
+  return /^https?:\/\/\S+$/i.test(value) ? value : null;
+}
+
 export function readStoreOptions(raw: unknown): StoreOptions {
-  const options = (raw ?? {}) as { pixels?: Pixels; currency?: unknown; currencyRates?: unknown; cutoffHour?: unknown; dealEndsAt?: unknown };
+  const options = (raw ?? {}) as { pixels?: Pixels; currency?: unknown; currencyRates?: unknown; cutoffHour?: unknown; dealEndsAt?: unknown; heroImageUrl?: unknown };
   const currency = typeof options.currency === "string" && isValidCurrency(options.currency) ? options.currency.trim().toUpperCase() : DEFAULT_CURRENCY;
   return {
     pixels: cleanPixels(options.pixels),
@@ -188,6 +202,7 @@ export function readStoreOptions(raw: unknown): StoreOptions {
     currencyRates: parseCurrencyRates(options.currencyRates),
     cutoffHour: parseCutoffHour(options.cutoffHour),
     dealEndsAt: parseDealEndsAt(options.dealEndsAt),
+    heroImageUrl: parseHeroImageUrl(options.heroImageUrl),
   };
 }
 

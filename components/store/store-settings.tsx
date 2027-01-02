@@ -13,7 +13,7 @@ import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { readReturnsDays } from "./promises";
 import { maintenanceKey, readMaintenance } from "@/lib/storefront/maintenance";
-import { CURRENCIES, DEFAULT_CURRENCY, currencyRatesFromFields, isValidCurrency, localDateTimeField, mergeStoreOptions, pickStore, readStoreOptions, timerSettings, type StoreRow } from "@/lib/store/store-options";
+import { CURRENCIES, DEFAULT_CURRENCY, currencyRatesFromFields, isValidCurrency, localDateTimeField, mergeStoreOptions, parseHeroImageUrl, pickStore, readStoreOptions, timerSettings, type StoreRow } from "@/lib/store/store-options";
 import { readCartsSettings } from "@/lib/store/cart-status";
 import { qtyFieldsFrom, qtySettingProblem } from "@/lib/store/qty-limits";
 
@@ -47,6 +47,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   const [maxQty, setMaxQty] = useState("");
   // العدّادين: ساعة القطع اللي بعدها الطلب بيطلع بكره، وآخر لحظة لعرض اليوم. الخانتين فاضيتين في
   // المتجر الجديد — مفيش عدّاد ولا تايمر بيطلع للعميل غير لما التاجر يكتب الوقت بنفسه.
+  // صورة الهيرو: فاضية = أول صورة منتج، زي الأصل. لينك بيبدأ بـhttps بس.
+  const [heroImageUrl, setHeroImageUrl] = useState("");
   const [cutoffHour, setCutoffHour] = useState("");
   const [dealEndsAt, setDealEndsAt] = useState("");
   // وضع الصيانة: the shop closes to shoppers and the owner keeps a key that opens it on her browser.
@@ -78,6 +80,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     const timers = readStoreOptions((row.body as { options?: unknown } | undefined)?.options);
     setCutoffHour(timers.cutoffHour === null || timers.cutoffHour === undefined ? "" : String(timers.cutoffHour));
     setDealEndsAt(localDateTimeField(timers.dealEndsAt));
+    setHeroImageUrl(timers.heroImageUrl ?? "");
     const maintenance = readMaintenance((row.body as { options?: unknown } | undefined)?.options);
     setMaintenanceOn(maintenance.on === true);
     setMaintenanceCode(maintenance.key ?? "");
@@ -156,6 +159,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     // نفس الفحص اللي الراوت بيعمله على العدّادين، هنا الأول: التاجر مايفقدش تعديل البيكسل عشان وقت غلط.
     const timers = timerSettings({ cutoffHour: cutoffHour.trim() === "" ? "" : cutoffHour.trim(), dealEndsAt: dealEndsAt.trim() === "" ? "" : dealEndsAt.trim() });
     if (!timers.ok) return `${timers.reason}.`;
+    const heroUrl = heroImageUrl.trim();
+    if (heroUrl && !parseHeroImageUrl(heroUrl)) return "صورة الهيرو: لينك كامل يبدأ بـhttps:// — أو سيبها فاضية لأول صورة منتج.";
     if (!isValidCurrency(currency)) return "اختار عملة المتجر من القايمة.";
     // نفس الفحص اللي الراوت بيعمله، هنا الأول: التاجر مايفقدش تعديل البيكسل عشان خانة سعر مكتوبة غلط.
     const rateCheck = currencyRatesFromFields(rateFields);
@@ -190,6 +195,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           maxQty: maxValue,
           // الفاضية بتشيل العدّاد من الصفحة، مش بتسيبه بقيمته القديمة.
           ...timers.options,
+          // الفاضية بتشيل الصورة وترجّع الهيرو لأول صورة منتج.
+          heroImageUrl: heroUrl === "" ? null : parseHeroImageUrl(heroUrl),
         }),
       });
       const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; options?: Record<string, unknown> };
@@ -200,7 +207,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency, currencyRates: rateCheck.rates }).options;
       // The two quantity boxes are the values just sent: the answer carries the pixels and the currency, and
       // the screen must not show a limit the row does not hold.
-      setBody({ ...(body ?? {}), options: { ...(saved as Record<string, unknown>), minQty: minValue, maxQty: maxValue, ...timers.options } });
+      setBody({ ...(body ?? {}), options: { ...(saved as Record<string, unknown>), minQty: minValue, maxQty: maxValue, ...timers.options, heroImageUrl: heroUrl === "" ? null : parseHeroImageUrl(heroUrl) } });
 
       // The maintenance flag has its own small route: the screen's own save knows the pixels, and this
       // flag is a different fact about the shop. The route answers with what the row holds, so «اتقفل» is
@@ -328,6 +335,13 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           />
           {/* العدّاد والتايمر بيقيسوا لوقت التاجر كتبه. فاضي = مفيش عدّاد خالص: «اطلب خلال 17 ثانية»
               من غير وقت حقيقي بتخلّي العميل يستعجل على وعد المتجر مش ملزم بيه. */}
+          <Input
+            label="صورة الهيرو (لينك)"
+            value={heroImageUrl}
+            onChange={setHeroImageUrl}
+            placeholder="https://…/hero.webp"
+            help="الصورة اللي تفتح بيها الرئيسية. سيبها فاضية وأول صورة منتج هي اللي تفتح — اللي تكتبه هنا هو اللي يترسم، مش صورة منتج."
+          />
           <Input
             label="ساعة قطع الطلبات (0–23)"
             value={cutoffHour}

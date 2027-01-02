@@ -4,7 +4,7 @@
 // (`landing_pages.body.options`), and both are refused by name when they are wrong: a pixel with a typo
 // silently stops the shop's ads being measured, and the merchant has no way to see that.
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
-import { currencyRatesFromFields, isValidCurrency, timerSettings } from "@/lib/store/store-options";
+import { currencyRatesFromFields, isValidCurrency, parseHeroImageUrl, timerSettings } from "@/lib/store/store-options";
 import { MAX_ABANDONED_AFTER_MINUTES, MIN_ABANDONED_AFTER_MINUTES } from "@/lib/store/cart-status";
 import { qtySettingProblem } from "@/lib/store/qty-limits";
 
@@ -105,6 +105,18 @@ export function settingsPatch(input: Record<string, unknown>): SettingsPatch {
     }
     // Every key is sent as the screen holds it: an empty box is «مفيش» and clears the one stored.
     options.pixels = { ...(meta ? { meta } : {}), ...(tiktok ? { tiktok } : {}), ...(gtag ? { gtag } : {}), ...(gtm ? { gtm } : {}) };
+  }
+
+  // صورة الهيرو: فاضية = أول صورة منتج زي الأصل، ولينك مش http(s) بيترفض بالاسم بدل ما يتخزّن مكسور.
+  const heroImageUrl = input.heroImageUrl;
+  if (heroImageUrl !== undefined) {
+    if (heroImageUrl === null || (typeof heroImageUrl === "string" && heroImageUrl.trim() === "")) {
+      options.heroImageUrl = null;
+    } else {
+      const parsed = parseHeroImageUrl(heroImageUrl);
+      if (!parsed) return { ok: false, field: "heroImageUrl", value: heroImageUrl, reason: "لينك صورة كامل يبدأ بـhttps:// — أو سيبه فاضي لأول صورة منتج" };
+      options.heroImageUrl = parsed;
+    }
   }
 
   // ساعة القطع وآخر لحظة العرض: الرقمين اللي عدّاد «اطلب خلال» وتايمر صفقة اليوم بيعدّوا لهم. الفاضي

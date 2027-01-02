@@ -18,6 +18,7 @@ import { popupHasOffer, storePopup } from "../../../lib/store/offer-popup";
 import { collectionsFor } from "../collections";
 import { storeMeta, storeDescription, storeShare } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
+import { parseHeroImageUrl } from "../../../lib/store/store-options";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
 import { storeCopy } from "../../../lib/store/copy";
@@ -151,6 +152,8 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
   // التلاتة (عنوان/سطر/زرار) بتتحفظ وتوصل للصفحة ومحدش بيرسمها. القاعدة: كلمة التاجر أولًا، والبانر
   // هو اللي بيتشال لما تكتب.
   const heroHasCopy = Boolean(copy.heroTitle || copy.heroLine || copy.heroCta);
+  // صورة الفتحة اللي التاجر كتبها في الإعدادات. فاضية = أول صورة منتج، زي ما كان.
+  const heroPhoto = parseHeroImageUrl((store.body?.options as Record<string, unknown> | undefined)?.["heroImageUrl"]);
   // إعدادات الإنترو من نفس اللوحة: ستايل · عدد صور · مصدرها · اللوجو · لون الخلفية.
   const storeIntro = readIntro(storedOverrides as Parameters<typeof readIntro>[0]);
 
@@ -246,7 +249,7 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
           headline={heroHeadline}
           eyebrow={heroEyebrow}
           theme={theme}
-          products={rows}
+          products={heroPhoto ? rows.map((row, at) => (at === 0 ? { ...row, image_url: heroPhoto, image_800_url: null } : row)) : rows}
           line={heroLine}
           fromPrice={fromPrice}
           currency={shopMoney}
