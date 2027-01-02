@@ -257,7 +257,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     return (
       <section
         data-hero="collage"
-        className="st-collage st-hero"
+        className="st-collage st-hero st-hero-collage"
         style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", minHeight: "clamp(260px, 26vw, 400px)" }}
       >
         <div
@@ -289,22 +289,26 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     // ٤٣٢px على الديسكتوب، والعنوان الأكبر فوق الصورة الوسطى. على الموبايل صورة واحدة والكلام تحتها.
     const shots = withPhoto.slice(0, 3);
     const middle = shots[1] ?? shots[0] ?? null;
+    // الكلام بيتحط فوق الصورة **بس** لما فيه صورتين على الأقل: الكولاج تلات خلايا، والنص المطلق
+    // بيغطي السكشن كله. بصورة واحدة الصورة بتاخد خلية واحدة والنص الأبيض كان بيقع على ورق المتجر
+    // الفاتح — تباين ~1:1، يعني عنوان مش مقروء. بصورة واحدة النص بيقعد في كارت على الورق بلون الحبر.
+    const overlay = shots.length >= 2;
     return (
-      <section data-hero="collage" className="st-collage st-hero">
+      <section data-hero="collage" className="st-collage st-hero st-hero-collage">
         <style>{`
           .st-collage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:clamp(320px,30vw,432px);position:relative}
           .st-collage-cell{position:relative;overflow:hidden;background:${theme.soft}}
           .st-collage-cell img{width:100%;height:100%;object-fit:cover;display:block}
-          .st-collage-copy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px;color:#fff}
+          ${overlay ? ".st-collage-copy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px;color:#fff}" : ""}
           .st-collage-scrim{position:absolute;inset:0;background:linear-gradient(to top,${withAlpha(theme.ink, 0.62)},${withAlpha(theme.ink, 0.18)} 55%,${withAlpha(theme.ink, 0)})}
-          .st-collage-cta{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 28px;border-radius:12px;background:#fff;color:${theme.accent};font-weight:800;font-size:15px;text-decoration:none}
+          ${overlay ? `.st-collage-cta{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 28px;border-radius:12px;background:#fff;color:${theme.accent};font-weight:800;font-size:15px;text-decoration:none}` : ""}
           @media (max-width:640px){
             .st-collage{grid-template-columns:minmax(0,1fr);height:auto}
             .st-collage-cell:not(.is-middle){display:none}
             .st-collage-cell.is-middle{height:min(72vw,360px)}
-            .st-collage-copy{position:static;color:${theme.ink};padding:18px 0 0;justify-items:start;text-align:start;background:none}
+            ${overlay ? `.st-collage-copy{position:static;color:${theme.ink};padding:18px 0 0;justify-items:start;text-align:start;background:none}` : ""}
             .st-collage-scrim{display:none}
-            .st-collage-cta{background:${theme.accent};color:${theme.accentInk}}
+            ${overlay ? `.st-collage-cta{background:${theme.accent};color:${theme.accentInk}}` : ""}
           }
         `}</style>
         {shots.map((product, index) => (
@@ -321,11 +325,34 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           </div>
         ))}
         {middle ? (
-          <div className="st-collage-copy">
-            <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".4px", color: theme.accentInk === "#fff" ? "#F3DDB0" : theme.accent, textTransform: "uppercase" }}>{eyebrow ?? "موسم جديد"}</span>
+          <div
+            className="st-collage-copy"
+            style={
+              overlay
+                ? undefined
+                : {
+                    position: "static",
+                    color: theme.ink,
+                    background: theme.card,
+                    border: `1px solid ${theme.line}`,
+                    borderRadius: theme.radius,
+                    padding: "clamp(18px, 3vw, 28px)",
+                    justifyItems: "start",
+                    textAlign: "start",
+                  }
+            }
+          >
+            <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".4px", color: overlay && theme.accentInk === "#fff" ? "#F3DDB0" : theme.accent, textTransform: "uppercase" }}>{eyebrow ?? "موسم جديد"}</span>
             <h1 data-bidi="auto" className="st-hero-h1" style={{ margin: 0, fontFamily: theme.fontDisplay, fontSize: "clamp(24px, 3vw, 42px)", fontWeight: 800, lineHeight: 1.35, maxWidth: "22ch" }}>{title}</h1>
             <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, maxWidth: "38ch", opacity: 0.95 }}>{line}</p>
-            <a href="#products" className="st-collage-cta">{ctaLabel ?? "اتفرج على المنتجات"}<span aria-hidden>←</span></a>
+            <a
+              href="#products"
+              className="st-collage-cta"
+              style={overlay ? undefined : { background: theme.accent, color: theme.accentInk }}
+            >
+              {ctaLabel ?? "اتفرج على المنتجات"}
+              <span aria-hidden>←</span>
+            </a>
           </div>
         ) : null}
       </section>
@@ -360,7 +387,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
       />
     );
     return (
-      <section data-hero="reverse" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
+      <section data-hero="reverse" className="st-hero-reverse" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 36, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "center" }}>
             {photo}
@@ -375,7 +402,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     // Words on one side, two real product photos stacked on the other: the shop's own shelf, not a
     // stock banner. متجر بلا صور: شبكة خلايا بنِسَب مختلفة بدل العمود الفاضي.
     return (
-      <section data-hero="mosaic" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
+      <section data-hero="mosaic" className="st-hero-mosaic" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "center" }}>
             <div>
@@ -424,6 +451,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
   const stacked = (center: boolean) => (
     <section
       data-hero="stacked"
+      className="st-hero-stacked"
       style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}`, textAlign: center ? "center" : "start" }}
     >
       <div style={{ ...container(theme), display: "grid", justifyItems: center ? "center" : "start" }}>

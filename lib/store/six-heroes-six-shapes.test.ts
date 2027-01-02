@@ -115,4 +115,33 @@ describe("ست تركيبات", () => {
       expect(noPhotos, `${hero}: مفيش علامة الشكل من غير صور`).toContain(marker);
     }
   });
+
+  // العيب المقيس: كولاج بصورة واحدة كان بيرسم عنوان أبيض فوق ورق المتجر الفاتح (تباين ~1:1) — النص
+  // كان مكتوب لفوق الصورة، والصورة خدت خلية واحدة بس. والقاعدة: النص مايبقاش أبيض على خلفية فاتحة.
+  it("بصورة واحدة، نص الكولاج مش أبيض على ورق فاتح", () => {
+    const html = render("collage", [{ id: "p1", name: "منتج", image_url: "https://example.com/1.jpg", currency: "EGP" }]);
+    expect(html).not.toContain("color:#fff");
+    expect(html).not.toMatch(/color: ?#fff/i);
+    // وباتنين صورة أو أكتر، النص بيرجع فوق الصورة (سكرم) زي التصميم.
+    const two = render("collage", [
+      { id: "p1", name: "منتج ١", image_url: "https://example.com/1.jpg", currency: "EGP" },
+      { id: "p2", name: "منتج ٢", image_url: "https://example.com/2.jpg", currency: "EGP" },
+    ]);
+    expect(two).toContain("st-collage-scrim");
+  });
+
+  it("كل شكل له كلاس باسمه في الـDOM — هوك للـCSS والقياس", () => {
+    const classOf: Record<string, string> = {
+      band: "st-hero-band",
+      split: "st-hero",
+      reverse: "st-hero-reverse",
+      stacked: "st-hero-stacked",
+      mosaic: "st-hero-mosaic",
+      collage: "st-hero-collage",
+    };
+    for (const hero of HEROES) {
+      const html = render(hero);
+      expect(html, `${hero}: مفيش كلاس باسم الشكل`).toContain(classOf[hero]!);
+    }
+  });
 });
