@@ -39,11 +39,15 @@ import { readSlugPage } from "@/lib/store/live-page";
 import { enrichCopies } from "../../../../../lib/store/image-copies";
 import { qtyLimitsFrom } from "@/lib/store/qty-limits";
 import RecentlyViewed from "../../../../../components/store/recently-viewed";
+import { isProductId } from "../../../../../lib/store/product-id";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; id: string }> }): Promise<Metadata> {
   const { slug, id } = await params;
+  // اللينك اللي معرّفه مش uuid مش منتج: القرار قبل أي قراءة، وإلا القاعدة بترجع خطأ والخطأ بيترسم
+  // صفحة بحالة 200 بدل 404.
+  if (!isProductId(id)) notFound();
   const meta = await storeMeta(slug);
   // The product is read through the page's own workspace, not by its id alone. A product id from another
   // shop is not this shop's product, and the page body below already filters that way — the metadata did
@@ -95,6 +99,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   // store's own preview does. Without it a merchant comparing themes would see the product page ignore
   // her choice and conclude the theme does not reach it.
   const previewTheme = themeOverride;
+  if (!isProductId(id)) return notFound();
   const sb = publicReader();
   // الصفحة المؤرشفة مش متجر: نفس القراية المشتركة، وإلا المنتج يفضل شغّال بعد أرشفة متجره.
   const page = await readSlugPage<{ id: string; workspace_id: string; headline: string | null; body?: unknown }>(sb as never, slug, "id,workspace_id,headline,body");
