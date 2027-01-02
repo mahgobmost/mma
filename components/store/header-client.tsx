@@ -171,9 +171,6 @@ ${sectionSpaceCss(theme.sectionSpace)}
    reference shop does it. Hover only lifts it a little — it never appears out of nothing, because a
    button that only exists on a mouse is a button half the shoppers never see. */
 .st-tile-sold{position:absolute;inset-inline:12px;bottom:12px;display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;background:var(--st-card);color:var(--st-muted);font-family:var(--st-display);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
-.st-tile-add{position:absolute;inset-inline:12px;bottom:12px;transition:transform .2s ease}
-.st-tile-add .st-quickadd{background:var(--st-card);color:var(--st-ink);border:0;min-height:44px;height:44px;padding:0 10px;border-radius:999px;font-size:12px;letter-spacing:2px;line-height:1;text-align:center;justify-content:center;box-shadow:0 1px 10px rgba(0,0,0,.06)}
-.st-tile-add .st-quickadd:hover{background:var(--st-card);transform:none;opacity:.9}
 /* زر الإضافة تحت الكارت (مقاسات المرجع): كامل العرض، ٤١px، radius ٨، خلفية الأكسنت، ١٢.٥/٧٠٠. */
 .st-tile-buy{padding:0 12px 12px}
 .st-tile-buy .st-quickadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:41px;height:41px;border:0;border-radius:8px;background:var(--st-accent);color:var(--st-accent-ink);font-size:12.5px;font-weight:700;letter-spacing:0;padding:0 10px}
@@ -181,7 +178,6 @@ ${sectionSpaceCss(theme.sectionSpace)}
 .st-tile{background:var(--st-card);border:1px solid var(--st-line);border-radius:10px;overflow:hidden}
 .st-tile-body{padding:12px 12px 8px}
 .st-tile:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,24,40,.08)}
-.st-tile:hover .st-tile-add{transform:translateY(-2px)}
 @media(hover:none){.st-tile-add{inset-inline:auto;inset-inline-end:10px;bottom:10px;width:36px}
 .st-tile-add .st-quickadd{width:44px;height:44px;min-height:44px;padding:0;border-radius:999px;font-size:0;background:var(--st-card);color:var(--st-ink);box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .st-tile-add .st-quickadd::before{content:"+";font-size:18px;font-weight:600;letter-spacing:0}}

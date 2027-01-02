@@ -20,7 +20,8 @@ describe("عملة المتجر", () => {
   it("والمتجر بيقرا العملة من نفس مكان الإعدادات", () => {
     const page = read("app/s/[slug]/page.tsx");
     expect(page).toContain("storeCurrency(slug)");
-    expect(page).toContain("shopCurrency(shopCurrencyCode, product.currency)");
+    // القراية بقت في `Promise.all` واحدة، والقيمة بتوصل من هناك لكل شاشة.
+    expect(page).toContain("options.currency");
     // والرف بيستقبلها، مش بيفترض الجنيه.
     expect(page).toContain("currency={shopCurrencyCode}");
     expect(read("components/store/shelf.tsx")).toContain("shopCurrency(currency, product.currency)");

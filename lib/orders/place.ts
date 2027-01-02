@@ -130,6 +130,17 @@ export function placeFailure(reply: PlaceReply): PlaceFailure | null {
       log: `${log} · constraint=${constraint || "(unnamed)"} · القيد ده هو اللي رفض الصف — بيتصلح في القاعدة، مش بإعادة المحاولة`,
     };
   }
+  // `42501` = القاعدة رفضت التنفيذ نفسه (صلاحية/منع). الدالة بترمي الرسالة دي بنفسها لأي عمود
+  // محظور على الزائر، فالنص الخام بيقول **أنهي** عمود — والرسالة العامة «السيستم مش قادر» كانت
+  // بتخلي العطل يفضل مجهول ساعة كاملة. الرد بيحمل السبب، والشاشة بتقول الحقيقة.
+  if (dbCode === "42501" || /order_place_forbidden|permission denied/i.test(error?.message ?? "")) {
+    return {
+      code: "order_refused_by_policy",
+      status: 500,
+      message: "الأوردر ماتسجّلش — المتجر رفض البيانات اللي جاية مع الطلب. كلّمنا على واتساب ونسجّله لك.",
+      log: `${log} · القاعدة رفضت التنفيذ (42501) — النص الخام بيقول العمود/السبب`,
+    };
+  }
   // A fault on our side, not a mistake the customer can fix by pressing again. «جرّب تاني» here is a
   // lie that keeps the shopper pressing while the shop loses the sale.
   return { code: code || dbCode || "order_write_failed", status: 500, message: SYSTEM, log };

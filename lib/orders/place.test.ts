@@ -9,8 +9,9 @@ import { placeFailure, placedNumber } from "./place";
 describe("what a failed placement says", () => {
   it("keeps the database's own code and does not ask the customer to retry a fault", () => {
     const failure = placeFailure({ data: null, error: { message: "permission denied for function order_place", code: "42501" } });
+    // 42501 بقى ليه رسالة بتقول إن المتجر رفض البيانات — مش «جرّب تاني» على عطل في القاعدة.
+    expect(failure?.code).toBe("order_refused_by_policy");
     expect(failure?.status).toBe(500);
-    expect(failure?.code).toBe("42501");
     expect(failure?.message).not.toContain("جرّب تاني");
     expect(failure?.log).toContain("permission denied");
   });

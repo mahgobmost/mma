@@ -221,7 +221,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           .st-collage-cell{position:relative;overflow:hidden;background:${theme.soft}}
           .st-collage-cell img{width:100%;height:100%;object-fit:cover;display:block}
           .st-collage-copy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px;color:#fff}
-          .st-collage-scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,14,30,.62),rgba(10,14,30,.18) 55%,rgba(10,14,30,0))}
+          .st-collage-scrim{position:absolute;inset:0;background:linear-gradient(to top,${withAlpha(theme.ink, 0.62)},${withAlpha(theme.ink, 0.18)} 55%,${withAlpha(theme.ink, 0)})}
           .st-collage-cta{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 28px;border-radius:12px;background:#fff;color:${theme.accent};font-weight:800;font-size:15px;text-decoration:none}
           @media (max-width:640px){
             .st-collage{grid-template-columns:minmax(0,1fr);height:auto}

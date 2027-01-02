@@ -78,7 +78,7 @@ export function Shelf({
              الصف بيفضل ملزوق في بداية RTL — الفراغ في آخر الصف هو اللي بيتشال، مش أوله. */
           @media (min-width:641px){.st-shelf-snap.is-short>li{flex:1 1 0;max-width:none}}
           /* النص مايتقصّش: الاسم سطرين بـclamp، والسعر سطر واحد، وزرار الإضافة مايلفّش. */
-          .st-shelf-snap .st-tile-price,.st-shelf-snap .st-tile-add,.st-shelf-snap .st-tile-add a,.st-shelf-snap .st-tile-add button{white-space:nowrap}
+          .st-shelf-snap .st-tile-price,.st-shelf-snap .st-tile-buy,.st-shelf-snap .st-tile-buy button{white-space:nowrap}
           .st-shelf-snap .st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
           @media (max-width:1023px){.st-shelf-snap>li{flex:0 0 calc(33.333% - 11px)}}
           @media (max-width:640px){

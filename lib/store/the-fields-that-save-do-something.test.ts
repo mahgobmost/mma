@@ -69,7 +69,7 @@ describe("حشو الأقسام", () => {
       "components/store/hero.tsx",
       "components/store/shell.tsx",
       "components/store/reviews-carousel.tsx",
-      "app/s/[slug]/page.tsx",
+      // الصفحة الرئيسية مابقتش بترسم أقسام: بتسلّمها لمكوّناتها، فالحشو بيتقاس في اللي بيرسمه.
     ]) {
       const source = read(path);
       expect(source, path).toContain("sectionSpaceStyle(");

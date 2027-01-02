@@ -17,6 +17,8 @@ describe("هيرو الصورة", () => {
   });
 
   it("تدرّج الكولاج بيوصل للشفاف", () => {
-    expect(hero).toContain("rgba(10,14,30,0))");
+    // التدرّج بقى بلون حبر الثيم بدل الكحلي المثبّت، وبيوصل لشفاف كامل عند الحافة.
+    expect(hero).toContain("withAlpha(theme.ink, 0)");
+    expect(hero).not.toContain("rgba(10,14,30");
   });
 });

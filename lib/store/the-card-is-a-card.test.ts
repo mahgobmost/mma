@@ -18,7 +18,8 @@ describe("كارت المنتج", () => {
 
   it("الزر برّه اللينك، مش جواه", () => {
     const linkEnd = shelf.indexOf("</Link>");
-    const buy = shelf.indexOf("st-tile-buy");
+    // القاعدة بتذكر الاسم في CSS، فاللي بيتقاس هو عنصر الـJSX نفسه.
+    const buy = shelf.indexOf('className="st-tile-buy"');
     expect(buy).toBeGreaterThan(linkEnd);
   });
 

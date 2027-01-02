@@ -14,8 +14,11 @@ describe("الزرار جوّه اللينك", () => {
     expect(quickAdd).toContain("event.stopPropagation()");
   });
 
-  it("والكارت فعلًا بيحط الزرار جوّه لينك — عشان السبب يفضل مكتوب", () => {
+  it("والكارت مابيحطش الزرار جوّه لينك — النقر مايفتحش المنتج بالغلط", () => {
+    // العطل القديم: `<a><button>` — الضغط على «ضيفه للسلة» كان بيفتح صفحة المنتج كمان.
+    // الكارت بقى بيحط الزرار **بره** اللينك، والحارس بيثبت إنه مايرجعش.
     const inLink = (source: string) => /<Link[\s\S]{0,900}<QuickAdd/.test(source);
-    expect(inLink(shelf) || inLink(landing)).toBe(true);
+    expect(inLink(shelf)).toBe(false);
+    expect(inLink(landing)).toBe(false);
   });
 });

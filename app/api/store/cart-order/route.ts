@@ -397,7 +397,14 @@ export async function POST(request: Request) {
   const failure = placeFailure(placed);
   if (failure) {
     console.error("cart-order: order not placed", failure.log);
-    return fail(failure.status, failure.code, failure.message);
+    // النص الخام والكود مع الرد: من غيرهم العطل بيبقى «السيستم مش قادر» ومحدش يعرف السبب.
+    const raw = (placed.error ?? null) as { message?: string; details?: string | null; hint?: string | null; code?: string } | null;
+    return fail(failure.status, failure.code, failure.message, {
+      message: raw?.message ?? failure.log,
+      details: raw?.details ?? null,
+      hint: raw?.hint ?? null,
+      code: raw?.code ?? null,
+    });
   }
   const answer = (placed.data ?? null) as PlaceAnswer | null;
   const id = answer?.id ?? null;
