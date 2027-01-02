@@ -259,6 +259,11 @@ ${sectionSpaceCss(theme.sectionSpace)}
 .st-tile-price,
 .st-tile-rating-value { color: var(--st-ink); }        /* كان #151515 */
 
+/* السعر ليه متغيّر خاص به («--st-price»): الثيم اللي بيطلب priceAccent بيحط فيه الأكسنت. القاعدة
+   اللي فوق بتشمل st-tile-price وبنفس الـspecificity، فكانت بتغلب القاعدة الأخصّ وترجّع السعر حبر —
+   القياس على bm-tayar طلّع --st-price:#C8102E والسعر المرسوم #111214. القاعدة دي أخصّ فبتكسب. */
+.st-tile .st-tile-price { color: var(--st-price); }
+
 .st-tile-sub,
 .st-tile-rating-count { color: var(--st-muted); }      /* كان rgba(21,21,21,.6) */
 
