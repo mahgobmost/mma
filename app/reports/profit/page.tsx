@@ -57,6 +57,9 @@ type Report = {
     margin: number | null;
     measured: number;
     unmeasured: number;
+    /** كام أوردر عمولته مسجّلة عليه، وكام واحد محسوب بإعداد الشحن (تقدير). */
+    feeRecorded?: number;
+    feeFromSettings?: number;
     /** كل رقم مغطي كام أوردر — المقام اللي بيتكتب جنبه. */
     covered: { collected: number; cost: number; shipping: number; codFee: number; margin: number };
   };
@@ -215,6 +218,17 @@ function ProfitView() {
 
               <Card title="من فين جت الأرقام" description={feeSentence(report)}>
                 <div style={{ display: "grid", gap: 6, fontSize: "var(--text-13)", color: "var(--text-secondary)", lineHeight: 1.9 }}>
+                  {/* تكلفة المنتج بتتقرا من `product_costs` اللي مالهاش تاريخ: صف واحد لكل منتج بيتحدث
+                      في مكانه. فتغيير تكلفة النهاردة بيغيّر هامش أوردرات الشهر اللي فات — والتاجر لازم
+                      يعرف ده قبل ما يبني قرار على الرقم. */}
+                  <span data-cost-basis>
+                    الهامش محسوب بتكلفة المنتج <b>الحالية</b>، مش بتكلفة وقت البيع: تغيير تكلفة منتج النهاردة بيغيّر هامش أوردراته القديمة.
+                  </span>
+                  {typeof report.totals.feeFromSettings === "number" && report.totals.feeFromSettings > 0 ? (
+                    <span data-fee-source>
+                      عمولة التحصيل: {report.totals.feeRecorded ?? 0} أوردر مسجّلة عليه من الشركة، و{report.totals.feeFromSettings} محسوبين بإعداد الشحن (تقدير) — الفرق بينهم مكسب وهمي.
+                    </span>
+                  ) : null}
                   <span>
                     {report.scanned.toLocaleString("en-US")} من{" "}
                     {typeof report.periodOrders === "number" ? report.periodOrders.toLocaleString("en-US") : "عدد غير معروف"} أوردر في الفترة

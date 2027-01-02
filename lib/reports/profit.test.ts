@@ -111,3 +111,21 @@ describe("مجاميع التقرير", () => {
     expect(report.lines[2]?.missing).toEqual(["تكلفة المنتجات"]);
   });
 });
+
+// تكلفة المنتج في `product_costs` مالهاش تاريخ (صف واحد لكل منتج، `updated_at` بس)، فالهامش محسوب
+// بتكلفة النهاردة مش بتكلفة وقت البيع — والتقرير لازم يقولها. والعمولة: المسجّلة على الأوردر هي اللي
+// الشركة خدته فعلًا، والإعداد تقدير — والفرق بينهم مكسب وهمي، فالعددين بيتقالوا.
+describe("التقرير بيقول أساس أرقامه", () => {
+  it("بيفرّق بين عمولة مسجّلة على الأوردر وعمولة محسوبة بإعداد الشحن", () => {
+    const report = profitReport(
+      [
+        { order_id: "o1", collected: 1000, cost: 400, shipping: 60, recordedFee: 15 },
+        { order_id: "o2", collected: 500, cost: 200, shipping: 60 },
+        { order_id: "o3", collected: 800, cost: 300, shipping: 60 },
+      ],
+      settings,
+    );
+    expect(report.totals.feeRecorded).toBe(1);
+    expect(report.totals.feeFromSettings).toBe(2);
+  });
+});

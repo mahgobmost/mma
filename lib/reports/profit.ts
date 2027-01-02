@@ -88,6 +88,12 @@ export type ProfitReport = {
     unmeasured: number;
     /** كل رقم مغطي كام أوردر — المقام اللي بيتكتب جنبه على الشاشة. */
     covered: { collected: number; cost: number; shipping: number; codFee: number; margin: number };
+    /**
+     * مصدر العمولة: كام أوردر عمولته **مسجّلة عليه** (اللي الشركة خدته فعلًا)، وكام واحد محسوب
+     * بإعداد الشحن. الإعداد تقدير، والفرق بينه وبين المسجّل مكسب وهمي — فالعددين بيتقالوا.
+     */
+    feeRecorded: number;
+    feeFromSettings: number;
   };
 };
 
@@ -191,6 +197,8 @@ export function profitReport(orders: ProfitOrder[], settings: FinanceSettings): 
         codFee: codFee.orders,
         margin: margin.orders,
       },
+      feeRecorded: lines.filter((line) => line.feeSource === "order").length,
+      feeFromSettings: lines.filter((line) => line.feeSource === "settings").length,
     },
   };
 }

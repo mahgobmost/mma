@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 
   // حق التعديل بيتفحص قبل النداء: الدالة بتفحصه كمان جوه المعاملة، بس راوت بيكتب على مساحة
   // لازم يقول «مش مسموح» بنفسه — مش يبعت الكتابة ويسيب الرفض يجي من جوه.
-  const order = await sb.from("landing_orders").select("workspace_id").eq("id", orderId).is("deleted_at", null).maybeSingle();
+  const order = await sb.from("landing_orders").select("workspace_id").eq("id", orderId).is("archived_at", null).maybeSingle();
   if (order.error) return fail(400, "read_failed", "مش قادرين نقرا الأوردر — جرّب تاني.");
   if (!order.data) return fail(404, "order_not_found", (SAID.order_not_found ?? "الأوردر مش موجود."));
   const workspaceId = String((order.data as { workspace_id?: string }).workspace_id ?? "");
