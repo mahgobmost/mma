@@ -76,21 +76,33 @@ function Feed() {
       return;
     }
     setError(null);
-    // الإشعارات بتاعة المستخدم ده في المتجر المفتوح: القايمة كانت بتقرا بالـRLS بس، فالعضو في متجرين
-    // كان بيشوف إشعارات الاتنين في قايمة واحدة.
-    const who = await sb.auth.getUser();
-    const uid = who.data.user?.id ?? "";
+    // إشعارات المتجر المفتوح — **كلها**، مش بس اللي عليها اسم المستخدم ده.
+    //
+    // العيب المقيس: الفلتر `.eq("user_id", uid)` كان بيرجّع صفر صف لأن كل الإشعارات بتتكتب بـ
+    // `user_id = null` (المستلم هو المتجر مش شخص)، فالشاشة كانت بتقول «مفيش إشعارات» والقاعدة فيها ٥٠.
+    // القاعدة نفسها بتسمح لكل عضو مساحة يقرا (`notifications_select` على `is_workspace_member`)، والـRLS
+    // هو اللي بيحدد مين يشوف إيه — مش شرط إضافي في الواجهة.
     const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     const { data, error: readError, count } = await sb
       .from("notifications")
       .select("id,event,title,body,status,created_at", { count: "exact" })
       .eq("workspace_id", workspaceId)
-      .eq("user_id", uid)
       .order("created_at", { ascending: false })
       .limit(100);
     if (readError) setError(humanError(readError));
     else {
-      setRows((data ?? []) as Notification[]);
+      const list = (data ?? []) as Notification[];
+      // «مقروء» حقيقة عن شخص وإشعار، مش عمود على الإشعار: الصف الواحد بيتقري لكل الفريق، ولو كل واحد
+      // علّمه مقروء على الصف نفسه، أول واحد يفتح بيمسحه على الباقي. المصدر `notification_reads` (0185).
+      const who = await sb.auth.getUser();
+      const uid = who.data.user?.id ?? "";
+      if (uid && list.length) {
+        const reads = await sb.from("notification_reads").select("notification_id").eq("user_id", uid).in("notification_id", list.map((row) => row.id));
+        const mine = new Set(((reads.data ?? []) as Array<{ notification_id: string }>).map((row) => row.notification_id));
+        setRows(list.map((row) => (mine.has(row.id) ? { ...row, status: "read" } : row)));
+      } else {
+        setRows(list);
+      }
       setTotal(typeof count === "number" ? count : null);
     }
   }, []);
@@ -104,16 +116,18 @@ function Feed() {
     // and came back unread on the next load — the badge kept counting a notification already dealt with.
     const who = await sb.auth.getUser();
     const uid = who.data.user?.id ?? "";
-    const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (!uid) {
+      setError("مقدرناش نحدد الحساب — الإشعار ماتعلّمش.");
+      setBusy(null);
+      return;
+    }
+    // صف «أنا قريت ده»، مش تعديل على الإشعار: زميلي في نفس المتجر ليه قرايته لوحده.
     const { data: wrote, error: writeError } = await sb
-      .from("notifications")
-      .update({ status: "read", read_at: new Date().toISOString() })
-      .eq("id", id)
-      .eq("workspace_id", workspaceId)
-      .eq("user_id", uid)
-      .select("id");
+      .from("notification_reads")
+      .upsert({ notification_id: id, user_id: uid }, { onConflict: "notification_id,user_id", ignoreDuplicates: true })
+      .select("notification_id");
     if (writeError) setError(humanWriteError(writeError));
-    else if (!((wrote ?? []) as unknown[]).length) setError("الإشعار ماتعلّمش كمقروء — مش من حقك تعدّله.");
+    else if (!((wrote ?? []) as unknown[]).length) setError("الإشعار ماتعلّمش كمقروء — جرّب تحديث الصفحة.");
     else setRows((current) => current.map((row) => (row.id === id ? { ...row, status: "read" } : row)));
     setBusy(null);
   }
@@ -142,18 +156,22 @@ function Feed() {
       setClearing(false);
       return;
     }
+    // الصفوف اللي على الشاشة ولسه مقروءتش لصاحب الجلسة — القراءة لكل واحد، مش للفريق.
+    const unreadIds = rows.filter((row) => row.status !== "read").map((row) => row.id);
+    if (!unreadIds.length) {
+      setError("مفيش إشعار لسه مقروءش.");
+      setClearing(false);
+      return;
+    }
     const write = await sb
-      .from("notifications")
-      .update({ status: "read", read_at: new Date().toISOString() })
-      .eq("status", "pending")
-      .eq("workspace_id", workspaceId)
-      .eq("user_id", uid)
-      .select("id");
+      .from("notification_reads")
+      .upsert(unreadIds.map((id) => ({ notification_id: id, user_id: uid })), { onConflict: "notification_id,user_id", ignoreDuplicates: true })
+      .select("notification_id");
     if (write.error) setError(humanWriteError(write.error));
     else {
       // The rows the database says it changed, not every row on screen: the write only matches `pending`,
       // and a feed that shows «الكل اتقري» over rows it never touched is the same lie in a bigger font.
-      const marked = new Set(((write.data ?? []) as Array<{ id: string }>).map((row) => row.id));
+      const marked = new Set(((write.data ?? []) as Array<{ notification_id: string }>).map((row) => row.notification_id));
       if (marked.size === 0) setError("مفيش إشعار اتعلّم كمقروء — مفيش صف اتغيّر.");
       else setRows((current) => current.map((row) => (marked.has(row.id) ? { ...row, status: "read" } : row)));
       if (!token) setError(null);
