@@ -583,7 +583,7 @@ function OrdersDesk() {
         description="كل طلب بحالته ومبلغه، والبحث والفلاتر بتفضل فوق الجدول."
         actions={
           <>
-            <Button kind="secondary" size="sm" disabled={rows.length === 0 || exporting} loading={exporting} data-why={rows.length === 0 ? "مفيش أوردر في الفلتر ده عشان يتصدّر" : undefined} onClick={() => void exportCsv()}>
+            <Button kind="secondary" size="sm" disabled={rows.length === 0 || exporting} loading={exporting} why={rows.length === 0 ? "مفيش أوردر في الفلتر ده عشان يتصدّر" : undefined} onClick={() => void exportCsv()}>
               <ExportIcon /> {exporting ? "بيجهّز الملف…" : "تصدير الكل"}
             </Button>
             <Button size="sm" href="/orders/new" prefetch={false}>

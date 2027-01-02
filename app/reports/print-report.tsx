@@ -48,7 +48,7 @@ export function PrintReportButton({ disabled }: { disabled?: boolean }) {
         kind="secondary"
         onClick={print}
         disabled={disabled}
-        data-why={disabled ? "الطباعة بتفتح بعد ما التقرير يتحمّل — استنى الرقم يظهر." : undefined}
+        why={disabled ? "الطباعة بتفتح بعد ما التقرير يتحمّل — استنى الرقم يظهر." : undefined}
       >
         تصدير PDF
       </Button>

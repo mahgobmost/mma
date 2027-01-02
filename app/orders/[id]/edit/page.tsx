@@ -312,7 +312,7 @@ function EditOrder() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {/* الزرار مقفول بسبب مكتوب: القيمة الغلط بتوقف الحفظ قبل ما يتبعت أي نداء، والرسالة
                       جنب الحقل مش في بانر بعيد. */}
-                  <Button disabled={busy || Boolean(issue)} data-why={issue?.message} onClick={() => void save()} loading={busy}>احفظ</Button>
+                  <Button disabled={busy || Boolean(issue)} why={issue?.message} onClick={() => void save()} loading={busy}>احفظ</Button>
                   <Button kind="tertiary" href={back}>إلغاء</Button>
                 </div>
               </div>

@@ -21,8 +21,9 @@ const SCREENS: Record<string, string[]> = {
   "app/coupons/page.tsx": ["أضيفي", "احفظي", "وقّفيه", "حذف", "تعديل"],
   "app/themes/page.tsx": ["عدّل", "استخدمي"],
   "app/themes/store-banners.tsx": ["ضيفي بانر", "احفظي البانرات"],
-  "app/returns/page.tsx": ["سجّل المرتجع"],
+  "app/returns/page.tsx": ["سجّل المرتجع", "حرّك"],
   "app/pages/page.tsx": ["انشر", "أرشف", "أرشفها"],
+  "components/landing-templates.tsx": ["ابدأ من القالب"],
   "app/collections/page.tsx": ["احفظ", "شيل", "غيّري"],
   "app/segments/page.tsx": ["شريحة جديدة", "احفظ"],
   "app/reviews/page.tsx": ["انشرها", "اخفيها"],
@@ -105,6 +106,8 @@ describe("شاشات الإدارة", () => {
         if (!/onClick/.test(tag)) return;
         // إلغاء/قفل نافذة أو رجوع لقراية: مش كتابة، ومينفعش يتعطّل على المشاهد.
         if (/onClick=\{\(?\)?\s*=>?\s*[^}]*set[A-Z]\w*\((null|false)\)|onClose\}|setOpen\(false\)/.test(tag)) return;
+        // معاينة: بتقرا القالب وترندره، مابتكتبش حاجة.
+        if (/void loadDraft\(/.test(tag)) return;
         // إعادة محاولة: الكتابة نفسها اترفضت وسببها معروض جنبها — الزرار مش فعل جديد.
         if (lines.slice(at, at + 8).join("\n").includes("جرّب تاني")) return;
         // نفس الحاجة جوه تنبيه الخطأ: «حاول تاني» تحت رسالة الرفض — السبب مكتوب فوقه.

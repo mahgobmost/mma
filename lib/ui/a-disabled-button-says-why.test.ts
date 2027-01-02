@@ -78,3 +78,30 @@ describe("السبب مش رسالة ممكن تكون فاضية", () => {
     }
   });
 });
+
+// `<Button data-why={…}>` بيتشال في الكِت.
+//
+// العطل المقيس: ٧ أزرار «أرشفة» في `/products` كانوا مقفولين وسببهم مكتوب في `data-why` — و`Button`
+// مابيمرّرش الأتريبيوتس اللي مابيعرفهاش، فالاتنين (title وdata-why) مكانوش بيوصلوا للـDOM خالص.
+// السبب على `Button` اسمه `why`، وهو اللي بيتحوّل لـ`title` و`data-why` على العنصر.
+describe("سبب زرار الكِت اسمه why", () => {
+  it("مفيش <Button data-why>", () => {
+    const offenders: string[] = [];
+    for (const file of [...files(join(root, "app")), ...files(join(root, "components"))]) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, at) => {
+        if (!/<Button\b/.test(line)) return;
+        // نص فتح الزرار كامل: من `<Button` لحد `>` اللي بيقفله.
+        const tag: string[] = [];
+        for (let end = at; end < Math.min(lines.length, at + 16); end++) {
+          const row = lines[end] ?? "";
+          tag.push(row);
+          const trimmed = row.trimEnd();
+          if (trimmed.endsWith(">") && !trimmed.endsWith("=>")) break;
+        }
+        if (tag.join("\n").includes("data-why=")) offenders.push(`${file.slice(root.length + 1)}:${at + 1}`);
+      });
+    }
+    expect(offenders, offenders.join(" · ")).toEqual([]);
+  });
+});

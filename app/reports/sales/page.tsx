@@ -297,7 +297,7 @@ function ReportView() {
                 loading={downloading}
                 onClick={() => void startExport()}
                 disabled={state !== "ready" || empty}
-                data-why={empty ? "مفيش أوردرات في الفترة دي — مفيش ملف يتنزّل." : state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل." : undefined}
+                why={empty ? "مفيش أوردرات في الفترة دي — مفيش ملف يتنزّل." : state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل." : undefined}
               >
                 {exporting ? `بيتجهّز — ${exporting.rows}${exporting.total === null ? "" : ` من ${exporting.total}`}` : "نزّل CSV"}
               </Button>

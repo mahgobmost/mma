@@ -497,7 +497,7 @@ export default function ThemesPage() {
                 kind="secondary"
                 loading={creating}
                 disabled={roleLoading || !canManage || stores.length > 0}
-                data-why={stores.length > 0 ? "المتجر موجود بالفعل — الثيم بيتظبط من الكروت تحت" : canManage ? undefined : createWhy}
+                why={stores.length > 0 ? "المتجر موجود بالفعل — الثيم بيتظبط من الكروت تحت" : canManage ? undefined : createWhy}
                 onClick={() => void createStore()}
               >
                 {stores.length > 0 ? "المتجر موجود" : "اعملي متجرك"}

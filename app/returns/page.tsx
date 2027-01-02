@@ -365,7 +365,7 @@ export default function ReturnsPage() {
                     ? "جرّب رقم تليفون تاني، أو امسح البحث تشوف كل المرتجعات."
                     : "لما عميل يرجّع حاجة، سجّلها هنا: بتفضل في القايمة لحد ما تستلمها وترجّع الكمية للمخزون."
                 }
-                action={search.trim() ? <Button why={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
+                action={search.trim() ? <Button why={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button why={readOnly ? write.why : undefined} disabled={readOnly} onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
               />
             }
           />

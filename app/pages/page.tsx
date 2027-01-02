@@ -332,7 +332,7 @@ function Pages() {
 
       <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
         {/* The way in: a template builds the page, and the list below is what came out of it. */}
-        <LandingTemplates />
+        <LandingTemplates readOnly={readOnly} why={write.why} />
 
         {error ? <Banner tone="error" title="القراءة ماحصلتش">{error}</Banner> : null}
         {note ? <Banner tone="info" onClose={() => setNote(null)}>{note}</Banner> : null}
@@ -452,7 +452,7 @@ function Pages() {
                           رجّعها
                         </Button>
                       ) : (
-                        <Button kind="tertiary" size="sm" onClick={() => setArchiving(row)} disabled={readOnly || busy || !archivedReady} title={archivedReady ? undefined : "الأرشفة محتاجة تحديث القاعدة لسه ماتطبقش"}>
+                        <Button kind="tertiary" size="sm" onClick={() => setArchiving(row)} disabled={readOnly || busy || !archivedReady} why={readOnly ? write.why : archivedReady ? undefined : "الأرشفة محتاجة تحديث القاعدة لسه ماتطبقش"}>
                           أرشفة
                         </Button>
                       )}

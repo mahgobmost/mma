@@ -542,7 +542,7 @@ function ProductsPage() {
                 {/* الأرشفة موجودة في كل دور ومقفولة للمشاهد: عنصر مخفي بيخلّي العضو يفتكر إن المنتج
                     مافيهوش أرشفة أصلاً، والسبب لازم يتقرا على الشاشة مش في `title`. */}
                 {!product.deleted_at ? (
-                  <Button kind="destructive" size="sm" disabled={roleLoading || !canManage} data-why={canManage ? undefined : roleWhy} onClick={() => setDeleting(product)}>
+                  <Button kind="destructive" size="sm" disabled={roleLoading || !canManage} why={canManage ? undefined : roleWhy} onClick={() => setDeleting(product)}>
                     أرشفة
                   </Button>
                 ) : null}

@@ -28,7 +28,7 @@ import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/kit";
 
 type Page = { id: string; headline: string | null; slug: string | null };
 
-export function LandingTemplates({ pageId }: { pageId?: string | null }) {
+export function LandingTemplates({ pageId, readOnly = false, why }: { pageId?: string | null; readOnly?: boolean; why?: string }) {
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [target, setTarget] = useState<string>(pageId ?? "");
@@ -251,7 +251,7 @@ export function LandingTemplates({ pageId }: { pageId?: string | null }) {
                     <Button kind="secondary" size="sm" onClick={() => { setPreview({ id: template.id, width: 1440 }); void loadDraft(template); }}>معاينة 1440</Button>
                   </>
                 ) : null}
-                <Button size="sm" loading={applying === template.id} onClick={() => void applyTemplate(template)}>ابدأ من القالب</Button>
+                <Button size="sm" why={readOnly ? why : undefined} disabled={readOnly} loading={applying === template.id} onClick={() => void applyTemplate(template)}>ابدأ من القالب</Button>
               </div>
             </li>
           ))}

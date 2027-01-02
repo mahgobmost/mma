@@ -263,7 +263,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
             kind="secondary"
             loading={saving}
             disabled={saving || Object.values(answers).every((value) => !value.trim())}
-            data-why={Object.values(answers).every((value) => !value.trim()) ? "اكتب حقل واحد على الأقل عشان تكمّل" : undefined}
+            why={Object.values(answers).every((value) => !value.trim()) ? "اكتب حقل واحد على الأقل عشان تكمّل" : undefined}
             onClick={() => void saveAndContinue()}
           >
             احفظ وكمّل
@@ -274,7 +274,7 @@ export function StartRun({ projectId, label = "ابدأ التشغيل", onDone 
         onClick={() => void start()}
         loading={busy}
         disabled={button.disabled}
-        data-why={button.why}
+        why={button.why}
       >
         {button.text}
       </Button>

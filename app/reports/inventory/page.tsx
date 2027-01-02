@@ -177,7 +177,7 @@ function ReportView() {
                 loading={downloading}
                 onClick={() => void download()}
                 disabled={state !== "ready"}
-                data-why={state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل — استنى الأرقام تظهر." : undefined}
+                why={state !== "ready" ? "التصدير بيفتح بعد ما التقرير يتحمّل — استنى الأرقام تظهر." : undefined}
               >
                 نزّل CSV
               </Button>

@@ -165,10 +165,10 @@ export function BrainSuggestions({ projectId, onApplied }: { projectId: string; 
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <strong style={{ fontSize: "var(--text-13)" }}>{group.title}</strong>
                 <span style={{ fontSize: "var(--text-12)", color: "var(--text-secondary)" }}>{group.note}</span>
-                <Button kind="secondary" loading={busy !== null} disabled={busy !== null} data-why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decideAll(group.items, true)}>
+                <Button kind="secondary" loading={busy !== null} disabled={busy !== null} why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decideAll(group.items, true)}>
                   اقبل كل الاقتراحات في القسم ده
                 </Button>
-                <Button kind="secondary" loading={busy !== null} disabled={busy !== null} data-why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decideAll(group.items, false)}>
+                <Button kind="secondary" loading={busy !== null} disabled={busy !== null} why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decideAll(group.items, false)}>
                   ارفضهم
                 </Button>
               </div>
@@ -181,10 +181,10 @@ export function BrainSuggestions({ projectId, onApplied }: { projectId: string; 
                     <Badge tone="neutral">{TAG_LABEL[row.tag ?? ""] ?? row.tag ?? "استنتاج"}</Badge>
                     {row.confidence !== null ? <span style={{ color: "var(--text-secondary)" }}>{`ثقة ${row.confidence}%`}</span> : null}
                     {row.source_note ? <span style={{ color: "var(--text-muted)" }}>{`المصدر: ${row.source_note}`}</span> : null}
-                    <Button kind="secondary" loading={busy === row.id} disabled={busy !== null} data-why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decide(row, true)}>
+                    <Button kind="secondary" loading={busy === row.id} disabled={busy !== null} why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decide(row, true)}>
                       اقبل
                     </Button>
-                    <Button kind="secondary" loading={busy === row.id} disabled={busy !== null} data-why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decide(row, false)}>
+                    <Button kind="secondary" loading={busy === row.id} disabled={busy !== null} why={busy !== null ? "فيه قرار بيتسجل دلوقتي" : undefined} onClick={() => void decide(row, false)}>
                       ارفض
                     </Button>
                   </li>
