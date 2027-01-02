@@ -163,6 +163,19 @@ export async function middleware(request: NextRequest) {
       }
     }
 
+    // **`?theme=` على صفحة المتجر: تحويل، مش تجاهل.** المسار العام مابيقراش `searchParams` عن قصد
+    // (أي باراميتر بيحوّل الصفحة dynamic، والزائر مش محتاج ده)، والمعاينة على `/preview?theme=`. لكن
+    // اللينك القديم `?theme=impact` كان **بيدخل الصفحة العامة ويتجاهل الثيم في السكوت** — فاللي بيقيس
+    // «الثيم بيتطبق؟» على اللينك ده بيشوف نفس الشكل ٧٦ مرة ويستنتج إن الثيمات متطابقة. التحويل هنا
+    // بيخلي اللينك القديم يقول الحقيقة.
+    if (!first && segments[1] && request.nextUrl.searchParams.has("theme")) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/s/${segments[1]}/preview`;
+      const moved = NextResponse.redirect(url, { status: 307 });
+      moved.headers.set("x-mw", "1");
+      return hardened(moved, mode, nonce);
+    }
+
     // علامة تشخيص: بتقول إن الـmiddleware اشتغل أصلًا على الـruntime ده. من غيرها كل قرار 404
     // بيعتمد على ملف ممكن يكون مش بيتنفّذ.
     const passed = NextResponse.next({ request: { headers } });
