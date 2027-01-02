@@ -13,4 +13,8 @@ describe("تسجيل خطأ قبل ما يكون ليه مساحة", () => {
   it("والرد بيقول id: null بصدق لما مفيش صف راجع", () => {
     expect(route).toContain("hasWorkspace ?");
   });
+  it("user_ref بياخد هوية المستخدم الموثّقة، مش قيمة من الكلاينت", () => {
+    expect(route).toContain("userRef: me.data.user.id");
+    expect(route).not.toContain("String(body.userRef)");
+  });
 });

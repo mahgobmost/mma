@@ -51,20 +51,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_body" }, { status: 400 });
   }
 
+  // المستخدم بيتحقق منه **قبل** بناء الصف: `user_ref` بياخد هويته الموثّقة، مش حاجة الكلاينت بيقولها —
+  // وإلا أي حد يكتب خطأ باسم حد تاني ويقراه هو.
+  const sb = client(token);
+  const me = await sb.auth.getUser();
+  if (me.error || !me.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
+
   const event = errorEventFor({
     route: String(body.route ?? ""),
     message: String(body.message ?? ""),
     code: body.code == null ? null : String(body.code),
     sha: body.sha == null ? null : String(body.sha),
     workspaceId: body.workspaceId == null ? null : String(body.workspaceId),
-    userRef: body.userRef == null ? null : String(body.userRef),
+    userRef: me.data.user.id,
     context: typeof body.context === "object" && body.context ? (body.context as Record<string, unknown>) : {},
   });
   if (!event) return NextResponse.json({ ok: false, code: "nothing_to_record" }, { status: 400 });
-
-  const sb = client(token);
-  const me = await sb.auth.getUser();
-  if (me.error || !me.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   // `RETURNING` بيتحكم بسياسة **SELECT** مش INSERT: صف `workspace_id = null` مش مرئي للعضو، فالإدراج
   // كان بينجح والرد بيرجع `42501` — يعني كل خطأ قبل ما المستخدم يبقى عضو في مساحة (الدخول/أول تسجيل)
