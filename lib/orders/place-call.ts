@@ -12,6 +12,11 @@ import { runWriter } from "@/lib/runs/bookkeeping";
 
 export type PlaceReply = { data: unknown; error: { code?: string; message?: string; details?: string | null; hint?: string | null } | null };
 
+/** العمود اللي الكود بيكتبه لسه مش على القاعدة — القاعدة والريبو ماشيين بسرعتين. */
+const MISSING_COLUMN = (error: PlaceReply["error"]): boolean =>
+  Boolean(error) &&
+  (error?.code === "42703" || /column .*idempotency_|idempotency_.* does not exist/i.test(error?.message ?? ""));
+
 const MISSING_FUNCTION = (error: PlaceReply["error"]): boolean =>
   Boolean(error) &&
   (error?.code === "PGRST202" ||
@@ -30,6 +35,18 @@ export async function callOrderPlace(args: {
   if (args.ip) full.p_ip = args.ip;
 
   const first = (await db.rpc("order_place", full)) as PlaceReply;
+  // العمود مش على القاعدة بعد (0387 متكومّت ومتطبّقش): الأوردر بيسقط 500 على عمود ناقص، والعميل
+  // بيدوس «أكّد» ومش بيعرف حاجة. القراءة بتقول الكود والرسالة صريحين، فبنعيد الكتابة **بلا أعمدة
+  // مفتاح التكرار** ونسجل بصوت عالي. الأوردر بيتسجل، والحماية بتقل مؤقتًا — وده مكتوب، مش مخفي.
+  if (MISSING_COLUMN(first.error)) {
+    console.warn("order_place: idempotency columns are not on the database yet — writing the order without them", first.error?.message);
+    const bare: Record<string, unknown> = { ...args.row };
+    for (const key of Object.keys(bare)) if (key.startsWith("idempotency_")) delete bare[key];
+    const retried: Record<string, unknown> = { p_row: bare, p_visitor: true };
+    if (args.lines) retried.p_lines = args.lines;
+    if (args.ip) retried.p_ip = args.ip;
+    return (await db.rpc("order_place", retried)) as PlaceReply;
+  }
   if (!MISSING_FUNCTION(first.error)) return first;
 
   // القاعدة لسه على النسخة القديمة: نفس النداء بالشكل اللي كانت بتقبله.

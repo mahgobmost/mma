@@ -71,5 +71,9 @@ jobs:
         run: |
           # الـentrypoint في صورة semgrep هو `semgrep` نفسه — كتابة الكلمة تاني بتخلي الأمر
           # `semgrep semgrep …` فبيرجع فشل بلا أي finding، وده اللي كان بيلوّن الـjob أحمر من غير سبب.
-          docker run --rm -v "$PWD:/src" -w /src returntocorp/semgrep:latest \
-            --config=p/typescript --config=p/owasp-top-ten --error --quiet
+          # الصورة متثبتة على نفس النسخة اللي البوابة المحلية بتستخدمها: `latest` بتغيّر القواعد
+          # من غير ما حد يلمس الريبو، فالأحمر بيبقى مش قابل لإعادة الإنتاج.
+          # `--json` بيتكتب في ملف والحارس بيطبعه: الأحمر بقى مقروء بالسطر والقاعدة، مش exit code وبس.
+          docker run --rm -v "$PWD:/src" -w /src returntocorp/semgrep:1.190.0 \
+            --config=p/typescript --config=p/owasp-top-ten --json > semgrep.json || true
+          node scripts/semgrep-report.mjs semgrep.json
