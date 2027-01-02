@@ -409,17 +409,21 @@ function ProductPage() {
               }}
             />
 
-            <ProductForm
-              open={formOpen}
-              product={row ? asForm(row) : null}
-              collections={row.collection ? [row.collection] : []}
-              hasOptions={hasOptions}
-              workspaceId={workspaceId}
-              onClose={() => setFormOpen(false)}
-              onSaved={saved}
-            />
           </>
         ) : null}
+
+        {/* **الفورم بره شرط الصف.** كان جوّه `row ? (…) : null`، فـ`/products/new` — اللي هو الطريق
+            لطلب منتج جديد — كان بيرسم عنوان «منتج جديد» ونص «اكتب الاسم والسعر واحفظ»، والفورم نفسه
+            مش موجود: صفر حقل وصفر زرار حفظ. شاشة بتوعد بعمل ومابتدّيش فيه. */}
+        <ProductForm
+          open={formOpen}
+          product={row ? asForm(row) : null}
+          collections={row?.collection ? [row.collection] : []}
+          hasOptions={hasOptions}
+          workspaceId={workspaceId}
+          onClose={() => setFormOpen(false)}
+          onSaved={saved}
+        />
       </div>
     </Shell>
   );
