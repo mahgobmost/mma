@@ -22,6 +22,7 @@ export const STAGES: Stage[] = [
 // The account section under the rail. Settings itself is a stage now, so it is not repeated here.
 export const SETTINGS: Array<{ href: string; label: string }> = [
   { href: "/team", label: "الفريق" },
+  { href: "/mfa", label: "المصادقة الثانية" },
   { href: "/security", label: "الأمان" },
 ];
 
@@ -36,7 +37,7 @@ export const STAGE_PAGES: Record<string, string[]> = {
   "/shipping": ["/shipping"],
   "/coupons": ["/coupons"],
   "/bi": ["/bi", "/kpi", "/ceo", "/experiments", "/report", "/reports/sales", "/reports/inventory", "/reports/reconciliation", "/reports/profit"],
-  "/settings": ["/settings", "/team", "/security", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs", "/peers"],
+  "/settings": ["/settings", "/team", "/security", "/mfa", "/org", "/notifications", "/plugins", "/schedules", "/clients", "/benchmarks", "/audit", "/flags", "/workflow", "/agents", "/builder", "/playground", "/reasoning", "/obs", "/peers"],
 };
 
 // A tab is a screen the merchant works in. Everything a stage owns but is not in this list is an
@@ -89,6 +90,7 @@ export const PAGE_LABELS: Record<string, string> = {
   "/settings": "الإعدادات",
   "/team": "الفريق والأدوار",
   "/security": "الأمان",
+  "/mfa": "المصادقة الثانية",
   "/cod": "الدفع عند الاستلام",
   "/bi": "أرقام المتجر",
   "/kpi": "مؤشرات الأداء",

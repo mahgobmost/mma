@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
+import { gateForToken } from "../mfa/server";
 import type { Caller } from "./workspace-ownership";
 import { canEditWorkspace, ownsWorkspace } from "./workspace-ownership";
 
@@ -24,6 +25,15 @@ export async function callerOf(request: Request): Promise<{ ok: true; caller: Ca
   });
   const who = await sb.auth.getUser();
   if (who.error || !who.data.user) return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
+  // المصادقة الثانية: حساب مفعّل وجلسته لسه ما عدّتش التحقق بياخد 403 باسمه، مش بيانات ولا صفحة فاضية.
+  // الحساب اللي مش مفعّل بيمرّ زي الأول، والبوابة اللي وقعت (ميجريشن لسه) بتعدّي — النظام مايقفش.
+  const mfa = await gateForToken(token, sb);
+  if (!mfa.allowed) {
+    return {
+      ok: false,
+      response: NextResponse.json({ ok: false, code: mfa.code, message: mfa.message }, { status: mfa.status }),
+    };
+  }
   // The role comes back with the membership: a viewer reads the shop and does not change it, and a guard
   // that only knew «is a member» could not tell the two apart.
   const rows = await sb.from("memberships").select("workspace_id,role").eq("user_id", who.data.user.id).is("deleted_at", null);

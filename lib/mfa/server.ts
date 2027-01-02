@@ -1,0 +1,152 @@
+// كل اللي الراوتات بتشاركه: مين اللي بيسأل، حالة الحساب، فحص كلمة السر، وشكل الـQR.
+//
+// القاعدة اللي ماشية هنا: السر مايطلعش من الدالة دي للشاشة إلا مرة واحدة وقت التفعيل (عشان المستخدم
+// يكتبه في تطبيق المصادقة)، ومايتكتبش في أي لوج ولا في أي رد تاني.
+import { NextResponse } from "next/server";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import qrcode from "qrcode-generator";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
+import { enforcementOn, gateFor, stateFrom, type Gate, type MfaState, VERIFY_RULE } from "./policy";
+
+export type Asker =
+  | { ok: true; token: string; userId: string; email: string; client: SupabaseClient }
+  | { ok: false; response: NextResponse };
+
+export function bearer(request: Request): string {
+  const header = request.headers.get("authorization") ?? "";
+  return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+}
+
+/** العميل اللي بيمشي بتوكن المستخدم — كل قراية وكتابة تحت RLS باسمه، مش باسم الخادم. */
+export function clientFor(token: string): SupabaseClient {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+/** مين اللي بيسأل. الرد بالرفض جاهز لو مفيش توكن أو التوكن مش سليم. */
+export async function askerOf(request: Request): Promise<Asker> {
+  const token = bearer(request);
+  if (!token) return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
+  const client = clientFor(token);
+  const who = await client.auth.getUser();
+  if (who.error || !who.data.user) {
+    return { ok: false, response: NextResponse.json({ ok: false, code: "not_authenticated" }, { status: 401 }) };
+  }
+  return { ok: true, token, userId: who.data.user.id, email: who.data.user.email ?? "", client };
+}
+
+/** حمولة التوكن (بدون تحقق توقيع — التوقيع اتحقق منه فوق عند Supabase). */
+export function tokenClaims(token: string): Record<string, unknown> {
+  const part = String(token ?? "").split(".")[1];
+  if (!part) return {};
+  try {
+    const padded = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+    const json = typeof atob === "function" ? atob(padded) : "";
+    return JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * مفتاح الجلسة اللي بيتسجل في القاعدة: معرّف الجلسة من التوكن، ولو مش موجود بصمة التوكن.
+ *
+ * معرّف الجلسة بيفضل ثابت مع تجديد التوكن، فالمستخدم مايتطلبش منه رمز كل ساعة. البصمة البديلة
+ * مربوطة بالتوكن نفسه، فتجديده بيطلب رمز تاني — أسوأ في الراحة وأأمن، والفرق مكتوب هنا.
+ */
+export async function sessionKey(token: string): Promise<string> {
+  const claims = tokenClaims(token);
+  const id = typeof claims.session_id === "string" ? claims.session_id.trim() : "";
+  if (id) return `s:${id}`;
+  return `t:${(await sha256Hex(token)).slice(0, 32)}`;
+}
+
+/** حالة المصادقة الثانية للحساب ده، ومعاها هل الجلسة دي عدّت. */
+export async function readState(client: SupabaseClient, key: string): Promise<MfaState> {
+  const { data, error } = await client.rpc("mfa_state", { p_session: key });
+  // الدالة مش موجودة (ميجريشن لسه ما اتطبّقش) = «مفيش مصادقة تانية»، والنظام بيكمل زي الأول.
+  if (error) return stateFrom(null);
+  return stateFrom(data);
+}
+
+/** البوابة اللي الراوتات بتسألها بتوكن المستخدم: مسموح ولا محتاج رمز؟ */
+export async function gateForToken(token: string, client: SupabaseClient): Promise<Gate> {
+  const key = await sessionKey(token);
+  const state = await readState(client, key);
+  return gateFor(state, { enforce: enforcementOn() });
+}
+
+export type PasswordCheck = { ok: boolean; reason: "right" | "wrong" | "not_configured" };
+
+/**
+ * كلمة السر صح؟ بنسأل Supabase Auth نفسها، فالكلمة ماتوصلش لينا وماتتخزنش.
+ *
+ * الجلسة اللي بتتفتح من الفحص بتتقفل بعدها فورًا: الفحص مش دخول، ومش عايزين جلسة زيادة لكل محاولة.
+ */
+export async function passwordIsRight(email: string, password: string): Promise<PasswordCheck> {
+  if (!email || !password) return { ok: false, reason: "wrong" };
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) return { ok: false, reason: "wrong" };
+    const body = (await response.json().catch(() => null)) as { access_token?: string } | null;
+    const fresh = body?.access_token;
+    if (fresh) {
+      // تنضيف: الجلسة دي مالهاش لازمة بعد ما عرفنا إن الكلمة صح.
+      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${fresh}` },
+      }).catch(() => undefined);
+    }
+    return { ok: true, reason: "right" };
+  } catch {
+    return { ok: false, reason: "not_configured" };
+  }
+}
+
+export type Bucket = { allowed: boolean; retryAfterSec: number };
+
+/** عدّاد مشترك في القاعدة — نفس اللي بيحمي الدخول، بدلو خاص بالمصادقة الثانية. */
+export async function takeBucket(bucket: string, rule = VERIFY_RULE): Promise<Bucket> {
+  try {
+    const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await anon.rpc("rate_limit_take", { p_bucket: bucket, p_limit: rule.limit, p_window_seconds: rule.windowSeconds });
+    if (error) return { allowed: true, retryAfterSec: 0 };
+    const answer = (data ?? {}) as { allowed?: unknown; retry_after?: unknown };
+    return { allowed: answer.allowed !== false, retryAfterSec: Math.max(0, Number(answer.retry_after ?? 0)) };
+  } catch {
+    // البوابة وقعت = الحماية بتتراجع، والدخول مايقفش. نفس قاعدة `/api/auth/attempt`.
+    return { allowed: true, retryAfterSec: 0 };
+  }
+}
+
+/** رابط otpauth اللي تطبيقات المصادقة بتقراه من الـQR. */
+export function otpauthUri(secret: string, email: string, issuer = "Brandmind"): string {
+  const label = encodeURIComponent(`${issuer}:${email || "account"}`);
+  const params = new URLSearchParams({ secret, issuer, algorithm: "SHA1", digits: "6", period: "30" });
+  return `otpauth://totp/${label}?${params.toString()}`;
+}
+
+/** الـQR كصورة SVG مدمجة — مفيش خدمة برّه بتشوف السر. */
+export function qrDataUrl(uri: string): string {
+  const qr = qrcode(0, "M");
+  qr.addData(uri);
+  qr.make();
+  const svg = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+}
+
+/** رد الرفض الموحّد للمصادقة الثانية. */
+export function refusal(code: string, message: string, status = 400): NextResponse {
+  return NextResponse.json({ ok: false, code, message }, { status });
+}

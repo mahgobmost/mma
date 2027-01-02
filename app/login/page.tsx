@@ -11,6 +11,7 @@ import { APP_TAGLINE_AR, PRODUCT_NAME, isConfigured } from "@/lib/config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { emailProblem, passwordProblem } from "@/lib/auth/validate";
 import { authGate } from "@/lib/auth/attempt";
+import { mfaStatus } from "@/lib/mfa/client";
 import { forgetWorkspace } from "@/lib/workspaces/active";
 import { forgetActiveProject } from "@/lib/projects/active";
 import { ErrorLine } from "@/components/ui/kit";
@@ -53,7 +54,12 @@ export default function LoginPage() {
         // الدخول بيبدأ نضيف، والمساحة بتتحل من عضويات الحساب اللي دخل.
         forgetWorkspace();
         forgetActiveProject();
-        router.replace("/dashboard/");
+        // المصادقة الثانية: حساب مفعّل مايدخلش على طول — الشاشة اللي بعد كلمة السر بتتقرر من حالة الحساب.
+        // القراية لو فشلت بترجع null، والدخول بيكمّل زي الأول: تعطّل شبكة مش سبب نقفل الحساب.
+        const state = await mfaStatus(data.session.access_token);
+        if (state?.next === "setup") router.replace("/mfa/");
+        else if (state?.next === "challenge") router.replace("/login/mfa/");
+        else router.replace("/dashboard/");
       }
     } catch (caught) {
       setError(humanError(caught, "مقدرناش نسجّل الدخول — اتأكد من النت وجرّب تاني."));

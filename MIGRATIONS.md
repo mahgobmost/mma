@@ -144,3 +144,19 @@ apply the same change twice under two names.
 `cart_update` بستة، فالدالة الجديدة بتضيف الحقيقة من غير ما تلمس العقد القديم.
 
 الملفان في نفس الدفعة، والرقم بيتحط وقت التطبيق.
+
+## المصادقة الثانية (TOTP) — `0382`
+
+الرقم `0382` **محجوز بالاسم** في `supabase/migrations/BASELINE.md` لبند المصادقة الثانية، والملف نزل
+بنفس الرقم فالفجوة اتقفلت.
+
+| # | File | Applies | Rollback |
+|---|---|---|---|
+| 0382 | `0382_user_mfa_totp.sql` | `user_mfa` (سر TOTP مشفّر + `last_used_step` + عدّاد فشل وقفل) · `mfa_backup_codes` (بصمات، استهلاك مرة واحدة) · `mfa_sessions` (الجلسات اللي عدّت التحقق) · `mfa_state` · `mfa_begin` · `mfa_secret` · `mfa_confirm` · `mfa_accept_step` · `mfa_fail` · `mfa_set_backup_codes` · `mfa_use_backup_code` · `mfa_mark_session` · `mfa_gate` · `mfa_disable` | `rollbacks/destructive/0382_user_mfa_totp_rollback.sql` |
+
+- **إضافي بالكامل:** مفيش `drop` لكائن موجود، مفيش `update`/`delete` على داتا، مفيش بذر.
+- **الكود بيشتغل قبله:** `mfa_state` لو مش موجودة بترجع خطأ، والراوت بيعتبرها «مفيش مصادقة تانية»
+  والنظام بيكمل زي الأول. يعني النشر قبل التطبيق آمن، والرجوع كمان.
+- **مفيش وصول مباشر:** الجداول التلاتة RLS مفعّلة عليها بلا أي سياسة، والصلاحيات مسحوبة من
+  `anon` و`authenticated`. كل قراية وكتابة بتمر من الدوال، وهي اللي بتحصر الصفوف على `auth.uid()`.
+- **الرولباك مدمّر بقصد** (بيشيل أسرار TOTP) فمكانه `rollbacks/destructive/` وبلا `begin`/`commit`.
