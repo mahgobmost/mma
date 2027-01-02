@@ -167,7 +167,7 @@ export default async function ProductPage({
     .limit(50);
   const reviews = ((reviewRead.data ?? []) as ReviewRow[]);
   const reviewStats = reviewSummary(reviews);
-  // «منتجات ذات صلة» اتشالت: المرجع ماعندهوش الصف ده، والطلب كان نسخة ١:١. الاستعلام نفسه اتشال معاها
+  // «منتجات ذات صلة» اتشالت: المرجع ماعندهوش الصف ده، والطلب كان نسخة 1:1. الاستعلام نفسه اتشال معاها
   // — صف مش بيتعرض مش لازم يتقرا من الداتا في كل فتحة صفحة.
   const facts = store.body?.facts ?? {};
   // The delivery prices the shop charges today. The body only carries a copy taken at publish time.
@@ -288,7 +288,7 @@ export default async function ProductPage({
             <ProductGallery images={images} name={row.name} theme={theme} />
           </div>
 
-          {/* بوكس الشراء: حدود كحلية رقيقة (لون الخط) وradius ٢٠ وظل خفيف — زي المرجع. */}
+          {/* بوكس الشراء: حدود كحلية رقيقة (لون الخط) وradius 20 وظل خفيف — زي المرجع. */}
           <div style={{ border: `1px solid ${theme.line}`, borderRadius: 20, padding: "clamp(16px, 2vw, 24px)", background: theme.card, boxShadow: "0 10px 30px rgba(30,42,90,.06)" }}>
             <Eyebrow theme={theme}>{brand}</Eyebrow>
             {/* The product name can be English inside an Arabic page: `data-bidi="auto"` lets the line take

@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: meta.brand, description: storeDescription(meta), ...storeShare(meta, slug) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; /** نسخة ٨٠٠px لو الرفع خزّنها. العمود لسه مش موجود في القاعدة، فالقراية الواسعة بتفشل وترجع للبسيطة. */ image_800_url?: string | null; created_at?: string | null; collection?: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; /** نسخة 800px لو الرفع خزّنها. العمود لسه مش موجود في القاعدة، فالقراية الواسعة بتفشل وترجع للبسيطة. */ image_800_url?: string | null; created_at?: string | null; collection?: string | null };
 
 export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
   const { slug } = await params;
@@ -163,7 +163,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     .filter((tile): tile is { name: string; image: string; count: number } => tile !== null);
 
   // The banners the merchant filled in on the themes screen. Empty means the single-picture hero.
-  // صف لكل مجموعة، بحد أقصى ٦ زي المرجع. المجموعة اللي مفيهاش منتجات مش بتترسم.
+  // صف لكل مجموعة، بحد أقصى 6 زي المرجع. المجموعة اللي مفيهاش منتجات مش بتترسم.
   const collectionRows = groups
     .map((name) => ({ name, items: rows.filter((row) => (row.collection ?? "").trim() === name) }))
     .filter((group) => group.items.length > 0)

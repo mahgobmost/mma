@@ -137,7 +137,7 @@ function fail(status: number, message: string, field?: { name: string; value: un
  * difference between a guess and a fix.
  */
 /**
- * نسخة ٨٠٠px (`store_products.image_800_url`، ميجريشن `0356`).
+ * نسخة 800px (`store_products.image_800_url`، ميجريشن `0356`).
  *
  * بتتكتب لوحدها بعد الحفظ الأساسي: منتج بيتحفظ مايفشلش عشان صورة مصغّرة، والعمود ممكن يكون لسه مش
  * متطبق في القاعدة. اللي مبيتكتبش بيتقال في الرد (`imageNote`) — الحفظ بيكمل، والصمت ممنوع.
@@ -146,8 +146,8 @@ async function writeSmallCopy(write: () => PromiseLike<{ error: unknown }>): Pro
   const wrote = await write();
   if (!wrote.error) return null;
   return missingColumn(wrote.error)
-    ? "الصورة اتحفظت — نسخة ٨٠٠px ماتسجلتش لأن العمود لسه مش متاح في القاعدة، والهيرو هيستخدم الأصل."
-    : "الصورة اتحفظت — نسخة ٨٠٠px ماتسجلتش، والهيرو هيستخدم الأصل.";
+    ? "الصورة اتحفظت — نسخة 800px ماتسجلتش لأن العمود لسه مش متاح في القاعدة، والهيرو هيستخدم الأصل."
+    : "الصورة اتحفظت — نسخة 800px ماتسجلتش، والهيرو هيستخدم الأصل.";
 }
 
 function dbFail(status: number, error: unknown) {
@@ -337,7 +337,7 @@ export async function POST(request: Request) {
   }
 
   const input = (body.product ?? {}) as Record<string, unknown>;
-  // الاسم بيتقص عند ١٢٠ — والقص بيتبلّغ في الرد، مش بيسكت.
+  // الاسم بيتقص عند 120 — والقص بيتبلّغ في الرد، مش بيسكت.
   const clippedName = clipName(String(input.name ?? ""));
   const name = clippedName.value;
   // A new product needs a name. An update names one only if the screen sent it — and an update that sends
@@ -369,7 +369,7 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .slice(0, IMAGES_MAX);
   const active = input.active !== false;
-  // «نبّهيني لما يفضل ٥» — a whole number, or nothing at all. A threshold of zero would mean «alert only
+  // «نبّهيني لما يفضل 5» — a whole number, or nothing at all. A threshold of zero would mean «alert only
   // when it is already gone», which is a real choice and is kept as typed.
   // The counted quantity, or null when the merchant does not count this product.
   const stockRaw = (body as { product?: { stock?: unknown } }).product?.stock;

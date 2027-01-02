@@ -92,8 +92,8 @@ export async function POST(request: Request) {
 
   const pub = sb.storage.from(BUCKET).getPublicUrl(name);
 
-  // نسخة ٨٠٠px اختيارية (`file800`): الاستوديو بيبعت مع الصورة الأصلية نسخة مصغّرة جاهزة،
-  // والهيرو بيقراها في `srcset` فالشاشة الصغيرة ماتنزّلش ١٦٠٠px. نفس الفحص ونفس القيود — ملف
+  // نسخة 800px اختيارية (`file800`): الاستوديو بيبعت مع الصورة الأصلية نسخة مصغّرة جاهزة،
+  // والهيرو بيقراها في `srcset` فالشاشة الصغيرة ماتنزّلش 1600px. نفس الفحص ونفس القيود — ملف
   // تاني، مش استثناء. لو النسخة فشلت، الأصل بيرجع عادي والرد بيقول إن مفيش نسخة.
   const thumb = form.get("file800");
   let url800: string | null = null;
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
     const badThumb = refusalFor(thumbBytes);
     const thumbKind = badThumb ? null : sniffImage(thumbBytes);
     if (badThumb || !thumbKind) {
-      thumbNote = "نسخة ٨٠٠px مرفوضة — الأصل اتحفظ، والنسخة المصغّرة لأ.";
+      thumbNote = "نسخة 800px مرفوضة — الأصل اتحفظ، والنسخة المصغّرة لأ.";
     } else {
       const thumbName = name.replace(/(\.[a-z0-9]+)$/i, "-800$1");
       const putThumb = await sb.storage.from(BUCKET).upload(thumbName, thumb, {
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
         upsert: false,
       });
       if (putThumb.error) {
-        thumbNote = "نسخة ٨٠٠px ماترفعتش — الأصل اتحفظ، والنسخة المصغّرة لأ.";
+        thumbNote = "نسخة 800px ماترفعتش — الأصل اتحفظ، والنسخة المصغّرة لأ.";
       } else {
         url800 = sb.storage.from(BUCKET).getPublicUrl(thumbName).data.publicUrl;
       }
