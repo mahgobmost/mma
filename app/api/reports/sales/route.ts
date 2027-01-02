@@ -169,13 +169,16 @@ export async function GET(request: Request) {
   const workspace = { id: resolved.id };
   const workspaceSource = resolved.source;
 
-  // The order now names the product it was for, which is what lets this report split by product. The
-  // column may not be there yet on a database that has not run the latest migration: probe once and read
-  // what exists, instead of failing the whole report on a missing column.
+  // الأوردر بيقول هو كان لأي منتج، وده اللي بيسمح بتقسيم التقرير بالمنتج. العمود ممكن مايكونش موجود
+  // على قاعدة لسه ماجرّبتش آخر ميجريشن — والحل **مش** probe قبل كل قراية: `select product_id limit 1`
+  // على ١٠٠ ألف أوردر كان بيكلّف ١.٠–٢.٩ ثانية في **كل** نداء (اتقاس على `qa.scale.0101b`)، وهو بيقرا
+  // صفر صفوف. بنقرا بالعمود، ولو القاعدة رفضته لأنه مش موجود بنعيد القراية من غيره — مرة واحدة، وبس
+  // لما يكون ناقص فعلًا.
   const base = "id,order_no,name,phone,governorate,status,payment_status,total,shipping,cod_collected,created_at,campaign_source,source";
-  const probe = await sb.from("landing_orders").select("product_id").limit(1);
-  clock.mark("columns");
-  const orderColumns = probe.error ? base : `${base},product_id`;
+  let orderColumns = `${base},product_id`;
+  /** العمود مش موجود في القاعدة؟ رسالة PostgREST بتقولها بالاسم، ومش أي خطأ تاني. */
+  const missingProductColumn = (message: string) =>
+    /product_id/i.test(message) && /(does not exist|schema cache|42703)/i.test(message);
 
   // المردودات: قراية واحدة وخريطة واحدة، في `lib/reports/sales-refunds.ts` — نفس اللي الملف بيقرا منه،
   // عشان التقرير والملف ما يطلعوش رقمين لنفس الأوردر.
@@ -351,11 +354,12 @@ export async function GET(request: Request) {
   // بتاخد ٨–١٢ ثانية، والـWorker بيتقطع قبلها (503). أربع نداءات مع بعض بتقسّم الوقت على ٤.
   // keyset بدل offset — نفس السبب المقيس في المطابقة: offset ٩٩٠٠٠ = ٢,٦٧٧ مللي، والصفحة الجاية
   // بتبدأ من آخر صف اتقرا بدل ما تعدّي كل اللي قبله.
-  const ordersRead = await readAllKeyset<Row>(
+  const readOrders = (columns: string) =>
+    readAllKeyset<Row>(
     (after, limit) => {
       let query = sb
         .from("landing_orders")
-        .select(orderColumns)
+        .select(columns)
         .eq("workspace_id", workspace.id)
         .gte("created_at", from.toISOString())
         .lt("created_at", until.toISOString())
@@ -368,7 +372,13 @@ export async function GET(request: Request) {
     },
     { pageSize: PAGE, maxPages: MAX_PAGES },
   );
-  if (ordersRead.error) return fail(400, "read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  let ordersRead = await readOrders(orderColumns);
+  if (ordersRead.error && missingProductColumn(ordersRead.error)) {
+    // القاعدة أقدم من الميجريشن: نفس القراية من غير العمود، والرد بيقول إن التقسيم بالمنتج ناقص.
+    orderColumns = base;
+    ordersRead = await readOrders(orderColumns);
+  }
+  if (ordersRead.error) return fail(400, "read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."), ordersRead.error);
   clock.mark("orders");
   const rows: Row[] = ordersRead.rows.map((row) => ({ ...row, collected: row.cod_collected ?? null }));
   const capped = !ordersRead.complete;

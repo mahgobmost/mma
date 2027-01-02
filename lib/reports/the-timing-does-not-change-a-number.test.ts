@@ -10,7 +10,8 @@ const route = readFileSync(join(process.cwd(), "app/api/reports/sales/route.ts")
 
 describe("القياس في الراوت", () => {
   it("مراحل مسمّاة: الأعمدة · المرتجعات · المعلّق · التجميع · الأوردرات · العدّ", () => {
-    for (const stage of ["columns", "refunds", "pending", "aggregate", "orders", "count"]) {
+    // `columns` اتشال مع الـprobe (p65): مرحلة بتقرا صفر صفوف ومكلّفة ١–٣ ثواني مالهاش محطة.
+    for (const stage of ["refunds", "pending", "aggregate", "orders", "count"]) {
       expect(route).toContain(`clock.mark("${stage}")`);
     }
   });
