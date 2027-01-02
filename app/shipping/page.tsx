@@ -290,6 +290,18 @@ export default function ShippingPage() {
 
         {/* A failed read and a refused save are shown whatever the state: a banner that only renders when a
             shop is chosen disappears in exactly the case where nothing is. */}
+        {/* سبب مقفول لازم يبقى جملة على الشاشة، مش `title` على زرار: الـ`title` مايتقراش على الموبايل
+            ومابيبانش لحد بيدوس. والجملة دي بتظهر قبل ما حد يكتب في خانة أصلًا. */}
+        {!roleLoading && !canManage ? (
+          <>
+            <Banner sticky tone="warning" title="مساحة للقراءة بس" data-read-only-banner>
+              الأسعار هنا بتتقرا ومابتتعدلش من الحساب ده — اختاري مساحة المالك من الـselector فوق عشان تعدّلي الشحن.
+            </Banner>
+            {/* نفس الجملة مربوطة بالخانات المقفولة: قارئ الشاشة بيسأل الخانة «ليه مقفولة؟» فيلاقي الجواب
+                على طول، مش لازم يلف على البانر. */}
+            <span id="read-only-why" hidden>الأسعار للقراءة بس من الحساب ده — مساحة المالك هي اللي بتعدّل الشحن.</span>
+          </>
+        ) : null}
         {state === "error" ? <Banner tone="error" title="قراية الأسعار فشلت">{error}</Banner> : null}
         {note ? <Banner tone={noteTone(note)} onClose={() => setNote("")}>{note}</Banner> : null}
 
@@ -317,7 +329,7 @@ export default function ShippingPage() {
         <Card title="قاعدتين على كل الأوردرات">
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <Field label="شحن مجاني فوق مبلغ" help="بالجنيه، على مجموع المنتجات قبل الشحن. فاضي = مفيش شحن مجاني.">
-              <Input label="شحن مجاني فوق مبلغ" value={freeOver} onChange={setFreeOver} inputMode="numeric" placeholder="مثال: 500" />
+              <Input label="شحن مجاني فوق مبلغ" value={freeOver} onChange={setFreeOver} inputMode="numeric" placeholder="مثال: 500" disabled={roleLoading || !canManage} help={roleLoading || !canManage ? "الأسعار للقراءة بس من الحساب ده." : undefined} />
               <Input
                 label="التوصيل في كام يوم"
                 value={deliveryDays}
@@ -328,7 +340,7 @@ export default function ShippingPage() {
               />
             </Field>
             <Field label="رسوم الدفع عند الاستلام" help="تظهر كسطر منفصل في السلة وفي الأوردر. فاضي = مفيش رسوم.">
-              <Input label="رسوم الدفع عند الاستلام" value={codFee} onChange={setCodFee} inputMode="numeric" placeholder="مثال: 10" />
+              <Input label="رسوم الدفع عند الاستلام" value={codFee} onChange={setCodFee} inputMode="numeric" placeholder="مثال: 10" disabled={roleLoading || !canManage} help={roleLoading || !canManage ? "الأسعار للقراءة بس من الحساب ده." : undefined} />
             </Field>
           </div>
         </Card>
@@ -355,6 +367,12 @@ export default function ShippingPage() {
                     placeholder="مش بنوصّل"
                     aria-label={`سعر الشحن ${gov} بالجنيه`}
                     data-ship-input
+                    // **مساحة للقراءة بس = خانة مقفولة.** الخانة كانت مفتوحة والزرار مقفول: المشاهد بيكتب
+                    // سعر، العدادات بتتحرك، والسيرفر مااتغيّرش أبدًا — فيمشي فاكر إنه حفظ. القفل في المكان
+                    // اللي بيكتب، مش في الزرار اللي بيبعت.
+                    disabled={roleLoading || !canManage}
+                    readOnly={roleLoading || !canManage}
+                    aria-describedby={roleLoading || !canManage ? "read-only-why" : undefined}
                   />
                   <span aria-hidden style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontWeight: 600 }}>ج</span>
                 </span>
