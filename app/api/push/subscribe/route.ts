@@ -6,7 +6,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { VAPID_PUBLIC_KEY } from "../../../../lib/push/vapid";
 import { SUBSCRIPTION_LIMIT } from "../../../../lib/push/dispatch";
 import { humanWriteError } from "../../../../lib/ui/error-text";
-import { callerOf, forbiddenWorkspace, ownsWorkspace } from "../../../../lib/api/workspace-guard";
+import { callerOf, canEditWorkspace, forbiddenEdit, forbiddenWorkspace, ownsWorkspace } from "../../../../lib/api/workspace-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,11 @@ export async function POST(request: Request) {
   // بديل للـpolicy — هو الطبقة اللي مابتتغيرش لو الـpolicy اتغيّرت.
   const guard = await callerOf(request);
   if (!guard.ok) return guard.response;
-  if (!ownsWorkspace(guard.caller, workspaceId)) return forbiddenWorkspace();
+  // العضوية بتقرا، والتعديل بيسجّل. الشريك (viewer) مابيسجّلش متصفح على متجر — الاشتراك ده بيوجّه
+  // تنبيهات المتجر لجهازه.
+  if (!canEditWorkspace(guard.caller, workspaceId)) {
+    return ownsWorkspace(guard.caller, workspaceId) ? forbiddenEdit() : forbiddenWorkspace();
+  }
   const userId = guard.caller.userId;
 
   // One row per endpoint: a browser that subscribes twice (or changes keys) keeps one row.
@@ -87,7 +91,11 @@ export async function DELETE(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { endpoint?: string };
   const endpoint = String(body.endpoint ?? "").trim();
   if (!endpoint) return NextResponse.json({ ok: false, code: "missing_endpoint" }, { status: 400 });
-  const removed = await userClient(token).from("push_subscriptions").delete().eq("endpoint", endpoint).select("id");
+  // الحذف محصور على صاحب الاشتراك: `endpoint` لوحده كان بيسمح لأي حساب يشيل اشتراك حد تاني لو عرف
+  // الرابط.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const removed = await userClient(token).from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", guard.caller.userId).select("id");
   if (removed.error) return NextResponse.json({ ok: false, code: "delete_failed", message: humanWriteError(removed.error, "الاشتراك ماتشالش — جرّب تاني.") }, { status: 400 });
   // The browser is about to unsubscribe itself; if the row stayed, the next push goes to an endpoint
   // that no longer answers, and the merchant keeps a subscription she turned off.
