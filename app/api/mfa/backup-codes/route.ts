@@ -2,7 +2,7 @@
 //
 // الرموز الجديدة بتظهر مرة واحدة بس، ومفيش طريقة تقراها بعد كده: اللي في القاعدة بصمة، مش الرمز.
 import { NextResponse } from "next/server";
-import { askerOf, passwordIsRight, readState, refusal, sessionKey, takeBucket } from "@/lib/mfa/server";
+import { askerOf, sessionIsVerified, passwordIsRight, readState, refusal, sessionKey, takeBucket } from "@/lib/mfa/server";
 import { hashBackupCode, masterKey } from "@/lib/mfa/crypto";
 import { newBackupCodes } from "@/lib/mfa/backup-codes";
 import { VERIFY_RULE } from "@/lib/mfa/policy";
@@ -22,7 +22,14 @@ export async function POST(request: Request) {
   if (!password) return refusal("password_required", "اكتب كلمة السر عشان تطلع رموز جديدة.");
 
   const state = await readState(who.client, await sessionKey(who.token));
+  // حالة مش مقروءة = مفيش قرار: الطلب بيقف بدل ما يعدّي على إن «مفيش مصادقة تانية».
+  if (!state) return refusal("mfa_state_unavailable", "مقدرناش نتأكد من حالة المصادقة الثانية دلوقتي — جرّب تاني بعد شوية.", 503);
   if (!state.enrolled) return refusal("not_enrolled", "المصادقة الثانية مش مفعّلة على الحساب ده.", 409);
+
+  // رموز احتياطية جديدة من جلسة لم تعدِّ التحقق = إضعاف المصادقة بكلمة سر مسروقة.
+  if (!(await sessionIsVerified(who.token, who.client))) {
+    return refusal("mfa_required", "المصادقة الثانية محمية — اكتب الرمز من تطبيق المصادقة الأول، وبعدها اطلب رموز جديدة.", 403);
+  }
 
   const check = await passwordIsRight(who.email, password);
   if (!check.ok) {

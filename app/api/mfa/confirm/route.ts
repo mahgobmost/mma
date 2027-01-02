@@ -22,6 +22,8 @@ export async function POST(request: Request) {
 
   const key = await sessionKey(who.token);
   const state = await readState(who.client, key);
+  // حالة مش مقروءة = مفيش قرار: الطلب بيقف بدل ما يعدّي على إن «مفيش مصادقة تانية».
+  if (!state) return refusal("mfa_state_unavailable", "مقدرناش نتأكد من حالة المصادقة الثانية دلوقتي — جرّب تاني بعد شوية.", 503);
   if (state.enrolled) return refusal("already_enrolled", "المصادقة الثانية مفعّلة خلاص على الحساب ده.", 409);
   if (!state.pending) return refusal("not_started", "مفيش تفعيل بدأ — ابدأ التفعيل الأول.", 409);
 

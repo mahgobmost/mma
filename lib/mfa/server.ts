@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import qrcode from "qrcode-generator";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
-import { enforcementOn, gateFor, stateFrom, type Gate, type MfaState, VERIFY_RULE } from "./policy";
+import { enforcementOn, gateFor, stateFrom, stateUnavailableGate, type Gate, type MfaState, VERIFY_RULE } from "./policy";
 
 export type Asker =
   | { ok: true; token: string; userId: string; email: string; client: SupabaseClient }
@@ -68,11 +68,19 @@ export async function sessionKey(token: string): Promise<string> {
   return `t:${(await sha256Hex(token)).slice(0, 32)}`;
 }
 
-/** حالة المصادقة الثانية للحساب ده، ومعاها هل الجلسة دي عدّت. */
-export async function readState(client: SupabaseClient, key: string): Promise<MfaState> {
+/** الدالة نفسها مش موجودة على القاعدة = الميزة لسه ما اتنزلتش، مش خطأ. */
+function functionMissing(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const code = String(error.code ?? "");
+  const message = String(error.message ?? "");
+  return code === "PGRST202" || code === "42883" || /could not find the function|does not exist/i.test(message);
+}
+
+/** حالة المصادقة الثانية للحساب ده، ومعاها هل الجلسة دي عدّت. `null` = مقدرناش نقرا. */
+export async function readState(client: SupabaseClient, key: string): Promise<MfaState | null> {
   const { data, error } = await client.rpc("mfa_state", { p_session: key });
   // الدالة مش موجودة (ميجريشن لسه ما اتطبّقش) = «مفيش مصادقة تانية»، والنظام بيكمل زي الأول.
-  if (error) return stateFrom(null);
+  if (error) return functionMissing(error) ? stateFrom(null) : null;
   return stateFrom(data);
 }
 
@@ -80,7 +88,22 @@ export async function readState(client: SupabaseClient, key: string): Promise<Mf
 export async function gateForToken(token: string, client: SupabaseClient): Promise<Gate> {
   const key = await sessionKey(token);
   const state = await readState(client, key);
+  // حالة مش مقروءة = الطلب بيقف بجملة تقول السبب. الصمت هنا معناه بوابة بتعدّي وهي مش عارفة.
+  if (!state) return stateUnavailableGate();
   return gateFor(state, { enforce: enforcementOn() });
+}
+
+/**
+ * الجلسة دي عدّت التحقق فعلًا؟
+ *
+ * التعطيل وتوليد رموز احتياطية كانوا بيكتفوا بكلمة السر — يعني كلمة مسروقة بتشيل المصادقة الثانية من
+ * غير ما تعدّيها. العملية دي بتغيّر إعداد الأمان نفسه، فمحتاجة جلسة موثّقة، مش كلمة سر بس.
+ * حساب مش مفعّل أصلًا = مفيش حاجة تتشال، والسماح مش بيسرّب أي حماية.
+ */
+export async function sessionIsVerified(token: string, client: SupabaseClient): Promise<boolean> {
+  const state = await readState(client, await sessionKey(token));
+  if (!state) return false;
+  return !state.enrolled || state.verified;
 }
 
 export type PasswordCheck = { ok: boolean; reason: "right" | "wrong" | "not_configured" };
@@ -126,12 +149,13 @@ export async function takeBucket(bucket: string, rule = VERIFY_RULE): Promise<Bu
   try {
     const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await anon.rpc("rate_limit_take", { p_bucket: bucket, p_limit: rule.limit, p_window_seconds: rule.windowSeconds });
-    if (error) return { allowed: true, retryAfterSec: 0 };
+    // البوابة وقعت = الطلب بيقف. عدّاد المحاولات اللي مش شغال معناه تخمين بلا حد.
+    if (error) return { allowed: false, retryAfterSec: 30 };
     const answer = (data ?? {}) as { allowed?: unknown; retry_after?: unknown };
     return { allowed: answer.allowed !== false, retryAfterSec: Math.max(0, Number(answer.retry_after ?? 0)) };
   } catch {
-    // البوابة وقعت = الحماية بتتراجع، والدخول مايقفش. نفس قاعدة `/api/auth/attempt`.
-    return { allowed: true, retryAfterSec: 0 };
+    // نفس القاعدة: مقدرناش نعدّ المحاولات، فالطلب بيقف بدل ما يعدّي بلا عدّاد.
+    return { allowed: false, retryAfterSec: 30 };
   }
 }
 

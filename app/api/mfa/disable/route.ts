@@ -2,7 +2,7 @@
 //
 // التعطيل بيمسح السر والرموز والجلسات المفتوحة، فالحساب بيرجع لكلمة السر لوحده في نفس اللحظة.
 import { NextResponse } from "next/server";
-import { askerOf, passwordIsRight, refusal, takeBucket } from "@/lib/mfa/server";
+import { askerOf, passwordIsRight, refusal, sessionIsVerified, takeBucket } from "@/lib/mfa/server";
 import { VERIFY_RULE } from "@/lib/mfa/policy";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,11 @@ export async function POST(request: Request) {
 
   const limit = await takeBucket(`mfa.disable:${who.userId}`, VERIFY_RULE);
   if (!limit.allowed) return refusal("rate_limited", `محاولات كتير — استنى ${limit.retryAfterSec} ثانية وجرّب تاني.`, 429);
+
+  // كلمة السر لوحدها مش كفاية: التعطيل بيشيل إعداد الأمان نفسه، فلازم جلسة عدّت التحقق.
+  if (!(await sessionIsVerified(who.token, who.client))) {
+    return refusal("mfa_required", "المصادقة الثانية محمية — اكتب الرمز من تطبيق المصادقة الأول، وبعدها عطّلها.", 403);
+  }
 
   const body = (await request.json().catch(() => null)) as { password?: unknown } | null;
   const password = typeof body?.password === "string" ? body.password : "";

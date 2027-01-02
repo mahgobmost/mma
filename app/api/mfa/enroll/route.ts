@@ -23,6 +23,8 @@ export async function POST(request: Request) {
   if (!password) return refusal("password_required", "اكتب كلمة السر عشان نبدأ التفعيل.");
 
   const state = await readState(who.client, await sessionKey(who.token));
+  // حالة مش مقروءة = مفيش قرار: الطلب بيقف بدل ما يعدّي على إن «مفيش مصادقة تانية».
+  if (!state) return refusal("mfa_state_unavailable", "مقدرناش نتأكد من حالة المصادقة الثانية دلوقتي — جرّب تاني بعد شوية.", 503);
   if (state.enrolled) return refusal("already_enrolled", "المصادقة الثانية مفعّلة على الحساب ده — عطّلها الأول لو عايز تربط تطبيق تاني.", 409);
 
   const check = await passwordIsRight(who.email, password);

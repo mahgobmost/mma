@@ -93,6 +93,23 @@ export function gateFor(state: MfaState, options: { enforce?: boolean; now?: num
   };
 }
 
+/**
+ * البوابة مقدرتش تقرا الحالة (شبكة، خطأ في الدالة، جدول مقفول).
+ *
+ * «مش عارف» مش «مسموح»: الخطأ في قراية الحالة معناه إننا مانعرفش إذا كان الحساب محمي، والقرار
+ * الآمن إن الطلب يقف بجملة تقول السبب — مش يعدّي على أساس إن «مفيش مصادقة تانية».
+ * الاستثناء الوحيد: الدالة نفسها مش موجودة (ميجريشن لسه ما اتطبّقش) — ساعتها الميزة غايبة فعلًا،
+ * والسماح هو الصح، وإلا كل حساب على قاعدة جديدة بيتقفل.
+ */
+export function stateUnavailableGate(): Gate {
+  return {
+    allowed: false,
+    code: "mfa_state_unavailable",
+    message: "مقدرناش نتأكد من حالة المصادقة الثانية دلوقتي — جرّب تاني بعد شوية.",
+    status: 503,
+  };
+}
+
 /** بعد كلمة السر: فين يروح المستخدم؟ */
 export function nextScreen(state: MfaState, options: { enforce?: boolean } = {}): "dashboard" | "setup" | "challenge" {
   const enforce = options.enforce ?? true;

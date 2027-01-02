@@ -31,6 +31,8 @@ export async function POST(request: Request) {
 
   const key = await sessionKey(who.token);
   const state = await readState(who.client, key);
+  // حالة مش مقروءة = مفيش قرار: الطلب بيقف بدل ما يعدّي على إن «مفيش مصادقة تانية».
+  if (!state) return refusal("mfa_state_unavailable", "مقدرناش نتأكد من حالة المصادقة الثانية دلوقتي — جرّب تاني بعد شوية.", 503);
   if (!state.enrolled) return refusal("not_enrolled", "المصادقة الثانية مش مفعّلة على الحساب ده.", 409);
   if (state.lockedUntil && Date.parse(state.lockedUntil) > Date.now()) {
     return refusal("mfa_locked", lockedMessage(state.lockedUntil), 429);
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
   const marked = await who.client.rpc("mfa_mark_session", { p_session: key, p_hours: SESSION_HOURS });
   if (marked.error) return refusal("verify_failed", "مقدرناش نسجل التحقق — جرّب تاني.", 500);
 
-  const after = await readState(who.client, key);
+  const after = (await readState(who.client, key)) ?? state;
   return NextResponse.json(
     { ok: true, verified: true, codes_left: after.codesLeft, message: "تمام — الجلسة دي عدّت التحقق." },
     { headers: { "cache-control": "no-store" } },
