@@ -7,7 +7,8 @@
 //
 // الاستخدام:
 //   node scripts/qa-store.mjs --theme bm-fajr [--slug qa-fajr] [--base https://mma.mahgobmost.workers.dev]
-// الإيميل والباسورد من البيئة: QA_EMAIL / QA_PASSWORD (افتراضي: حساب QA المعروف).
+// الإيميل والباسورد **من البيئة بس**: QA_EMAIL / QA_PASSWORD. مفيش قيمة افتراضية في الكود — أي حد
+// معاه الأرشيف كان معاه باسورد حساب حقيقي على مشروع الإنتاج.
 import { deflateSync } from "node:zlib";
 
 const args = process.argv.slice(2);
@@ -20,10 +21,16 @@ const BASE = arg("base", "https://mma.mahgobmost.workers.dev");
 const THEME = arg("theme", "bm-fajr");
 // مفيش slug افتراضي: الصفحة الموجودة ليها slug، وتغييره بيكسر أي لينك قديم. اللي عايز واحد جديد يقول.
 const SLUG = arg("slug", "");
-const EMAIL = process.env.QA_EMAIL || "bmqa-0101@mailinator.com";
-const PASSWORD = process.env.QA_PASSWORD || "Brandmind-QA-2027!";
+const EMAIL = process.env.QA_EMAIL ?? "";
+const PASSWORD = process.env.QA_PASSWORD ?? "";
 const SUPABASE = "https://ngxfuixevxvzkibikhub.supabase.co";
 const ANON = "sb_publishable_zbGbUzHyseUwQKSM3IxNJA_zC16m48Z";
+
+// مفيش حساب افتراضي: السكربت بيقف ويقول إيه الناقص بدل ما يدخل بحساب مكتوب في الكود.
+if (!EMAIL || !PASSWORD) {
+  console.error("✗ محتاج QA_EMAIL و QA_PASSWORD في البيئة — مفيش حساب افتراضي في السكربت.");
+  process.exit(1);
+}
 
 const die = (message) => {
   console.error(`✗ ${message}`);

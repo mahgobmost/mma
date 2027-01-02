@@ -13,18 +13,16 @@ insert into storage.buckets (id, name, public)
 values ('exports', 'exports', false)
 on conflict (id) do update set public = false;
 
--- Belt and braces: even if someone later grants a broad policy on storage.objects, this bucket's rows
--- stay closed to the browser roles.
+-- **مفيش سياسة على `storage.objects` هنا، ومقصود.**
+--
+-- اللي كان مكتوب قبل كده: `create policy … for all to anon using (bucket_id <> 'exports')`. السياسة دي
+-- **permissive** (مش restrictive)، فمعناها في RLS: «اسمح لـanon بكل العمليات على كل bucket ما عدا
+-- exports» — يعني فتحت `landing-media` (صور المنتجات) للكتابة والمسح بالمفتاح العام. العكس بالظبط
+-- اللي كانت بتقصده.
+--
+-- الصح: RLS على `storage.objects` افتراضيًا **بيمنع**، والوصول للـbuckets بيتحكم فيه بعلم الـbucket نفسه
+-- (`public` للقراية) وبسياسات مكتوبة بالاسم. فالسكوت هنا هو الأمان، مش سهو.
 drop policy if exists exports_deny_anon on storage.objects;
-create policy exports_deny_anon on storage.objects
-  for all to anon
-  using (bucket_id <> 'exports')
-  with check (bucket_id <> 'exports');
-
 drop policy if exists exports_deny_authenticated on storage.objects;
-create policy exports_deny_authenticated on storage.objects
-  for all to authenticated
-  using (bucket_id <> 'exports')
-  with check (bucket_id <> 'exports');
 
 commit;
