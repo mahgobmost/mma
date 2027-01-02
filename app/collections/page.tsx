@@ -319,7 +319,7 @@ export default function CollectionsPage() {
                     غيّري الاسم
                   </Button>
                   {confirming === group.name ? null : (
-                    <Button kind="tertiary" size="sm" onClick={() => { setConfirming(group.name); setNote(null); }}>
+                    <Button why={readOnly ? write.why : undefined} disabled={readOnly} kind="tertiary" size="sm" onClick={() => { setConfirming(group.name); setNote(null); }}>
                       شيل المجموعة
                     </Button>
                   )}

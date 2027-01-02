@@ -253,7 +253,7 @@ export default function CouponsPage() {
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>قراءة بس — الكوبونات بتتعدّل بصلاحية تعديل.</span>
               ) : (
                 <>
-                  <Button loading={busy} onClick={() => void save()}>{editing ? "احفظي التعديل" : "أضيفي الكوبون"}</Button>
+                  <Button loading={busy} disabled={roleLoading || !canEdit} why={roleLoading || !canEdit ? noWriteWhy : undefined} onClick={() => void save()}>{editing ? "احفظي التعديل" : "أضيفي الكوبون"}</Button>
                   {editing ? <Button kind="secondary" onClick={() => { setEditing(null); setCode(""); }}>إلغاء التعديل</Button> : null}
                 </>
               )}
@@ -281,6 +281,8 @@ export default function CouponsPage() {
                   <Badge tone={row.active ? "success" : "neutral"}>{row.active ? "مفعّل" : "موقوف"}</Badge>
                   <Button
                     kind="secondary"
+                    disabled={roleLoading || !canEdit}
+                    why={roleLoading || !canEdit ? noWriteWhy : undefined}
                     size="sm"
                     onClick={() => {
                       setEditing(row);

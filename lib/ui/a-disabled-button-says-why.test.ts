@@ -30,7 +30,8 @@ function unexplained(file: string): number {
     const window = lines.slice(Math.max(0, index - 10), index + 16).join("\n");
     // `why=` هو نفس السبب لما الزرار يكون `<Button>` من الكِت: الكومبوننت بيحوّله لـ`data-why` و`title`
     // على العنصر اللي بيترسم، فالسبب بيوصل للـDOM فعلًا مش بيفضل في الـsource.
-    const explained = block.includes("aria-describedby") || window.includes('role="alert"') || window.includes("ErrorLine") || window.includes("data-why") || /why=\{/.test(block);
+    // `help=` على `Input` بيتحوّل لـ`aria-describedby` على العنصر المقفول — السبب بيوصل للـDOM.
+    const explained = block.includes("aria-describedby") || block.includes("help={") || window.includes('role="alert"') || window.includes("ErrorLine") || window.includes("data-why") || /why=\{/.test(block);
     if (!explained) count += 1;
   });
   return count;
@@ -46,5 +47,34 @@ describe("الزر المقفول بيقول ليه", () => {
       if (now > allowed) grown.push(`${key}: ${allowed} → ${now}`);
     }
     expect(grown).toEqual([]);
+  });
+});
+
+// سبب الزرار المقفول مايكونش `null` وهو المفروض سبب.
+//
+// العطل المقيس: زرار في `/products` مقفول للمشاهد و`why={roleLoading || !canManage ? roleMessage ?? undefined : undefined}`
+// — والرسالة بتبقى `null` لما الدور يبقى جاهز ومشاهد، فالزرار بيتقفل ومابيقولش ليه. السبب لازم يكون
+// له سقوط مكتوب (`roleWhy`)، مش رسالة ممكن تيجي فاضية.
+describe("السبب مش رسالة ممكن تكون فاضية", () => {
+  it("مفيش why/data-why مبني على roleMessage ?? undefined", () => {
+    const offenders: string[] = [];
+    for (const file of [...files(join(root, "app")), ...files(join(root, "components"))]) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, at) => {
+        if (!/why=\{/.test(line)) return;
+        if (/roleMessage\s*\?\?\s*undefined/.test(line)) offenders.push(`${file.slice(root.length + 1)}:${at + 1}`);
+      });
+    }
+    expect(offenders, offenders.join(" · ")).toEqual([]);
+  });
+
+  it("وكل شاشة فيها دور بتعرّف سبب بسقوط، والزرار المقفول بيقراه", () => {
+    for (const path of ["app/products/page.tsx", "app/themes/page.tsx"]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source, `${path}: مفيش roleWhy بسقوط`).toMatch(/const roleWhy = roleMessage \?\? "/);
+      expect(source, `${path}: مفيش writeWhy`).toMatch(/const writeWhy = roleLoading \|\| !canManage \? roleWhy : undefined;/);
+      // الزرار المقفول بياخد السبب من writeWhy، مش من رسالة الدور على طول.
+      expect(source, `${path}: زرار مقفول بيقرا الرسالة على طول`).not.toMatch(/why=\{[^}]*roleMessage/);
+    }
   });
 });

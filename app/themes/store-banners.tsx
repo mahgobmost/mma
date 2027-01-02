@@ -18,13 +18,16 @@ type Props = {
   onChange: (next: BannerDraft[]) => void;
   saving: boolean;
   onSave: () => void;
+  /** المشاهد بيقرا البانرات ومايكتبهاش: الأزرار بتتقفل وبتقول ليه. */
+  readOnly?: boolean;
+  why?: string;
   /** Where the shop lives, so the merchant can look at what she just wrote. */
   previewHref?: string;
 };
 
 const blank: BannerDraft = { image: "", title: "", line: "", cta: "", href: "" };
 
-export function StoreBanners({ value, onChange, saving, onSave, previewHref }: Props) {
+export function StoreBanners({ value, onChange, saving, onSave, previewHref, readOnly = false, why }: Props) {
   const rows = value.length ? value : [];
   const set = (index: number, key: keyof BannerDraft, next: string) => {
     onChange(rows.map((row, position) => (position === index ? { ...row, [key]: next } : row)));
@@ -69,32 +72,32 @@ export function StoreBanners({ value, onChange, saving, onSave, previewHref }: P
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <strong style={{ fontSize: 13.5 }}>بانر {index + 1}</strong>
             <div style={{ marginInlineStart: "auto", display: "flex", gap: 6 }}>
-              <Button kind="tertiary" size="sm" disabled={index === 0} onClick={() => move(index, -1)}>
+              <Button kind="tertiary" size="sm" why={index === 0 ? "ده أول بانر — مفيش اللي قبله." : undefined} disabled={index === 0} onClick={() => move(index, -1)}>
                 لفوق
               </Button>
-              <Button kind="tertiary" size="sm" disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
+              <Button kind="tertiary" size="sm" why={index === rows.length - 1 ? "ده آخر بانر — مفيش اللي بعده." : undefined} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
                 لتحت
               </Button>
-              <Button kind="tertiary" size="sm" onClick={() => onChange(rows.filter((_, position) => position !== index))}>
+              <Button kind="tertiary" size="sm" why={readOnly ? why : undefined} disabled={readOnly} onClick={() => onChange(rows.filter((_, position) => position !== index))}>
                 حذف
               </Button>
             </div>
           </div>
-          <Input label="رابط الصورة" help="لينك صورة من المتجر أو من أي مكان عام." value={row.image ?? ""} onChange={(next) => set(index, "image", next)} placeholder="https://…" />
-          <Input label="العنوان" value={row.title ?? ""} onChange={(next) => set(index, "title", next)} placeholder="عرض الشهر" />
-          <Input label="سطر تحت العنوان" help="اختياري — جملة واحدة." value={row.line ?? ""} onChange={(next) => set(index, "line", next)} placeholder="خصم 20% لحد آخر الأسبوع" />
+          <Input disabled={readOnly} label="رابط الصورة" help="لينك صورة من المتجر أو من أي مكان عام." value={row.image ?? ""} onChange={(next) => set(index, "image", next)} placeholder="https://…" />
+          <Input disabled={readOnly} help={readOnly ? why : undefined} label="العنوان" value={row.title ?? ""} onChange={(next) => set(index, "title", next)} placeholder="عرض الشهر" />
+          <Input disabled={readOnly} label="سطر تحت العنوان" help="اختياري — جملة واحدة." value={row.line ?? ""} onChange={(next) => set(index, "line", next)} placeholder="خصم 20% لحد آخر الأسبوع" />
           <div style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
-            <Input label="كلام الزرار" help="اختياري — لازم معاه وجهة." value={row.cta ?? ""} onChange={(next) => set(index, "cta", next)} placeholder="اطلب دلوقتي" />
-            <Input label="الزرار يودّي فين" value={row.href ?? ""} onChange={(next: string) => set(index, "href", next)} placeholder="/s/اسم-المتجر/cart" />
+            <Input disabled={readOnly} label="كلام الزرار" help="اختياري — لازم معاه وجهة." value={row.cta ?? ""} onChange={(next) => set(index, "cta", next)} placeholder="اطلب دلوقتي" />
+            <Input disabled={readOnly} help={readOnly ? why : undefined} label="الزرار يودّي فين" value={row.href ?? ""} onChange={(next: string) => set(index, "href", next)} placeholder="/s/اسم-المتجر/cart" />
           </div>
         </div>
       ))}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Button kind="secondary" size="sm" disabled={rows.length >= MAX_BANNERS} onClick={() => onChange([...rows, { ...blank }])}>
+        <Button kind="secondary" size="sm" why={readOnly ? why : rows.length >= MAX_BANNERS ? `الحد ${MAX_BANNERS} بانرات — شيل واحد عشان تضيفي.` : undefined} disabled={readOnly || rows.length >= MAX_BANNERS} onClick={() => onChange([...rows, { ...blank }])}>
           ضيفي بانر
         </Button>
-        <Button kind="primary" size="sm" loading={saving} onClick={onSave}>
+        <Button kind="primary" size="sm" why={readOnly ? why : undefined} disabled={readOnly} loading={saving} onClick={onSave}>
           احفظي البانرات
         </Button>
         <span style={{ fontSize: 12, color: "var(--text-muted)", alignSelf: "center" }}>{`أقصى عدد ${MAX_BANNERS} بانرات.`}</span>

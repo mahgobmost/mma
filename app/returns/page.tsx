@@ -333,6 +333,8 @@ export default function ReturnsPage() {
                     <Button
                       kind={next.status === "refunded" ? "destructive" : "secondary"}
                       size="sm"
+                      disabled={readOnly}
+                      why={readOnly ? write.why : undefined}
                       loading={busy === row.id}
                       onClick={() => {
                         if (next.status !== "refunded") {

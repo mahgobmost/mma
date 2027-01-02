@@ -110,6 +110,8 @@ function ProductsPage() {
   // so a button that is closed while the role is being read says that, not «مش مسموح».
   const { canEdit: canManage, loading: roleLoading, message: roleMessage } = useTeamRole(workspaceId);
   const roleWhy = roleMessage ?? "الدور بتاعك مش بيسمح بتعديل الكتالوج";
+  // سبب الزرار المقفول مايكونش `null`: الرسالة بتبقى فاضية لما الدور جاهز ومشاهد، والزرار بيقفل ساعتها.
+  const writeWhy = roleLoading || !canManage ? roleWhy : undefined;
   // The form: null when closed, a product when editing, and an empty draft when adding.
   const [formOpen, setFormOpen] = useState(false);
   // Which product's linked products are open. Null is closed.
@@ -380,7 +382,7 @@ function ProductsPage() {
             <div style={{ display: "grid", gap: 8 }}>
               <span>{error}</span>
               <span>
-                <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage}
+                <Button why={writeWhy} disabled={roleLoading || !canManage}
                   kind="secondary"
                   onClick={() => {
                     setState("loading");
@@ -502,21 +504,21 @@ function ProductsPage() {
                 )}
                 {/* A product with an address of its own: a link the merchant can send, and a page she can
                     come back to. It used to exist only as a drawer inside this list. */}
-                <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} kind="tertiary" size="sm" href={`/products/${product.id}`} prefetch={false}>صفحة المنتج</Button>
-                <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} kind="secondary" size="sm" onClick={() => setUpsellTarget(product)}>
+                <Button why={writeWhy} disabled={roleLoading || !canManage} kind="tertiary" size="sm" href={`/products/${product.id}`} prefetch={false}>صفحة المنتج</Button>
+                <Button why={writeWhy} disabled={roleLoading || !canManage} kind="secondary" size="sm" onClick={() => setUpsellTarget(product)}>
                   منتجات مرتبطة
                 </Button>
-                <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void call({ action: "duplicate", id: product.id }, product.id, () => `عملنا نسخة من «${product.name}» — موقوفة لحد ما تعدّليها.`)}>
+                <Button why={writeWhy} disabled={roleLoading || !canManage} kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void call({ action: "duplicate", id: product.id }, product.id, () => `عملنا نسخة من «${product.name}» — موقوفة لحد ما تعدّليها.`)}>
                   نسخ
                 </Button>
                 {/* An archived row is out of the catalogue: the only thing to do with it is bring it back.
                     «وقّفيه/شغّليه» on it would change a field nobody can see. */}
                 {product.deleted_at ? (
-                  <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void restore(product)}>
+                  <Button why={writeWhy} disabled={roleLoading || !canManage} kind="secondary" size="sm" loading={rowBusy === product.id} onClick={() => void restore(product)}>
                     رجّعه
                   </Button>
                 ) : (
-                  <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage}
+                  <Button why={writeWhy} disabled={roleLoading || !canManage}
                     kind="tertiary"
                     size="sm"
                     loading={rowBusy === product.id}
@@ -534,7 +536,7 @@ function ProductsPage() {
                     {product.active ? "وقّفيه" : "شغّليه"}
                   </Button>
                 )}
-                <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
+                <Button why={writeWhy} disabled={roleLoading || !canManage} kind="secondary" size="sm" onClick={() => setOpenId(openId === product.id ? null : product.id)}>
                   {openId === product.id ? "اقفلي الخيارات" : "الخيارات"}
                 </Button>
                 {/* الأرشفة موجودة في كل دور ومقفولة للمشاهد: عنصر مخفي بيخلّي العضو يفتكر إن المنتج
@@ -574,7 +576,7 @@ function ProductsPage() {
         footer={
           <>
             <Button kind="secondary" onClick={() => setDeleting(null)}>إلغاء</Button>
-            <Button why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} kind="destructive" loading={deleting !== null && rowBusy === deleting.id} onClick={() => { if (deleting) void archive(deleting); }}>
+            <Button why={writeWhy} disabled={roleLoading || !canManage} kind="destructive" loading={deleting !== null && rowBusy === deleting.id} onClick={() => { if (deleting) void archive(deleting); }}>
               أيوه، أرشفه
             </Button>
           </>

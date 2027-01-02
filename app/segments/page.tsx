@@ -171,6 +171,8 @@ export default function SegmentsPage() {
               key={preset.name}
               kind="secondary"
               size="sm"
+              disabled={readOnly}
+              why={readOnly ? write.why : undefined}
               onClick={() => {
                 if (segments.some((segment) => segment.name === preset.name)) {
                   setPicked(segments.find((segment) => segment.name === preset.name)?.id ?? null);
