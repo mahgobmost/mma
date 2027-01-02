@@ -12,6 +12,8 @@
 // The six the shop started with, plus the fifteen from the library. A plain string is allowed too: an
 // id from an older page is not an error, it is a page from before this list existed.
 import { NEW_THEMES, NEW_THEME_IDS } from "./themes-new";
+// مكتبة الثيمات (`bm-*`) بتيجي بعقدها، والجسر في `themes-library-adapter` بيحوّلها لعقد المتجر.
+import { LIBRARY_THEMES, LIBRARY_THEME_IDS } from "./themes-library-adapter";
 import { readSectionSpace, type SectionSpace } from "./section-space";
 import { readIntro, type Intro } from "./intro";
 import { readHeroComposition } from "./hero-composition";
@@ -60,6 +62,11 @@ export type StoreTheme = {
   sectionSpace?: SectionSpace;
   /** إعدادات الإنترو (`intro.*`). غايب = الإنترو على شكله الافتراضي لو مفتوح. */
   intro?: Intro;
+  /**
+   * الأسعار بلون الأكسنت بدل الحبر (مرجع Vontx). غايب = الأسعار بالحبر زي كل الثيمات —
+   * والحقل ده مش زينة: `--st-price` في `components/store/header-client.tsx` هو اللي بيقراه.
+   */
+  priceAccent?: boolean;
 };
 
 // The store pages are rendered by this app, so the font they name has to be one this app actually
@@ -228,12 +235,12 @@ export const THEMES: Record<string, StoreTheme> = {
 };
 
 /** The order the picker shows them in: Prestige first, because it is the one the owner asked for. */
-export const ALL_THEMES: Record<string, StoreTheme> = { ...THEMES, ...NEW_THEMES };
+export const ALL_THEMES: Record<string, StoreTheme> = { ...THEMES, ...NEW_THEMES, ...LIBRARY_THEMES };
 
 /** The look a page falls back to when it never chose one, or chose one this build does not carry. */
 export const DEFAULT_THEME: StoreTheme = THEMES.prestige as StoreTheme;
 
-export const THEME_ORDER: ThemeId[] = ["prestige", "tadafuq", "dawn", "sense", "craft", ...NEW_THEME_IDS];
+export const THEME_ORDER: ThemeId[] = ["prestige", "tadafuq", "dawn", "sense", "craft", ...NEW_THEME_IDS, ...LIBRARY_THEME_IDS];
 
 /** A page's theme, or Prestige when the page never chose one. An unknown id is not an error: it is a
  *  page from before the choice existed, and it should still open. */

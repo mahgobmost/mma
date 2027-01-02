@@ -6,8 +6,10 @@ import { NEW_THEME_IDS } from "./themes-new";
 import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEMES, THEME_ORDER, applyOverrides, overrideValue, sectionPad, themeById, themeSummaries } from "./themes";
 
 describe("store themes", () => {
-  it("offers the six originals and the fifteen library looks, Prestige first", () => {
-    expect(THEME_ORDER).toHaveLength(20);
+  it("offers the originals and the library looks, Prestige first", () => {
+    // ٥ أصليين + ١٥ من المكتبة الأولى + ١٩ من مكتبة `bm-*` = ٣٩. الرقم بيتغيّر لما مكتبة تنزل،
+    // والحارس اللي تحت بيمنع أي ثيمين يتشابهوا، فالمكتبة مابتزيدش تكرار.
+    expect(THEME_ORDER).toHaveLength(39);
     expect(THEME_ORDER[0]).toBe("prestige");
     expect(THEME_ORDER.map((id) => ALL_THEMES[id]?.id)).toEqual([...THEME_ORDER]);
   });

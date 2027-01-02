@@ -103,7 +103,7 @@ export default function StoreHeaderBar({
   return (
     <>
       <style>{`
-:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${mobileH1(theme.responsive?.h1Mobile, theme.h1.size)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body-size:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform}}
+:root{--st-display:${theme.fontDisplay};--st-body:${theme.font};--st-num:${theme.fontDisplay};--st-ink:${theme.ink};--st-muted:${theme.muted};--st-line:${theme.line};--st-paper:${theme.paper};--st-card:${theme.card};--st-accent:${theme.accent};--st-accent-ink:${theme.accentInk};--st-radius:${theme.radius}px;--st-max:${theme.maxWidth}px;--st-gutter:${theme.gutter}px;--st-h1:${theme.h1.size}px;--st-h1-mobile:${mobileH1(theme.responsive?.h1Mobile, theme.h1.size)}px;--st-h1-weight:${theme.h1.weight};--st-h1-letter:${theme.h1.letter};--st-h1-line:${theme.h1.line};--st-h2:${theme.h2.size}px;--st-h2-weight:${theme.h2.weight};--st-h2-line:${theme.h2.line};--st-label-size:${theme.label.size}px;--st-label-weight:${theme.label.weight};--st-label-letter:${theme.label.letter};--st-label-transform:${theme.label.transform};--st-body-size:${theme.body.size}px;--st-body-line:${theme.body.line};--st-grid-min:${theme.grid.min}px;--st-grid-ratio:${theme.grid.ratio};--st-btn-radius:${theme.button.radius}px;--st-btn-weight:${theme.button.weight};--st-btn-transform:${theme.button.transform};--st-price:${theme.priceAccent ? theme.accent : theme.ink}}
 .st-ann{background:var(--st-announce-bg);color:var(--st-announce-fg);font-size:var(--st-label-size,10px);font-weight:var(--st-label-weight,700);letter-spacing:var(--st-label-letter,1.4px);text-align:center;padding:var(--st-sec-announce-top,8px) 12px var(--st-sec-announce-bottom,8px);line-height:1.5;text-transform:uppercase}
 ${sectionSpaceCss(theme.sectionSpace)}
 /* The shop's own type rules, stated once: titles take the display face, paragraphs the text face,
@@ -191,7 +191,7 @@ ${sectionSpaceCss(theme.sectionSpace)}
 @media(prefers-reduced-motion:reduce){.st-img-in{animation:none}.st-tile a,.st-tile button{transition:none}}
 .st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:700;letter-spacing:0;line-height:1.35;color:var(--st-ink)}
 .st-tile-sub{display:block;margin-top:6px;font-size:13px;font-weight:400;line-height:16.9px;color:var(--st-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-tile-price{display:block;font-size:19px;font-weight:800;letter-spacing:0;line-height:1.2;margin-top:6px;color:var(--st-ink);font-variant-numeric:tabular-nums}
+.st-tile-price{display:block;font-size:19px;font-weight:800;letter-spacing:0;line-height:1.2;margin-top:6px;color:var(--st-price);font-variant-numeric:tabular-nums}
 .st-tile-rating{display:inline-flex;align-items:baseline;gap:3px;margin-top:8px;font-size:12px;line-height:12px}
 .st-tile-rating-value{font-weight:600;color:var(--st-ink)}
 .st-tile-rating-count{font-weight:400;color:var(--st-muted)}
@@ -200,7 +200,7 @@ ${sectionSpaceCss(theme.sectionSpace)}
 .st-card:hover .st-card-name{color:var(--st-accent)}
 .st-card-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.55;font-weight:600;color:var(--st-ink)}
 .st-price{display:flex;align-items:baseline;gap:6px;margin-top:5px;flex-wrap:wrap}
-.st-price-now{font-size:15px;font-weight:800;color:var(--st-ink);font-variant-numeric:tabular-nums}
+.st-price-now{font-size:15px;font-weight:800;color:var(--st-price);font-variant-numeric:tabular-nums}
 .st-price-was{font-size:11.5px;color:var(--st-muted);text-decoration:line-through;font-variant-numeric:tabular-nums}
 .st-footer{background:var(--st-card);border-top:1px solid var(--st-line);margin-top:32px}
 .st-footer-in{max-width:var(--st-max);margin:0 auto;padding:28px var(--st-gutter) 34px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
