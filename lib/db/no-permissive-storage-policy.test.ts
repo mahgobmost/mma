@@ -32,6 +32,6 @@ describe("سياسات التخزين", () => {
   });
 
   it("والملف اللي شالهم موجود", () => {
-    expect(files).toContain("0372_storage_policies_not_permissive.sql");
+    expect(files).toContain("0373_storage_policies_not_permissive.sql");
   });
 });
