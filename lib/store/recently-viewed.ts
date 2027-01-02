@@ -30,6 +30,9 @@ export type RecentProduct = {
   price: number | null;
   currency: string;
   image: string | null;
+  /** النسخة الصغيرة اللي الكارت بيعرضها (٣٩٠). القايمة دي مصغّرات 132 بكسل، مش صور كبيرة. */
+  image390?: string | null;
+  image800?: string | null;
   at: number;
 };
 
@@ -42,6 +45,9 @@ function clean(value: unknown): RecentProduct | null {
     price: typeof row.price === "number" && Number.isFinite(row.price) ? row.price : null,
     currency: typeof row.currency === "string" && row.currency ? row.currency : "EGP",
     image: typeof row.image === "string" && row.image ? row.image : null,
+    // صف اتخزن قبل الإصلاح مفيهوش النسختين — بيرجع بلا حقل، والكارت بينزل الأصل زي الأول.
+    ...(typeof row.image390 === "string" && row.image390 ? { image390: row.image390 } : {}),
+    ...(typeof row.image800 === "string" && row.image800 ? { image800: row.image800 } : {}),
     at: typeof row.at === "number" && Number.isFinite(row.at) ? row.at : 0,
   };
 }
@@ -56,6 +62,25 @@ export function readRecent(raw: string | null): RecentProduct[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * اللي مصغّر «شوفت قبل كده» بينزّله فعلًا.
+ *
+ * المصغّر 132 بكسل، وكان بينزّل الأصل (1600) — نفس عيب الكارت، بس في قايمة المتصفح. النسخة الصغيرة لو
+ * موجودة هي الـ`src` نفسه (مش بس أول مرشّح في `srcSet`)، لأن `srcSet` لوحده بيخلي المتصفح يختار، وده
+ * اختيار بيحصل بعد تنزيل لو مفيش `sizes` صح.
+ */
+export function thumbSources(row: { image: string | null; image390?: string | null; image800?: string | null }) {
+  const candidates: string[] = [];
+  if (row.image390) candidates.push(`${row.image390} 390w`);
+  if (row.image800) candidates.push(`${row.image800} 800w`);
+  if (row.image) candidates.push(`${row.image} 1600w`);
+  return {
+    src: row.image390 ?? row.image ?? null,
+    srcSet: candidates.length > 1 ? candidates.join(", ") : undefined,
+    sizes: "132px",
+  };
 }
 
 /** The list after opening `product`: it moves to the front, once. */

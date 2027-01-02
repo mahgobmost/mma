@@ -510,7 +510,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
             <RecentlyViewed
               slug={slug}
               money={currency}
-              current={{ id: row.id, name: row.name, price: row.displayed_price ?? price, currency, image: row.image_url }}
+              current={{ id: row.id, name: row.name, price: row.displayed_price ?? price, currency, image: row.image_url, image390: row.image_390_url ?? null, image800: row.image_800_url ?? null }}
               accent={theme.accent}
               ink={theme.ink}
               muted={theme.muted}
