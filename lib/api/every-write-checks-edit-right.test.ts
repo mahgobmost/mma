@@ -29,7 +29,13 @@ const NOT_A_WORKSPACE_WRITE = [
 
 const WRITE = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/;
 /** أي دليل على فحص حق التعديل: دالة الحارس، أو الدور نفسه، أو دالة قاعدة بتفحص `is_workspace_editor`. */
-const EDIT_CHECK = /editorOf\(|requireEditor\(|forbiddenEdit\(|canEditWorkspace\(|editorWorkspaceIds|resolveWorkspace\(|EDIT_ROLES|role\s*===\s*["'](editor|owner)["']|is_workspace_editor/;
+const EDIT_CHECK = /editorOf\(|requireEditor\(|forbiddenEdit\(|canEditWorkspace\(|editorWorkspaceIds|role\s*===\s*["'](editor|owner)["']|is_workspace_editor/;
+/**
+ * `resolveWorkspace` لوحدها بتثبت إنه قرا العضوية، مش إنه فحص الدور — فبتتحسب دليل بس لو معاها
+ * `EDIT_ROLES` أو `403 workspace_read_only` **في نفس الملف**.
+ */
+const RESOLVE_WITH_ROLE = /resolveWorkspace\(/;
+const ROLE_PROOF = /EDIT_ROLES|workspace_read_only/;
 
 /**
  * راوتس اللي فحص التعديل بتاعها **جوه دالة في القاعدة** — والكومنت مش دليل، التعريف هو الدليل.
@@ -70,7 +76,9 @@ function offenders(): string[] {
       if (!WRITE.test(source)) return false;
       const viaFunction = VIA_FUNCTION[path];
       if (viaFunction) return !functionChecksEditor(viaFunction);
-      return !EDIT_CHECK.test(source);
+      if (EDIT_CHECK.test(source)) return false;
+      // الاتنين في نفس الملف: الحل + إثبات فحص الدور.
+      return !(RESOLVE_WITH_ROLE.test(source) && ROLE_PROOF.test(source));
     });
 }
 

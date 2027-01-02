@@ -7,6 +7,7 @@
 //
 // Every refusal is named in Arabic. A merchant reading «الطلب ده مش موجود» knows what to do; a merchant
 // reading `PGRST116` does not.
+import { requireEditor } from "../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
@@ -194,6 +195,29 @@ export async function POST(request: Request) {
 
   const sb = client(token);
   const action = String(body.action ?? "").trim();
+
+  // المرتجعات فلوس: العضو المشاهد بيقرا، ومابيرجّعش فلوس ولا يغيّر حالة. المتجر بيتحل من المرتجع
+  // (أو من الأوردر في طلب الإنشاء)، والفحص قبل أي كتابة.
+  {
+    const returnId = String(body.id ?? "").trim();
+    const orderId = String(body.orderId ?? "").trim();
+    let workspace = "";
+    if (returnId) {
+      const own = await sb.from("store_returns").select("order_id").eq("id", returnId).maybeSingle();
+      const ownerOrder = String((own.data as { order_id?: string } | null)?.order_id ?? "");
+      if (ownerOrder) {
+        const order = await sb.from("landing_orders").select("workspace_id").eq("id", ownerOrder).maybeSingle();
+        workspace = String((order.data as { workspace_id?: string } | null)?.workspace_id ?? "");
+      }
+    } else if (orderId) {
+      const order = await sb.from("landing_orders").select("workspace_id").eq("id", orderId).maybeSingle();
+      workspace = String((order.data as { workspace_id?: string } | null)?.workspace_id ?? "");
+    }
+    if (workspace) {
+      const allowed = await requireEditor(request, workspace);
+      if (!allowed.ok) return allowed.response;
+    }
+  }
 
   if (action === "status") {
     const id = String(body.id ?? "").trim();
