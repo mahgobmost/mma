@@ -191,3 +191,5 @@
 0340_stock_reserve_atomically.sql:stock_take
 0340_stock_reserve_atomically.sql:order_place
 0341_sales_report_aggregate.sql:sales_report
+# ملف وكيل القاعدة المتطبق على الحي بعد 0358 (نص الدالة الحي هو الأساس، مش نسخة الريبو):
+0359_sales_report_pending_refunds.sql:sales_report
