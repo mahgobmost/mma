@@ -214,7 +214,8 @@ export async function POST(request: Request) {
       .eq("workspace_id", store.workspace_id)
       .ilike("code", couponPattern(couponInput))
       .maybeSingle();
-    if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
+    // رسالة تعطّل مؤقت، مش «عطل فينا»: «جرّب تاني» بتتقري كأن الطلب غلط، فالمشتري يعيد ويكرر.
+    if (found.error) return fail(400, "coupon_read_failed", "مش عارفين نتحقق من الكود دلوقتي — استنى شوية وجرّب تاني، أو كمّل من غير خصم. الكود ماتحرقش.");
     coupon = (found.data as CouponRow | null) ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
     // How many times this customer already used the code — asked as a count, not as rows. PostgREST
@@ -225,7 +226,7 @@ export async function POST(request: Request) {
       .select("id", { count: "exact", head: true })
       .eq("coupon_id", coupon.id)
       .eq("phone", phone || "");
-    if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
+    if (used.error) return fail(400, "coupon_read_failed", "مش عارفين نتحقق من الكود دلوقتي — استنى شوية وجرّب تاني، أو كمّل من غير خصم. الكود ماتحرقش.");
     const usedByPhone = phone ? (used.count ?? 0) : 0;
     // الحد الكلي بيتقاس بعدد صفوف الاستهلاك، مش بعدّاد مكتوب على صف الكوبون: العدّاد مابيتحدّثش من كل
     // مسار، والصفوف هي السجل. لو القراية نفسها فشلت، `couponCheck` بيرجع للعدّاد بدل ما يفتح الحد.
@@ -473,15 +474,9 @@ export async function POST(request: Request) {
 
   if (coupon && id && !duplicate) {
     // `0311`: صف الاستهلاك بيتكتب جوه `order_place` ومعاه `order_id` من الأول — مش من هنا.
-    // والعدّاد بيتكتب من عدد الصفوف نفسها، مش `uses_count + 1` على قيمة قديمة (شرحه في `landing/order`).
-    const total = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
-    if (total.error || typeof total.count !== "number") {
-      console.error("cart-order: coupon counter not synced", total.error?.message ?? "no count returned", { coupon: coupon.id });
-    } else {
-      const counted = await sb.from("coupons").update({ uses_count: total.count }).eq("id", coupon.id).select("id");
-      if (counted.error || !((counted.data ?? []) as unknown[]).length) {
-        console.error("cart-order: coupon counter not written", counted.error?.message ?? "no row returned", { coupon: coupon.id });
-      }
+    const counted = await sb.from("coupons").update({ uses_count: coupon.uses_count + 1 }).eq("id", coupon.id).select("id");
+    if (counted.error || !((counted.data ?? []) as unknown[]).length) {
+      console.error("cart-order: coupon counter not raised", counted.error?.message ?? "no row returned", { coupon: coupon.id });
     }
   }
   return NextResponse.json({

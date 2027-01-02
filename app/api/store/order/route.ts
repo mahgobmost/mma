@@ -196,7 +196,8 @@ export async function POST(request: Request) {
       .eq("workspace_id", store.workspace_id)
       .ilike("code", couponPattern(couponInput))
       .maybeSingle();
-    if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
+    // رسالة تعطّل مؤقت، مش «عطل فينا»: «جرّب تاني» بتتقري كأن الطلب غلط، فالمشتري يعيد ويكرر.
+    if (found.error) return fail(400, "coupon_read_failed", "مش عارفين نتحقق من الكود دلوقتي — استنى شوية وجرّب تاني، أو كمّل من غير خصم. الكود ماتحرقش.");
     coupon = (found.data as CouponRow | null) ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
     // A count, not rows: a row read stops at a thousand without saying so, and a customer past that
@@ -206,7 +207,7 @@ export async function POST(request: Request) {
       .select("id", { count: "exact", head: true })
       .eq("coupon_id", coupon.id)
       .eq("phone", phone || "");
-    if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
+    if (used.error) return fail(400, "coupon_read_failed", "مش عارفين نتحقق من الكود دلوقتي — استنى شوية وجرّب تاني، أو كمّل من غير خصم. الكود ماتحرقش.");
     const usedByPhone = phone ? (used.count ?? 0) : 0;
     const usedAll = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
     const check = couponCheck(coupon, { goods: money.unit * Math.floor(quantity), shipping: money.shipping, now: new Date(), usedByPhone, usedTotal: usedAll.error ? undefined : usedAll.count ?? 0 });

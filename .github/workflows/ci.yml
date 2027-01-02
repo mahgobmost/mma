@@ -68,5 +68,7 @@ jobs:
       # قواعد OWASP الافتراضية على الكود: حقن، SSRF، أسرار، أنماط غير آمنة.
       - name: Static analysis (semgrep OSS)
         run: |
+          # الـentrypoint في صورة semgrep هو `semgrep` نفسه — كتابة الكلمة تاني بتخلي الأمر
+          # `semgrep semgrep …` فبيرجع فشل بلا أي finding، وده اللي كان بيلوّن الـjob أحمر من غير سبب.
           docker run --rm -v "$PWD:/src" -w /src returntocorp/semgrep:latest \
-            semgrep --config=p/default --config=p/typescript --config=p/owasp-top-ten --error --quiet
+            --config=p/default --config=p/typescript --config=p/owasp-top-ten --error --quiet

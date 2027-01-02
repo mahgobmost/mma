@@ -61,7 +61,9 @@ describe("نافذة التقرير", () => {
 
 const CAIRO = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Cairo",
-  hour12: false,
+  // `hour12: false` مش ثابتة: على ICU جديد بتتحوّل لـh24، فمنتصف الليل بيتكتب «24:00» والاختبار
+  // بيفشل على CI وهو سليم على جهاز تاني. `h23` بتدّي «00:00» في كل مكان.
+  hourCycle: "h23",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
