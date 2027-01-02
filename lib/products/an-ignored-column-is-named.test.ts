@@ -3,7 +3,10 @@
 // العطل اللي الملف ده بيمنعه: ملف فيه `sku` و`color` و`weird_col` دخل صفّين بنجاح، والشاشة قالت
 // «دخل 2 · اترفض 0 من 2» بلا تحذير، والـ`sku` طلع `null` في القاعدة. التاجر افتكر إن الكتالوج اتحفظ
 // بأكواده، والحقيقة إن العمود اتجاهل في صمت.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ignoredColumnsNote } from "./csv-import";
 import { planImport, summaryLine } from "./csv-import";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -31,5 +34,19 @@ describe("الأعمدة المتجاهلة", () => {
   it("الراوت بيرجّع الأعمدة المتجاهلة مع المعاينة", () => {
     const route = require("node:fs").readFileSync("app/api/products/import/route.ts", "utf8") as string;
     expect(route).toContain("ignoredColumns: plan.ignoredColumns");
+  });
+
+  // العيب المقيس: المعاينة كانت بتقول «هيدخل 2 · هيترفض 0 من 2» ومفيش سطر عن الأعمدة المتجاهلة —
+  // والـAPI كان بيرجّعها في `ignoredColumns`. الحقل مكتوب ومحدش بيقراه في المعاينة.
+  it("المعاينة بتقول الأعمدة المتجاهلة قبل الاستيراد، مش بعده بس", () => {
+    const page = readFileSync(join(process.cwd(), "app/products/import/page.tsx"), "utf8");
+    expect(page).toContain("ignoredColumnsNote(preview?.ignoredColumns ?? [])");
+    expect(page).toContain("ignoredColumns?: string[]");
+    // نفس الصياغة في المكانين — كاتب واحد.
+    const lib = readFileSync(join(process.cwd(), "lib/products/csv-import.ts"), "utf8");
+    expect(lib).toContain("export function ignoredColumnsNote");
+    expect(lib).toMatch(/summaryLine[\s\S]{0,400}ignoredColumnsNote\(ignoredColumns\)/);
+    expect(ignoredColumnsNote(["sku", "weird_col"])).toBe(" · أعمدة اتجاهلت: sku, weird_col");
+    expect(ignoredColumnsNote([])).toBe("");
   });
 });

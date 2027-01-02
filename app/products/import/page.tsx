@@ -10,7 +10,7 @@ import { Banner, Button, Card, PageHeader } from "../../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
 import { chosenWorkspace } from "@/lib/workspaces/active";
 import { humanError } from "@/lib/ui/error-text";
-import { planImport, summaryLine, type CsvProblem, type ImportPlan } from "@/lib/products/csv-import";
+import { ignoredColumnsNote, planImport, summaryLine, type CsvProblem, type ImportPlan } from "@/lib/products/csv-import";
 
 type Problem = CsvProblem;
 
@@ -25,6 +25,7 @@ type Preview = {
   existing: string[];
   existingSkus?: string[];
   skuUnavailable?: boolean;
+  ignoredColumns?: string[];
   summary: string;
 };
 
@@ -269,7 +270,7 @@ export default function ImportProductsPage() {
           <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
             {finished
               ? serverSummary ?? summaryLine({ accepted: progress?.imported ?? 0, rejected: progress?.rejected ?? 0, total: progress?.total ?? 0 })
-              : `هيدخل ${plan?.accepted.length ?? preview?.accepted ?? 0} · هيترفض ${preview?.rejected ?? 0} من ${counts.total}`}
+              : `هيدخل ${plan?.accepted.length ?? preview?.accepted ?? 0} · هيترفض ${preview?.rejected ?? 0} من ${counts.total}${ignoredColumnsNote(preview?.ignoredColumns ?? [])}`}
           </p>
           {progress ? (
             <p style={{ marginTop: 6, fontSize: 12, color: "var(--text-secondary)" }}>

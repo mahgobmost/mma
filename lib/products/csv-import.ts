@@ -411,12 +411,22 @@ export function problemCounts(problems: CsvProblem[]): Array<{ column: string; r
   return [...counts.entries()].map(([column, rows]) => ({ column, rows })).sort((a, b) => b.rows - a.rows);
 }
 
+/**
+ * «· أعمدة اتجاهلت: sku, weird_col» — أو فاضي.
+ *
+ * الصياغة دي بقت في مكان واحد: التقرير بعد الاستيراد **والمعاينة قبله** بيقولا نفس الجملة. قبل كده
+ * المعاينة كانت بتبني سطرها بنفسها (`هيدخل 2 · هيترفض 0 من 2`) وسايبة `ignoredColumns` اللي الـAPI
+ * بيرجّعه — فالتاجر ماكانش بيشوف العمود المتجاهل غير بعد ما يستورد.
+ */
+export function ignoredColumnsNote(ignoredColumns: string[] = []): string {
+  return ignoredColumns.length ? ` · أعمدة اتجاهلت: ${ignoredColumns.join(", ")}` : "";
+}
+
 /** «دخل 115 · اترفض 5 من 120» — نفس الصيغة قبل الاستيراد وبعده. */
 export function summaryLine(
   counts: { accepted: number; rejected: number; total: number },
   ignoredColumns: string[] = [],
 ): string {
   const base = `دخل ${counts.accepted} · اترفض ${counts.rejected} من ${counts.total}`;
-  // الصمت هو العيب: العمود اللي اتجاهل بيتقال بالاسم، مش يتساب للتاجر يكتشفه من الداتابيز.
-  return ignoredColumns.length ? `${base} · أعمدة اتجاهلت: ${ignoredColumns.join(", ")}` : base;
+  return `${base}${ignoredColumnsNote(ignoredColumns)}`;
 }
