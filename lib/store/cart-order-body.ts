@@ -16,6 +16,8 @@ export const CART_ORDER_KEYS = [
   "email",
   "preview",
   "recover",
+  // توكن السلة اللي المتصفح عمله مرة واحدة — بيه بنعرف أي صف `store_carts` اتحوّل لأوردر.
+  "cartToken",
   "coupon",
   "couponCode",
 ] as const;

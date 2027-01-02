@@ -446,6 +446,20 @@ export async function POST(request: Request) {
   const itemsError: string | null = (answer?.lines ?? 0) > 0 ? null : "الأوردر اتسجل من غير سطور";
   if (!id) return fail(500, "order_write_failed", "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.");
 
+  // السلة اللي الأوردر جه منها بقت «رجعت أوردر». قبل كده `recovered_order_id` كان عمود بيتقري في
+  // `/carts` ومحدش بيكتبه — فلتر «رجعت أوردر» كان فاضي للأبد. الفشل هنا مايوقفش الأوردر: الأوردر
+  // اتسجل خلاص، والربط خبر إضافي بيتسجل في اللوج لو ماجاش.
+  const cartToken = typeof body.cartToken === "string" ? body.cartToken.trim().slice(0, 64) : "";
+  if (!preview && !duplicate && /^[A-Za-z0-9._-]{6,64}$/.test(cartToken)) {
+    const linked = await sb.rpc("cart_mark_recovered", {
+      p_token: cartToken,
+      p_order: id,
+      p_workspace: store.workspace_id,
+      p_store: store.id,
+    });
+    if (linked.error) console.error("cart-order: cart not linked to order", linked.error.message, linked.error.details ?? "");
+  }
+
   // The count is not touched here. A trigger on the order rows owns it (`order_stock_apply`), so every
   // path that writes an order — this one, a manual order, an import — subtracts exactly once. This route
   // used to subtract too; with the trigger in place that would have taken two pieces for every one sold,

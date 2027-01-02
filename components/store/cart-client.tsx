@@ -6,6 +6,7 @@
 // Nothing is ordered until the server answers with an order id: a button that says "Check" on a local
 // success would be a promise the shop has not made.
 import { buyFormCheck } from "@/lib/orders/buy-form-check";
+import { cartToken } from "@/lib/store/cart-capture";
 import { minusDoes, removedLineNote } from "@/lib/store/cart-quantity";
 import { PixelEvent } from "./pixel-event";
 import { loadCartLines, type CartVariantRow } from "./cart-products";
@@ -594,7 +595,7 @@ export default function CartClient({
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(preview || !idempotencyKey.current ? {} : { "x-idempotency-key": idempotencyKey.current }) },
-        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone: normalizePhone(phone), address, preview }),
+        body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone: normalizePhone(phone), address, preview, cartToken: cartToken(slug) }),
       });
       const data = (await response.json()) as Record<string, unknown>;
       if (!response.ok || data.ok !== true) {
