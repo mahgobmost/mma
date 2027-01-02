@@ -245,7 +245,11 @@ function ProductsPage() {
         setNote(body.message ?? "الحفظ فشل.");
         return;
       }
-      setNote(done(body.product));
+      // كل مسار بيحفظ منتج بيقول إنه حفظ — مش المودال بس. التعديل السريع من الصف (إخفاء/تشغيل)
+      // كان بيسيب البانر فوق الصفحة، واللي واقف عند الصف مايشوفهوش.
+      const sentence = done(body.product);
+      setNote(sentence);
+      setToast(sentence);
       await load();
     } catch (caught) {
       // A dead fetch used to escape this block: the spinner cleared and the screen said nothing, so a

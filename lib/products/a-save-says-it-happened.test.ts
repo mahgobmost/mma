@@ -19,6 +19,11 @@ describe("كل فعل في /products بيقول إنه اتنفذ", () => {
     expect(source).toContain("المنتج رجع للقايمة");
   });
 
+  it("والتعديل السريع من الصف كمان — مش المودال بس", () => {
+    // المسار التاني اللي بيحفظ (`call`) كان بيسيب البانر فوق الصفحة وبس.
+    expect(source).toMatch(/const sentence = done\(body\.product\);\s*setNote\(sentence\);\s*setToast\(sentence\);/);
+  });
+
   it("والتوست بيترسم فعلًا", () => {
     expect(source).toMatch(/\{toast \? <Toast message=\{toast\}/);
   });
