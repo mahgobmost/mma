@@ -135,8 +135,13 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
     sb.from("store_products").select(columns).is("deleted_at", null).eq("id", id).eq("workspace_id", store.workspace_id);
   // الموقوف بيتقرا زي الشغّال، والفرق في الرد: شاشة المنتجات بتوعد إن «موقوف» بيخلي صفحته تقول
   // **إنه مش متاح**، مش 404. الـ404 بتخلي الزائر يفتكر إن اللينك غلط أو المنتج اتمسح.
+  // تلات درجات: النسخ الصغيرة + وصف الصورة، وبعدها بلا النسخ، وبعدها **بلا `image_alt`** — عمود
+  // الميجريشن `0441` ممكن يكون لسه ماتطبقش، وقراية عمود مش موجود بترجّع خطأ فالصفحة تطلع فاضية.
+  // الصفحة تفضل تبيع بالعمود الغايب مش تختفي.
+  const LEGACY_COLUMNS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock,active";
   const wideProduct = await readProduct(`${PRODUCT_COLUMNS},image_800_url,image_390_url`).maybeSingle();
-  const product = wideProduct.error ? await readProduct(PRODUCT_COLUMNS).maybeSingle() : wideProduct;
+  const narrowProduct = wideProduct.error ? await readProduct(PRODUCT_COLUMNS).maybeSingle() : wideProduct;
+  const product = narrowProduct.error ? await readProduct(LEGACY_COLUMNS).maybeSingle() : narrowProduct;
   const row = product.data as {
     id: string;
     name: string;
@@ -152,7 +157,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
     // The merchant's own words and gallery, written from the products screen. Null and empty are the
     // normal case for a product that came from a page generator.
     description: string | null;
-    image_alt: string | null;
+    image_alt?: string | null;
     images: unknown;
     // What the shop has counted. Null means it does not count stock for this product.
     stock: number | null;

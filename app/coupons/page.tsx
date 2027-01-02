@@ -130,7 +130,11 @@ export default function CouponsPage() {
       return;
     }
     const amount = kind === "free_shipping" ? 0 : Number(value.replace(/[0-9]/g, (d) => String("0123456789".indexOf(d))));
-    if (!Number.isFinite(amount) || amount <= 0) {
+    // «شحن مجاني» نوعه مالوش قيمة: الحارس ده كان بيرفضه هو نفسه (`amount = 0` وبعدها `amount <= 0`)،
+    // فالشاشة كانت بتقول «القيمة لازم تكون رقم أكبر من صفر (الشحن المجاني مش محتاج قيمة)» — جملة
+    // بتطلب حاجة وبتقول إنها مش مطلوبة، والنوع يبقى مستحيل يتعمل من الشاشة. النوع موجود في القاعدة
+    // وفي `rawDiscount`، فالحرمان كان في الواجهة بس.
+    if (kind !== "free_shipping" && (!Number.isFinite(amount) || amount <= 0)) {
       setNote("القيمة لازم تكون رقم أكبر من صفر (الشحن المجاني مش محتاج قيمة).");
       return;
     }

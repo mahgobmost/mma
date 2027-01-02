@@ -98,6 +98,8 @@ function ProductsPage() {
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
+  // فلتر في الشاشة والقاعدة لسه ماعندهاش العمود: القايمة كلها معروضة، والسبب مكتوب فوقها.
+  const [filterNote, setFilterNote] = useState<string | null>(null);
   // Which product's options are open. One at a time: a page of twelve expanded editors is a page nobody
   // can read, and the merchant is editing one product anyway.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -127,6 +129,9 @@ function ProductsPage() {
   const [formTarget, setFormTarget] = useState<FormProduct | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // تصدير المنتجات: الملف بيتحمّل من الراوت بجلسة المستخدم — مش من قراية في المتصفح، عشان الأعمدة
+  // تطلع من نفس مصدر الاستيراد.
+  const [exporting, setExporting] = useState(false);
   // تأكيد الحفظ والمسح. البانر فوق الصفحة بيتقري لو إنت واقف فوقها؛ اللي بيحفظ من نص القايمة كان
   // بيشوف الديالوج بيقفل وبس، ومش عارف إذا الحفظ نجح ولا لأ. التوست بيوصل معاه.
   const [toast, setToast] = useState<string | null>(null);
@@ -149,6 +154,9 @@ function ProductsPage() {
     // الاستعلام بيتكرر من غيره، والقايمة بتشتغل — الوسوم بس هي اللي تبقى فاضية لحد المايجريشن.
     const COLUMNS = "id,name,price,sale_price,currency,image_url,image_alt,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
     const COLUMNS_WITH_TAGS = `${COLUMNS},tags`;
+    // الطبقة الأخيرة: بلا `image_alt` (ميجريشن `0441`) وبلا `low_stock` (ميجريشن `0440`). العمود اللي
+    // لسه ماتطبقش على القاعدة مايمنعش الشاشة من الفتح — والفلتر اللي بيسقط بيتقال، مش بيسكت.
+    const COLUMNS_BASE = "id,name,price,sale_price,currency,image_url,active,workspace_id,collection,description,images,low_stock_at,stock,deleted_at";
     // `count: "exact"` على نفس الفلاتر: العدد اللي الشاشة بتقوله هو عدد القاعدة، مش عدد الصفوف اللي
     // النداء جابهم. متجر فيه 1000 منتج كان بيقرا «200 منتج» ويسكت — والـ200 هي سقف النداء.
     const buildRequest = (columns: string) =>
@@ -207,6 +215,19 @@ function ProductsPage() {
       if (maxValue !== null) retry = retry.lte("price", maxValue);
       retry = applySearch(retry);
       read = await retry.order("name").limit(200);
+      if (read.error) {
+        let base = buildRequest(COLUMNS_BASE);
+        base = status === "archived" ? base.not("deleted_at", "is", null) : base.is("deleted_at", null);
+        if (status === "active") base = base.eq("active", true);
+        if (status === "inactive") base = base.eq("active", false);
+        if (collection) base = base.eq("collection", collection);
+        if (minValue !== null) base = base.gte("price", minValue);
+        if (maxValue !== null) base = base.lte("price", maxValue);
+        base = applySearch(base);
+        read = await base.order("name").limit(200);
+        // الفلترين اللي سقطوا بيتقالوا: «تحت الحد» و«الوسم» مش موجودين في القاعدة لسه.
+        if (!read.error) setFilterNote("فلتر «تحت الحد» والوسوم محتاجين تحديث القاعدة — القايمة كلها معروضة.");
+      }
     }
     if (read.error) {
       // فشل قراية مش «0 منتج»: الصمت هنا بيخلي التاجر يفتكر إنه فقد كل منتجاته.
@@ -248,6 +269,37 @@ function ProductsPage() {
     }
     setState("ready");
   }, [workspaceId, query, status, min, max, collection, tag, low]);
+
+  const exportCsv = async () => {
+    if (!workspaceId) {
+      setNote("اختاري المتجر الأول — التصدير بيقرا منتجات مساحة واحدة.");
+      return;
+    }
+    setExporting(true);
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token ?? "";
+      const reply = await fetch(`/api/products/export?workspace=${encodeURIComponent(workspaceId)}`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      });
+      if (!reply.ok) {
+        setNote("التصدير ماقدرش يشتغل — جرّبي تاني.");
+        return;
+      }
+      const blob = await reply.blob();
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = `products-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(href);
+      setNote("الملف اتصدّر — عدّليه وارجعيه من «استيراد CSV».");
+    } catch {
+      setNote("التصدير ماقدرش يشتغل — جرّبي تاني.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // The active workspace, read once from the memberships — the same source /settings and /team use. Both the
   // read above and the role hang off it, so a workspace switch changes the catalogue, not only the writes.
@@ -364,6 +416,8 @@ function ProductsPage() {
               {/* الاستيراد بيضيف منتجات كتير مرة واحدة، فمكانه جنب «منتج جديد» — وإلا التاجر بيدوّر
                   عليه ومابيلاقيهوش ويفضل يضيف 120 منتج بإيده. */}
               <Button href="/products/import" kind="secondary" size="sm">استيراد CSV</Button>
+              {/* التصدير جنب الاستيراد: نفس الملف اللي بيطلع من هنا بيرجع يدخل من هناك بعد التعديل. */}
+              <Button kind="secondary" size="sm" loading={exporting} onClick={() => void exportCsv()}>تصدير CSV</Button>
               <Button
                 size="sm"
                 onClick={() => {
@@ -432,6 +486,12 @@ function ProductsPage() {
             <Button kind="secondary" onClick={clearFilters} disabled={!filtered}>امسحي الفلتر</Button>
           </div>
         </Card>
+
+        {filterNote ? (
+          <Banner tone="warning" title="فلتر مش متاح دلوقتي">
+            <span>{filterNote}</span>
+          </Banner>
+        ) : null}
 
         {state === "error" ? (
           <Banner tone="error" title="قراية المنتجات فشلت">

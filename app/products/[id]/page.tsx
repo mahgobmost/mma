@@ -4,7 +4,7 @@
 // كل تعديل المنتج كان بيعيش في drawer جوه `/products`، فمنتج مالوش لينك: التاجر ميقدرش يبعته لحد،
 // وميقدرش يرجع له بعد ما يقفل الشاشة. الصفحة دي بتفتح على `/products/<id>` وبتقرا الصف من نفس المكان،
 // والتعديل بيفتح نفس الفورم اللي في القايمة — مش نسخة تانية منه.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
@@ -15,6 +15,7 @@ import { normalizeImages } from "@/lib/products/images";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { readProductRow } from "@/lib/products/read-a-product";
+import { stockLevels } from "@/lib/inventory/levels";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { Confirm } from "@/components/ui/confirm";
 import ProductForm, { type FormProduct, type SavedProduct } from "../product-form";
@@ -82,6 +83,8 @@ function ProductPage() {
   // Whether the product has options: its count then lives on them, and the form must not offer a
   // second one. Read here because the form is opened from this page.
   const [hasOptions, setHasOptions] = useState(false);
+  // الخيارات بكمياتها: الرقم اللي التاجر لازم يشوفه هو اللي بيبيع منه، مش رقم المنتج اللي بيقول «غير متتبَّع».
+  const [optionLevels, setOptionLevels] = useState<Array<{ id: string; label: string; stock: number | null }>>([]);
   // What a save had to say that is not an error: a count the route dropped because the options own it.
   const [note, setNote] = useState<string | null>(null);
   // تأكيد الحفظ. صفحة المنتج دي هي مسار التعديل اللي التاجر بيستخدمه، وكانت بتقفل الفورم وتعدّل الصف
@@ -92,6 +95,8 @@ function ProductPage() {
   const [removeNote, setRemoveNote] = useState<string | null>(null);
   // تكلفة المنتج نفسه. مكانها `product_costs` بمفتاح المنتج وبس — مش عمود على الصف.
   const [cost, setCost] = useState<number | null>(null);
+  // نفس دالة شاشة المخزون، مش حساب تاني جنبها.
+  const levels = useMemo(() => stockLevels({ id: row?.id ?? "", stock: row?.stock ?? null }, optionLevels), [row?.id, row?.stock, optionLevels]);
   const [costDraft, setCostDraft] = useState<string | null>(null);
   const [savingCost, setSavingCost] = useState(false);
   const [costError, setCostError] = useState<string | null>(null);
@@ -124,8 +129,10 @@ function ProductPage() {
       return;
     }
     setRow(read.row as Row | null);
-    const options = await supabase().from("store_variants").select("id", { count: "exact", head: true }).eq("product_id", id);
-    setHasOptions((options.count ?? 0) > 0);
+    const options = await supabase().from("store_variants").select("id,label,stock").eq("product_id", id);
+    const optionRows = ((options.data ?? []) as Array<{ id: string; label: string; stock: number | null }>).filter(Boolean);
+    setHasOptions(optionRows.length > 0);
+    setOptionLevels(optionRows);
     // تكلفة المنتج: صف بمفتاح المنتج وبس. صف الخيار بيخص الخيار، ومش بيتقري هنا.
     const priced = await supabase().from("product_costs").select("cost").eq("product_id", id).is("variant_id", null).limit(1);
     const row2 = ((priced.data ?? [])[0] ?? null) as { cost?: unknown } | null;
@@ -304,7 +311,9 @@ function ProductPage() {
                   ) : null}
                   <Badge tone={row.active ? "success" : "neutral"}>{row.active ? "ظاهر في المتجر" : "موقوف"}</Badge>
                 </div>
-                <div>الكمية: {row.stock === null ? "غير متتبَّع" : row.stock.toLocaleString("en-US")}</div>
+                {/* الرقم اللي بيتحرك. منتج ليه خيارات رقمه هو مجموع خياراته — و«غير متتبَّع» هنا كانت
+                    بتقول للتاجر إن حاجة مش متتبَّعة وهو بيبيع منها كل يوم. */}
+                <div>الكمية: {levels.movesFrom === "variants" ? (levels.total === null ? `${levels.counted ?? 0} من الخيارات (فيه ${levels.uncounted} خيار من غير عدّ)` : `${levels.total.toLocaleString("en-US")} — مجموع ${levels.levels.length} خيارات`) : row.stock === null ? "غير متتبَّع" : row.stock.toLocaleString("en-US")}</div>
                 <div>حد التنبيه: {row.low_stock_at === null ? "مفيش" : row.low_stock_at.toLocaleString("en-US")}</div>
                 <div style={{ display: "grid", gap: 6 }}>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
