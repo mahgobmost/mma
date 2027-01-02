@@ -121,6 +121,22 @@ export default {
       } catch (err) {
         console.log(`[cron] ${started} webhooks_failed ${err instanceof Error ? err.message : String(err)}`);
       }
+      // عدّاد حدود المنصة (بديل BLOCKED-$$ لخطة Workers Paid): قراءة واحدة كل دورة، من تحليلات
+      // Cloudflare مش من عدّاد جوّه الـisolate — العدّاد الداخلي بيعدّ اللي بيعدّي عليه بس.
+      // «غير مقيس» (measured:false) مابيمنعش حاجة ومابيتحسبش صفر: بيتكتب في اللوج بالسبب.
+      try {
+        const limits = await callInternal("/api/ops/limits", env, ctx);
+        const body = limits.body && typeof limits.body === "object" ? limits.body : {};
+        if (body.measured === false) {
+          console.log(`[cron] ${started} limits_unmeasured why=${body.why ?? "?"}`);
+        } else if (body.state === "cap") {
+          console.error(`[cron] ${started} LIMITS_AT_CAP used=${body.used}/${body.limit} pct=${body.pct} — ${body.refusal?.message ?? "السقف اليومي اتقرّب"}`);
+        } else {
+          console.log(`[cron] ${started} limits used=${body.used}/${body.limit} pct=${body.pct} state=${body.state}`);
+        }
+      } catch (err) {
+        console.log(`[cron] ${started} limits_failed ${err instanceof Error ? err.message : String(err)}`);
+      }
       console.log(`[cron] ${started} cron=${event.cron} schedules_due=${fired} jobs_run=${ran} last_status=${last?.status ?? "none"} last=${last?.body && typeof last.body === "object" ? JSON.stringify(last.body).slice(0, 300) : String(last?.body ?? "").slice(0, 120)}`);
     })();
 

@@ -35,6 +35,12 @@ const NOT_A_WORKSPACE_WRITE = [
   "app/api/jobs/",
   "app/api/schedules/",
   "app/api/webhooks/dispatch/",
+  // سجل الأخطاء: بيتكتب من أي عضو في المساحة (خطأ بيحصل في شاشته)، والسياسة `error_events_insert`
+  // في القاعدة بتمنع غير العضو. مفيش «صلاحية تعديل» تتطلبها الكتابة دي — مش كتابة على بيانات متجر.
+  "app/api/errors/",
+  // طابور الشغل: بيتنادى بالهيدر الداخلي (`x-mma-internal`) أو بحساب الخدمة، وبيشتغل على كل المساحات
+  // بالتصميم. مساحته جاية من صف المهمة نفسه، مش من بارامتر في الطلب — زي `jobs/tick` بالظبط.
+  "app/api/jobs/",
 ];
 
 const WRITE = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/;
