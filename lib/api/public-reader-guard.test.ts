@@ -27,6 +27,9 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // that carries a write the database cannot take fails loudly instead of taking orders down. It reads no
   // tenant row, and it is behind the cron secret: a browser gets `{ ok }` and nothing else.
   "app/api/health/schema/route.ts": "schema probe: asks whether a column exists, behind the cron secret",
+  // فحص الحياة: بيقرا صف واحد (`id` بس) عشان يعرف القاعدة بترد ولا لأ، ومابيرجّعش أي صف ولا أي بيانات
+  // متجر — الرد فيه الـcommit وحالة القاعدة كلمة واحدة. مفيش مساحة في الطلب، فمفيش مساحة تتحقق.
+  "app/api/health/route.ts": "liveness probe: one id row to see the database answers, no tenant row returned",
   "app/api/landing/order/route.ts": "public storefront order: workspace comes from the landing page row",
   "app/api/store/order/route.ts": "public storefront order: slug -> landing page row -> workspace",
   "app/api/store/cart-order/route.ts": "public storefront cart order: same rule as the order route",

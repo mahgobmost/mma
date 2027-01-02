@@ -101,6 +101,9 @@ export function sharedHeaders(decision: SharedDecision, rule: SharedRule): Recor
     "x-ratelimit-source": decision.degraded ? "local-degraded" : "shared",
     "x-ratelimit-limit": String(rule.limit),
     "x-ratelimit-remaining": String(decision.remaining),
+    // الهيدر ده بيقول العدّاد ده جاي منين وبكام: `shared` = القاعدة، `local` = عدّ محلي والجداول مش
+    // متاحة. طلب التدقيق كان بيقيس وجوده على `/api/auth/attempt` وكان صفر لأن الراوت ما كانش بيبعته.
+    "x-shared-limit": `${decision.degraded ? "local" : "shared"}:${decision.remaining}/${rule.limit}`,
     ...(decision.allowed ? {} : { "retry-after": String(decision.retryAfterSec) }),
   };
 }
