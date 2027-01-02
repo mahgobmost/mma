@@ -231,6 +231,8 @@ export async function GET(request: Request) {
   clock.mark("pending");
   const pendingRefunds = pendingFromDb ? dbTotals.pendingRefunds ?? null : pendingRead?.value ?? null;
   const refundedByOrder = refundRead?.byOrder ?? new Map<string, number>();
+  // أوردرات لها مرتجع مردود من غير مبلغ: صافيها في الملف **فاضي**، مش المحصّل.
+  const refundUnknown = refundRead?.unknownOrders ?? new Set<string>();
 
   // A format the route does not implement used to fall through to the JSON report: `format=pdf`
   // answered 200 with the report body, so anything reading it believed a PDF had been produced. Only
@@ -282,7 +284,12 @@ export async function GET(request: Request) {
       // نفس خانات الملف اللي بيتبني في المهمة: `lib/reports/sales-csv.ts` — مش نسخة تانية هنا.
       // `refundError` معناه إن خريطة المرتجعات فاضية **لفشل قراية** مش لغياب مرتجع: عمود الصافي في الملف
       // يفضل فاضي، مش «محصّل من غير خصم».
-      toCells: (row) => salesCsvCells({ ...row, collected: row.cod_collected ?? null }, refundedByOrder.get(row.id) ?? null, refundError !== null),
+      toCells: (row) =>
+        salesCsvCells(
+          { ...row, collected: row.cod_collected ?? null },
+          refundedByOrder.get(row.id) ?? null,
+          refundError !== null || refundUnknown.has(row.id),
+        ),
       cell: csvCell,
     });
     return new NextResponse(body, {

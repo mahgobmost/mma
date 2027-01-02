@@ -16,6 +16,22 @@ type Chain = PromiseLike<{ data: unknown; error: { message: string } | null }> &
 
 export type RefundReader = { from: (table: string) => { select: (columns: string) => Chain } };
 
+/**
+ * أوردرات ليها مرتجع مردود **من غير مبلغ مسجّل**: صافيها مش معروف، مش المحصّل.
+ *
+ * `refundsByOrder` بيتخطى الصف اللي مبلغه فاضي (مفيش رقم يضيفه)، فالأوردر بيطلع من الخريطة كأن مفيش
+ * مرتجع له. في الشاشة العدد ده بيتقال (`unmeasured`)؛ في الملف كان بيبقى صفرًا في عمود الصافي.
+ */
+export function refundUnknownOrders(rows: RefundRead[]): Set<string> {
+  const unknown = new Set<string>();
+  for (const row of rows) {
+    if (!row.order_id) continue;
+    const amount = row.amount === null || row.amount === undefined ? Number.NaN : Number(row.amount);
+    if (!Number.isFinite(amount)) unknown.add(row.order_id);
+  }
+  return unknown;
+}
+
 /** مردود كل أوردر: صف واحد بيجمع كل مرتجعاته. */
 export function refundsByOrder(rows: RefundRead[]): Map<string, number> {
   const map = new Map<string, number>();
@@ -43,7 +59,7 @@ export async function loadSalesRefunds(
   workspaceId: string,
   from: Date,
   until: Date,
-): Promise<{ rows: RefundRead[]; error: string | null; byOrder: Map<string, number> }> {
+): Promise<{ rows: RefundRead[]; error: string | null; byOrder: Map<string, number>; unknownOrders: Set<string> }> {
   const related = await reader
     .from("store_returns")
     .select("order_id,amount,landing_orders!inner(created_at)")
@@ -77,7 +93,7 @@ export async function loadSalesRefunds(
     }
     rows = error ? [] : ((all.data ?? []) as RefundRead[]).filter((row) => row.order_id !== null && inWindow.has(row.order_id));
   }
-  return { rows, error, byOrder: refundsByOrder(rows) };
+  return { rows, error, byOrder: refundsByOrder(rows), unknownOrders: refundUnknownOrders(rows) };
 }
 
 /**

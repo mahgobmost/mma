@@ -355,7 +355,13 @@ const HANDLERS: Record<string, (job: Row, sb: SupabaseClient) => Promise<Handler
       const batch = (read.data ?? []) as unknown as SalesCsvRow[];
       if (!batch.length) break;
       for (const row of batch) {
-        const line = salesCsvCells({ ...row, collected: row.cod_collected ?? null }, refunds.byOrder.get(row.id) ?? null).map(salesCsvCell).join(",");
+        const line = salesCsvCells(
+          { ...row, collected: row.cod_collected ?? null },
+          refunds.byOrder.get(row.id) ?? null,
+          refunds.unknownOrders.has(row.id),
+        )
+          .map(salesCsvCell)
+          .join(",");
         pending.push(line);
         chars += line.length + 1;
       }
