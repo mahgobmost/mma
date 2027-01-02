@@ -58,7 +58,20 @@ export function ProductImage({
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="st-img-in" src={src} alt={alt ?? ""} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: fit, objectPosition: "center", display: "block" }} />
+        <img
+          className="st-img-in"
+          src={src}
+          alt={alt ?? ""}
+          loading="lazy"
+          decoding="async"
+          // `absolute` مقصود: الإطار بيحدد المربع، والصورة بتتمدد جواه بالظبط. من غير كده `height:100%`
+          // بيتحسب على نسبة الصورة الأصلية، فالصورة تطلع أطول من الإطار وتتقص من فوق وتحت — والقص مرفوض.
+          style={
+            fit === "contain"
+              ? { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", display: "block" }
+              : { width: "100%", height: "100%", objectFit: fit, objectPosition: "center", display: "block" }
+          }
+        />
       ) : (
         <span
           aria-hidden="true"

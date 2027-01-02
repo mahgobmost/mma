@@ -105,7 +105,8 @@ export function Shelf({
           return (
             <li key={product.id} className="st-tile" style={{ "--st-i": index } as CSSProperties}>
               <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-                <div className="st-tile-media">
+                {/* إطار الكارت بياخد نفس نسبة الكارت اللي تحت الطلب: الكروس-سيل مربّع، والرف العادي سايبه على CSS بتاعه. */}
+                <div className="st-tile-media" style={ratio ? { aspectRatio: ratio } : undefined}>
                   <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={ratio ?? theme.grid.ratio} radius="0" fit="contain" background={ratio ? "var(--st-paper)" : undefined} />
                   {fresh ? (
                     <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 12, fontWeight: 700, letterSpacing: 0.4, padding: "4px 9px", borderRadius: 6 }}>
