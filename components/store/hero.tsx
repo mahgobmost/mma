@@ -46,6 +46,9 @@ type HeroProps = {
 const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" as const });
 
 function Photo({ product, theme, ratio, maxHeight, priority = false }: { product: HeroProduct; theme: StoreTheme; ratio: string; maxHeight?: number; priority?: boolean }) {
+  // منتج مالهوش صورة = مفيش عنصر صورة. `<img src="">` بيتحول لمستطيل أبيض كبير على ورق كريمي وبيبان
+  // زي صورة مكسورة؛ والتركيبة النصية أنضف وأصدق من بلوك فاضي.
+  if (!product.image_url) return null;
   return (
     <div style={{ borderRadius: theme.radius, overflow: "hidden", border: `1px solid ${theme.line}`, background: theme.card, aspectRatio: ratio, maxHeight, boxShadow: "none" }}>
       {/* The picture the visitor lands on is asked for first and at high priority; every picture under

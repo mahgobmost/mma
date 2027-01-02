@@ -38,6 +38,9 @@ describe("كل ثيم بيفتح بهيرو", () => {
     for (const id of THEME_ORDER) {
       const html = render(id, bare);
       if (!html.includes("st-hero")) empty.push(id);
+      // مفيش صورة في المتجر = مفيش عنصر صورة خالص: `<img src="">` بيتحول لمستطيل أبيض كبير على ورق
+      // كريمي، وبيبان زي صورة مكسورة — والتركيبة النصية أنضف وأصدق.
+      if (html.includes("<img")) empty.push(`${id} (img فاضي)`);
       // قسم موجود بس فاضي (صفر نص مقروء) = نفس العيب بلبس تاني.
       if (html.replace(/<[^>]+>/g, " ").trim().length < 20) empty.push(`${id} (فاضي)`);
     }

@@ -79,6 +79,21 @@ export function confirmReady(lineCount: number, hasQuote: boolean): boolean {
   return lineCount > 0 && hasQuote;
 }
 
+/**
+ * الخطوة اللي بتتعرض فعلاً على الشاشة.
+ *
+ * خطوة ٣ (التأكيد) كارتاها مبنيان على `quote` — سعر الشحن والرسوم اللي بيتقرا من السيرفر. لو القراية
+ * لسه مارجعتش أو فشلت، الكارت مش بيترسم، وكارت السلة مخفي (`cartLinesVisible(3, …)` = false) وكارت
+ * البيانات مخفي كمان → **الصفحة كلها بيضا**: لا منتجات ولا إجمالي ولا رسالة. ده اللي حصل لعميل رجع
+ * على `/cart` ومسودته واقفة على خطوة ٣.
+ *
+ * القاعدة: مفيش خطوة بلا كارت. خطوة ٣ بلا عرض سعر بترجع لخطوة السلة — العميل بيشوف سلته وإجماليها
+ * ويكمّل تاني، مش صفحة فاضية.
+ */
+export function shownStep(step: number, confirmShown: boolean): number {
+  return step === 3 && !confirmShown ? 1 : step;
+}
+
 // `unit: null` = المنتج ده مش متسعّر. السطر بيقول «السعر مش مسجّل» بدل ما يطبع 0 ج.م، لأن الصفر رقم
 // العميل بيقراه كسعر، مش كنقص في البيانات.
 export type ConfirmLine = { name: string; qty: number; unit: number | null };
@@ -716,6 +731,10 @@ export default function CartClient({
     </div>
   );
 
+  // كارت التأكيد بيترسم بنفس الشرط اللي تحت — والحساب هنا مرة واحدة عشان الخطوات التلاتة تتفق.
+  const confirmShown = Boolean(quote) && confirmReady(confirmLines.length, true) && !recovered;
+  const shown = shownStep(step, confirmShown);
+
   return (
     <div style={{ display: "grid", gap: 14 }}>
       {/* The sentence the shopper came back for. Her order was written and the answer never arrived, so
@@ -778,7 +797,7 @@ export default function CartClient({
       {/* The bag's own card. An empty bag is a state of step one, never a hidden card: a shopper who
           removed the last line while the step was on 2 used to be left with a blank page under the title,
           because this container hid itself and the empty state lived inside it. */}
-      <div style={{ ...card, display: cartLinesVisible(step, priced.length) ? "block" : "none" }} data-cart-lines>
+      <div style={{ ...card, display: cartLinesVisible(shown, priced.length) ? "block" : "none" }} data-cart-lines>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
           <strong style={{ fontSize: 16, color: theme.ink }}>السلة</strong>
           <span style={{ fontSize: 13, color: theme.muted }} data-cart-count>{countLabel}</span>
@@ -947,7 +966,7 @@ export default function CartClient({
       </div>
 
       {priced.length > 0 && !recovered ? (
-        <div style={{ ...card, display: step === 2 ? "block" : "none" }} data-cart-details>
+        <div style={{ ...card, display: shown === 2 ? "block" : "none" }} data-cart-details>
           <div style={{ display: "grid", gap: 10 }}>
             {/* Four fields, in the order a shopper answers them: who, where to call, where to deliver.
                 It was seven — a second phone box to retype, an email, and the discount code above the
@@ -1050,7 +1069,7 @@ export default function CartClient({
       ) : null}
 
       {quote && confirmReady(confirmLines.length, true) && !recovered ? (
-        <div style={{ ...card, display: step === 3 ? "block" : "none" }} data-cart-confirm>
+        <div style={{ ...card, display: shown === 3 ? "block" : "none" }} data-cart-confirm>
           <ConfirmLines items={confirmLines} currency={currency} theme={theme} />
           <div style={{ display: "grid", gap: 6, fontSize: 14, color: theme.ink }} data-cart-quote-box>
                 <span style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: theme.muted }}>المنتجات</span><span data-q-goods>{money(quote.goods, currency)}</span></span>
