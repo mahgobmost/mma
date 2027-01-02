@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { normalizePhone } from "../../../../lib/orders/blocklist";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 import { rateLimit } from "@/lib/gateway/route-limit";
 
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   if (action === "spam" || action === "unspam") {
     const patch = action === "spam" ? { spam_at: new Date().toISOString(), spam_by: userId } : { spam_at: null, spam_by: null };
     const write = await sb.from("landing_orders").update(patch).eq("id", orderId).select("id,spam_at");
-    if (write.error) return NextResponse.json({ ok: false, code: "spam_write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
+    if (write.error) return NextResponse.json({ ok: false, code: "spam_write_failed", message: humanWriteError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
     if (!write.data || write.data.length === 0) {
       return NextResponse.json({ ok: false, code: "order_not_writable", message: "مش من حقك تعدّل الأوردر ده." }, { status: 403 });
     }
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     });
     if (write.error) {
       return NextResponse.json(
-        { ok: false, code: "block_write_failed", message: humanError(write.error, "مقدرناش نكمل الطلب — جرّب تاني.") },
+        { ok: false, code: "block_write_failed", message: humanWriteError(write.error, "مقدرناش نكمل الطلب — جرّب تاني.") },
         { status: 400 },
       );
     }

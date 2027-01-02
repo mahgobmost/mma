@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { activeWorkspaceFor } from "@/lib/workspaces/server";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -256,7 +256,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (inserted.error) {
     const missing = /stage_output_versions/i.test(inserted.error.message);
-    return fail(409, missing ? "migration_missing" : "version_insert_failed", missing ? "جدول النسخ لسه مش متطبق — محتاج migration 0091." : humanError(inserted.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
+    return fail(409, missing ? "migration_missing" : "version_insert_failed", missing ? "جدول النسخ لسه مش متطبق — محتاج migration 0091." : humanWriteError(inserted.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   }
   return NextResponse.json({ ok: true, version: inserted.data });
 }
@@ -283,7 +283,7 @@ export async function PUT(request: Request) {
     .eq("id", id)
     .select("id,stage_no,kind,version_no,body,source_version_id,created_at")
     .maybeSingle();
-  if (updated.error) return fail(400, "version_update_failed", humanError(updated.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  if (updated.error) return fail(400, "version_update_failed", humanWriteError(updated.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!updated.data) return fail(404, "version_not_found", "النسخة مش موجودة أو مش من حقك.");
   return NextResponse.json({ ok: true, version: updated.data });
 }

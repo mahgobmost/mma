@@ -8,7 +8,7 @@ import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
 import { Badge, Banner, Button, EmptyState, PageHeader, Skeleton, Table, Tabs } from "@/components/ui/kit";
 import { toArabicDigits } from "@/lib/text/digits";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 type Approval = {
   id: string;
@@ -69,7 +69,7 @@ function Approvals() {
       .update({ status, decided_at: new Date().toISOString() })
       .eq("id", id)
       .select("id,status");
-    if (write.error) { setError(humanError(write.error)); return; }
+    if (write.error) { setError(humanWriteError(write.error)); return; }
     // Zero rows changed is a refusal, not a save: row-level security blocks a write by matching no row,
     // and a PostgREST update that matches nothing is still a success. Reading it back is the only way to
     // know the decision actually landed — a button that says nothing and changes nothing is worse than

@@ -11,7 +11,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "../../../../lib/api/workspace-guard";
 import { rateLimit } from "@/lib/gateway/route-limit";
 
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   };
 
   const write = await sb.from("landing_pages").update({ body }).eq("id", pageId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, message: humanWriteError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!(write.data ?? []).length) return NextResponse.json({ ok: false, message: "مش من حقك تعدّل الصفحة دي." }, { status: 403 });
 
   const verify = await sb.from("landing_pages").select("id,body").eq("id", pageId).maybeSingle();

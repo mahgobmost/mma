@@ -10,7 +10,7 @@ import type { CSSProperties } from "react";
 import { Shell } from "../../components/shell";
 import { Badge, Banner, Button, Card, EmptyState, Field, Modal, PageHeader } from "../../components/ui/kit";
 import { supabase } from "@/lib/supabase";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { couponCode } from "@/lib/coupons/code";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 
@@ -171,7 +171,7 @@ export default function CouponsPage() {
       : await supabase().from("coupons").insert({ workspace_id: workspaceId, ...fields }).select("id").maybeSingle();
     setBusy(false);
     if (write.error) {
-      setNote(write.error.message.includes("coupons_workspace_code_idx") ? "الكود ده موجود بالفعل على المتجر." : `الحفظ فشل: ${humanError(write.error)}`);
+      setNote(write.error.message.includes("coupons_workspace_code_idx") ? "الكود ده موجود بالفعل على المتجر." : `الحفظ فشل: ${humanWriteError(write.error)}`);
       return;
     }
     setCode("");
@@ -183,7 +183,7 @@ export default function CouponsPage() {
   async function toggle(row: Coupon) {
     const write = await supabase().from("coupons").update({ active: !row.active }).eq("id", row.id).select("id").maybeSingle();
     if (write.error) {
-      setNote(`التغيير فشل: ${humanError(write.error)}`);
+      setNote(`التغيير فشل: ${humanWriteError(write.error)}`);
       return;
     }
     setRows((list) => list.map((item) => (item.id === row.id ? { ...item, active: !item.active } : item)));
@@ -314,7 +314,7 @@ export default function CouponsPage() {
                   return;
                 }
                 const del = await supabase().from("coupons").delete().eq("id", row.id).select("id");
-                if (del.error) { setNote(`الحذف فشل: ${humanError(del.error)}`); return; }
+                if (del.error) { setNote(`الحذف فشل: ${humanWriteError(del.error)}`); return; }
                 if (!((del.data ?? []) as unknown[]).length) { setNote("الكوبون ماتمسحش — مفيش صلاحية أو الصف اتغيّر."); return; }
                 setNote(`«${row.code}» اتمسح.`);
                 await load();

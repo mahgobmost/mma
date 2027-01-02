@@ -16,7 +16,7 @@ import { callerOf } from "../../../../lib/api/workspace-guard";
 import { resolveReportWorkspace } from "../../../../lib/api/report-workspace";
 import { activeWorkspaceId } from "../../../../lib/workspaces/active";
 import { parseMoney } from "../../../../lib/store/price";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 
 export const dynamic = "force-dynamic";
 
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     .from("product_costs")
     .insert({ workspace_id: targetWorkspace, product_id: variantId ? null : productId, variant_id: variantId ?? null, cost: parsed })
     .select("id,cost");
-  if (inserted.error) return refuse("cost_save_failed", `التكلفة ماتحفظتش — ${humanError(inserted.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
+  if (inserted.error) return refuse("cost_save_failed", `التكلفة ماتحفظتش — ${humanWriteError(inserted.error, "مقدرناش نكمّل الطلب — جرّب تاني.")}`, 500);
   if (!(inserted.data ?? []).length) return refuse("cost_not_saved", "التكلفة ماتحفظتش — مفيش صف اتكتب.", 409);
   return NextResponse.json({ ok: true, workspace: { id: targetWorkspace, source: resolved.source }, cost: parsed, removed: false });
 }

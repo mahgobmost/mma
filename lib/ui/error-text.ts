@@ -181,7 +181,9 @@ export function humanWriteError(error: unknown, fallback = "الحفظ مامش�
   // A sentence we wrote ourselves is already right: the route's Arabic refusal, or a caller's own words.
   if (ARABIC.test(raw)) return raw;
   if (typeof console !== "undefined") console.error("[write failed]", raw);
-  if (/row-level security|permission denied|not authorized|invalid api key|42501/i.test(raw)) return "مش من حقك تعمل التعديل ده.";
+  // نص الكتابة بيقول العملية اللي اترفضت وصلاحية اللي بيعملها — «مش من حقك تشوف البيانات دي» على
+  // محاولة إضافة كوبون بتقول للمشاهد إنه مش شايف، وهو شايف؛ اللي اترفض إنه **يعدّل**.
+  if (/row-level security|permission denied|not authorized|invalid api key|42501/i.test(raw)) return "مش من حقك تعدّل — صلاحيتك قراءة بس.";
   if (/jwt expired|invalid jwt|PGRST301|token is expired|refresh_token_not_found|session_not_found/i.test(raw)) {
     return "الجلسة خلصت — سجّل دخول تاني، واللي كتبته لسه على الشاشة.";
   }

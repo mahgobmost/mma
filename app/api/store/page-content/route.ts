@@ -12,7 +12,7 @@ import { POLICY_KEYS } from "../../../../lib/store/policies";
 import { isValidMetaPixel, isValidTikTokPixel } from "../../../../lib/store/pixels";
 import { readSections } from "../../../../lib/store/page-sections";
 import { policyMismatch } from "../../../../lib/store/policy-diff";
-import { humanError } from "@/lib/ui/error-text";
+import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "../../../../lib/api/workspace-guard";
 import { rateLimit } from "@/lib/gateway/route-limit";
 
@@ -179,7 +179,7 @@ export async function POST(request: Request) {
   }
 
   const write = await sb.from("landing_pages").update({ body: nextBody }).eq("id", pageId).select("id,body");
-  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
+  if (write.error) return NextResponse.json({ ok: false, code: "write_failed", message: humanWriteError(write.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   if (!((write.data ?? []) as PageRow[]).length) {
     return NextResponse.json({ ok: false, code: "not_writable", message: "مش من حقك تعدّل الصفحة دي — الحفظ اترفض." }, { status: 403 });
   }
