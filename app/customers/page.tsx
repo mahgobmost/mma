@@ -19,6 +19,7 @@ import { useTeamRole } from "@/lib/auth/role";
 import { emptyAnswer } from "@/lib/ui/empty-state";
 import { humanError } from "@/lib/ui/error-text";
 import { money } from "@/lib/money/format";
+import { archiveActionLabel, archiveNotice, archivedSet, visibleCustomers } from "@/lib/store/customer-archive";
 
 type OrderRow = {
   id: string;
@@ -120,6 +121,9 @@ function CustomersPage() {
   // The numbers the desk has blocked, read once with the caller's own token so the button can say
   // what it will do instead of guessing. The write itself goes through the server route.
   const [blocked, setBlocked] = useState<Record<string, boolean>>({});
+  // The archived customers, keyed the way the list compares them, and whether the archive tab is open.
+  const [archived, setArchived] = useState<Set<string>>(new Set());
+  const [showArchived, setShowArchived] = useState(false);
   // What the merchant wrote on each number: the note (shown as a line on the row) and the tags (the
   // filter). Read once for the whole list, keyed the way the list keys a customer.
   const [notes, setNotes] = useState<Record<string, { note: string | null; tags: string[] }>>({});
@@ -159,6 +163,8 @@ function CustomersPage() {
       setOrders((read.data ?? []) as OrderRow[]);
       setOrderTotal(typeof read.count === "number" ? read.count : null);
       setState("ready");
+      const gone = await supabase().from("store_customer_archive").select("phone").eq("workspace_id", workspace.id);
+      if (!gone.error) setArchived(archivedSet(((gone.data ?? []) as Array<{ phone: string }>)));
       const marks = await supabase().from("blocked_phones").select("phone");
       if (!marks.error) {
         const map: Record<string, boolean> = {};
@@ -258,9 +264,52 @@ function CustomersPage() {
   /** The button on a row asks; the dialog is what actually writes. */
   const ask = (row: Customer) => setPendingBlock(row);
 
+  // Archiving writes one row and then reads it back: the answer decides the screen, not the request.
+  async function toggleArchive(phone: string) {
+    const key = normalizePhone(phone);
+    const next = !archived.has(key);
+    setBusy(`archive:${phone}`);
+    setNotice(null);
+    try {
+      const { data: session } = await supabase().auth.getSession();
+      const token = session.session?.access_token ?? "";
+      if (!token) {
+        setNotice("فشل: محتاج تسجيل دخول.");
+        return;
+      }
+      if (!workspaceId) {
+        setNotice("فشل: مفيش متجر مفتوح.");
+        return;
+      }
+      const response = await fetch("/api/customers/archive", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ phone: key, archived: next, workspaceId }),
+      });
+      const out = (await response.json()) as { ok?: boolean; archived?: boolean; message?: string };
+      if (!response.ok || !out.ok) {
+        setNotice(`فشل: ${out.message ?? "الأرشفة مااتحفظتش."}`);
+        return;
+      }
+      setArchived((was) => {
+        const nextSet = new Set(was);
+        if (out.archived) nextSet.add(key);
+        else nextSet.delete(key);
+        return nextSet;
+      });
+      setNotice(archiveNotice(Boolean(out.archived)));
+    } catch {
+      setNotice("فشل: مقدرناش نتصل بالسيرفر.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    let rows = customers;
+    // The archive is a tab, not a filter the merchant has to remember: the list shows the customers who
+    // are still being served, and the tab shows the ones who were put away.
+    let rows = visibleCustomers(customers, archived, showArchived);
     if (only === "repeat") rows = rows.filter((row) => row.orders > 1);
     if (needle) rows = rows.filter((row) => row.phone.includes(needle) || row.name.toLowerCase().includes(needle) || row.governorate.includes(needle));
     if (tag) rows = rows.filter((row) => (notes[normalizePhone(row.phone)]?.tags ?? []).includes(tag));
@@ -268,7 +317,7 @@ function CustomersPage() {
     if (sort === "last") return [...rows].sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0));
     if (sort === "name") return [...rows].sort((a, b) => a.name.localeCompare(b.name, "ar"));
     return [...rows].sort((a, b) => b.spent - a.spent);
-  }, [customers, query, only, sort, tag, notes]);
+  }, [customers, query, only, sort, tag, notes, archived, showArchived]);
 
   const noteTags = [...new Set(Object.values(notes).flatMap((entry) => entry.tags))].sort();
   const repeat = customers.filter((row) => row.orders > 1).length;
@@ -330,6 +379,9 @@ function CustomersPage() {
             options={[{ value: "", label: "الكل" }, ...noteTags.map((name) => ({ value: name, label: name }))]}
           />
           <Button kind="secondary" onClick={() => router.replace("/customers/", { scroll: false })} disabled={!filtered}>امسحي الفلتر</Button>
+          <Button kind={showArchived ? "primary" : "secondary"} onClick={() => setShowArchived((was) => !was)}>
+            {showArchived ? "رجوع للقايمة" : "المؤرشف"}
+          </Button>
         </div>
 
         {state === "ready" && !customers.length ? (
@@ -395,14 +447,19 @@ function CustomersPage() {
                     {/* الحظر كتابة. المشاهد بيقرا كل حاجة ومايكتبش — زرار بيدوس عليه وبيرجع مرفوض
                         أسوأ من زرار مش موجود: بيقول له «جرّب» وهو مش من حقه. */}
                     {roleLoading ? null : canEdit ? (
-                      <Button
-                        size="sm"
-                        kind={isBlocked ? "secondary" : "destructive"}
-                        loading={busy === row.phone}
-                        onClick={() => ask(row)}
-                      >
-                        {isBlocked ? "إلغاء الحظر" : "حظر"}
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          kind={isBlocked ? "secondary" : "destructive"}
+                          loading={busy === row.phone}
+                          onClick={() => ask(row)}
+                        >
+                          {isBlocked ? "إلغاء الحظر" : "حظر"}
+                        </Button>
+                        <Button size="sm" kind="secondary" loading={busy === `archive:${row.phone}`} onClick={() => toggleArchive(row.phone)}>
+                          {archiveActionLabel(archived.has(key))}
+                        </Button>
+                      </>
                     ) : (
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>قراءة بس</span>
                     )}
