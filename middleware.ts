@@ -11,6 +11,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isUuid } from "./lib/uuid";
 import { guard, guardApiKey } from "./lib/gateway/guard";
+import { KEY_HASH_HEADER, KEY_ORG_HEADER } from "./lib/gateway/key-request";
 import { closedAccount } from "./lib/auth/closed-account";
 import { applySecurityHeaders, cspEnforced, cspModeFor, type CspMode } from "./lib/security/headers";
 import { sharedHeaders, refusalBody, sharedRuleFor, takeShared, type TakeAnswer } from "./lib/gateway/shared-limit";
@@ -117,6 +118,10 @@ export async function middleware(request: NextRequest) {
   // Next بيقرا الـnonce من `content-security-policy` على **الطلب** ويحطه على سكربتاته المضمّنة.
   // في وضع المتجر مفيش nonce (السياسة بتسمح inline)، فالطلب بيعدّي زي ما هو — والصفحة تفضل static.
   const requestHeaders = new Headers(request.headers);
+  // المفتاح بيتكتب هنا بعد التحقق، مش بييجي من الشبكة: أي هيدر بالاسمين دول واصل من برّه بيتشال قبل أي
+  // قراية، فمفيش حد يقدر «يطبع» هاش مفتاح في الطلب ويعدّي. (`worker.mjs` بيشيلهم كمان عند الحافة.)
+  requestHeaders.delete(KEY_HASH_HEADER);
+  requestHeaders.delete(KEY_ORG_HEADER);
   if (mode === "app") {
     requestHeaders.set("x-nonce", nonce);
     requestHeaders.set("content-security-policy", cspEnforced("app", nonce));
@@ -209,6 +214,12 @@ export async function middleware(request: NextRequest) {
   // took before.
   const keyed = await guardApiKey(request);
   if (keyed && "response" in keyed) return hardened(keyed.response, mode, nonce);
+  // المفتاح اللي عدّى بيتحوّل لهيدرين على الطلب: الهاش (الراوت بيثبت بيه المفتاح تاني في القاعدة) والمنظمة.
+  // من غير السطرين دول المفتاح كان بيعدّي البوابة ويموت على باب الراوت بـ`401 not_authenticated`.
+  if (keyed && "organizationId" in keyed) {
+    requestHeaders.set(KEY_HASH_HEADER, keyed.hash);
+    requestHeaders.set(KEY_ORG_HEADER, keyed.organizationId);
+  }
 
   // الحد المشترك قبل الحد المحلي: العدّاد في القاعدة هو الوحيد اللي بيشوفه كل الـisolates، فطلبين
   // متزامنين على نسختين مختلفتين بيتحسبوا مع بعض. بيتسأل على المسارات الحسّاسة بس (`SHARED_RULES`)،

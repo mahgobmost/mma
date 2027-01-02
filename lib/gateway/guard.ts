@@ -68,9 +68,11 @@ export function resetBuckets(): void {
  * when it does. Awaited because the answer is a database question — the middleware calls it before
  * `guard()` and returns the response when it is not null.
  */
-export async function guardApiKey(request: Request): Promise<{ response: Response } | { organizationId: string; prefix: string } | null> {
+export async function guardApiKey(
+  request: Request,
+): Promise<{ response: Response } | { organizationId: string; prefix: string; hash: string } | null> {
   const verdict = await checkApiKey(request, verifyWithDatabase);
   if (verdict.kind === "none") return null;
   if (verdict.kind === "rejected") return { response: rejectionResponse(verdict) };
-  return { organizationId: verdict.organizationId, prefix: verdict.prefix };
+  return { organizationId: verdict.organizationId, prefix: verdict.prefix, hash: verdict.hash };
 }

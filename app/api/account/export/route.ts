@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
+import { auditRow } from "../../../../lib/audit/events";
 import { EXPORT_SECTIONS, sectionResult, summariseSections, type SectionResult } from "../../../../lib/exports/account";
 
 export const dynamic = "force-dynamic";
@@ -100,12 +101,47 @@ export async function GET(request: Request) {
     ...sections,
   };
 
+  // التصدير بيتسجل في سجل التدقيق قبل ما الملف ينزل.
+  //
+  // «نزّل بياناتي» قراية كاملة لحساب: أوردرات وعملاء وسلال وتقييمات وسجل تدقيق. من غير صف في السجل،
+  // السؤال اللي البند بيسأله — مين قرأ أو صدّر بيانات العملاء وامتى — مالوش جواب، والتصدير نفسه بيبقى
+  // الحاجة الوحيدة اللي مالهاش أثر. الصف بيتكتب الأول: ملف بينزل بلا سطر في السجل = تصدير مجهول.
+  // فشل الكتابة **مابيوقّفش** التصدير (حق الوصول مش رهينة السجل)، بس بيتكتب بصوت عالي — والرد بيقول
+  // `audited:false` بدل ما يدّعي إنه مسجّل.
+  const auditSpace = (rows.find((row) => typeof row.workspace_id === "string" && row.workspace_id.length > 0) ?? null)?.workspace_id ?? null;
+  let audited = false;
+  if (auditSpace) {
+    const audit = await sb
+      .from("audit_log")
+      .insert(
+        auditRow({
+          action: "account.export",
+          entity: "account",
+          entityId: me.data.user.id,
+          after: {
+            sections: summary.sections,
+            capped: summary.capped,
+            rows: results.reduce((total, result) => total + (typeof result.rows === "number" ? result.rows : 0), 0),
+          },
+          actorId: me.data.user.id,
+          workspaceId: auditSpace,
+        }),
+      )
+      .select("id");
+    audited = !audit.error && Array.isArray(audit.data) && audit.data.length > 0;
+    if (!audited) console.error(`[account/export] audit_not_written: ${audit.error?.message ?? "no row"}`);
+  } else {
+    console.error("[account/export] audit_not_written: no_workspace");
+  }
+
+  // الملف نفسه مايتغيّرش عشان سطر السجل: الملف بيانات المستخدم، وحالة التسجيل بتتقال في هيدر.
   return new NextResponse(JSON.stringify(payload, null, 2), {
     status: 200,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="my-data-${new Date().toISOString().slice(0, 10)}.json"`,
       "cache-control": "no-store",
+      "x-mma-audited": audited ? "true" : "false",
     },
   });
 }

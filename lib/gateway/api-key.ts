@@ -22,7 +22,7 @@ export type KeyRow = { key_id: string; organization_id: string };
 
 export type KeyVerdict =
   | { kind: "none" }
-  | { kind: "ok"; keyId: string; organizationId: string; prefix: string }
+  | { kind: "ok"; keyId: string; organizationId: string; prefix: string; hash: string }
   | { kind: "rejected"; status: 401 | 403 | 503; code: string; message: string };
 
 /** A key is `bm_` and then letters: anything else is not worth a round trip to the database. */
@@ -82,7 +82,9 @@ export async function checkApiKey(
     };
   }
 
-  return { kind: "ok", keyId: row.key_id, organizationId: row.organization_id, prefix: keyPrefix(raw) };
+  // الهاش بيكمّل مع الطلب: الراوت اللي بيقرا (`/api/v1/*`) بيثبت المفتاح تاني في القاعدة بنفس الهاش،
+  // والهاش عمره ما بيطلع في رد ولا في لوج.
+  return { kind: "ok", keyId: row.key_id, organizationId: row.organization_id, prefix: keyPrefix(raw), hash };
 }
 
 /**

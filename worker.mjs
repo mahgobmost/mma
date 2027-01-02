@@ -54,9 +54,14 @@ export default {
   async fetch(request, env, ctx) {
     // A request from the network never carries the internal marker in: if it is there, it was sent by
     // someone hoping to look like the cron, and it is dropped before the app can read it.
-    if (request.headers.has(INTERNAL)) {
+    // نفس القاعدة لهيدرين المفتاح: الميدل وير بيكتبهم بعد ما يتحقق من المفتاح، فأي نسخة جاية من
+    // الشبكة بتتشال قبل التطبيق — وإلا حد يكتب هاش مفتاح في الطلب ويعدّي على طول.
+    const typedKeyHeader = request.headers.has("x-mma-key-hash") || request.headers.has("x-mma-key-org");
+    if (request.headers.has(INTERNAL) || typedKeyHeader) {
       const headers = new Headers(request.headers);
       headers.delete(INTERNAL);
+      headers.delete("x-mma-key-hash");
+      headers.delete("x-mma-key-org");
       return app.fetch(new Request(request, { headers }), env, ctx);
     }
     return app.fetch(request, env, ctx);

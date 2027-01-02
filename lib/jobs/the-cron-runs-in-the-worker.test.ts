@@ -25,7 +25,9 @@ describe("الكرون جوّه الـWorker", () => {
 
   it("بيشيل الهيدر الداخلي من كل طلب جاي من الشبكة", () => {
     expect(worker).toContain("headers.delete(INTERNAL)");
-    expect(worker).toContain("if (request.headers.has(INTERNAL))");
+    // الهيدر الداخلي بيتشال من أي طلب جاي من الشبكة، والشرط بقى بيغطي هيدر المفتاح كمان.
+    expect(worker).toContain("headers.delete(INTERNAL)");
+    expect(worker).toContain("request.headers.has(INTERNAL)");;
   });
 
   it("الراوت بيعرف النداء الداخلي", () => {
