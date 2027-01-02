@@ -17,6 +17,7 @@ import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { linesFromOrder, soldLines, stripQuantity } from "@/lib/cod/return-caps";
 import { roundMoney } from "@/lib/money/round";
+import { useWrite } from "@/lib/auth/write";
 
 type Item = { id: string; title: string; quantity: number; restock: boolean };
 type ReturnRow = {
@@ -105,6 +106,9 @@ async function token(): Promise<string> {
 
 export default function ReturnsPage() {
   const [rows, setRows] = useState<ReturnRow[]>([]);
+  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState("all");
@@ -217,7 +221,7 @@ export default function ReturnsPage() {
           title="المرتجعات"
           description="كل حاجة راجعة من عميل: السبب، الكمية، وحالة الفلوس — ولما تستلمها بترجع للمخزون لوحدها."
           actions={
-            <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>
+            <Button title={readOnly ? write.why : undefined} disabled={readOnly} onClick={() => setOpen(true)}>سجّل المرتجع</Button>
           }
         />
 
@@ -359,7 +363,7 @@ export default function ReturnsPage() {
                     ? "جرّب رقم تليفون تاني، أو امسح البحث تشوف كل المرتجعات."
                     : "لما عميل يرجّع حاجة، سجّلها هنا: بتفضل في القايمة لحد ما تستلمها وترجّع الكمية للمخزون."
                 }
-                action={search.trim() ? <Button kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
+                action={search.trim() ? <Button title={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
               />
             }
           />
@@ -375,7 +379,7 @@ export default function ReturnsPage() {
           <Button
             kind="destructive"
             loading={busy !== null}
-            disabled={busy !== null}
+            disabled={readOnly || busy !== null}
             onClick={() => {
               const row = refunding;
               if (!row || busy !== null) return;
@@ -427,6 +431,9 @@ export default function ReturnsPage() {
 const emptyLine = () => ({ productId: "", variantId: "", title: "", quantity: 1, restock: true });
 
 function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  // نفس القرار: المشاهد بيقرا بس — السبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<OrderHit[]>([]);
   const [picked, setPicked] = useState<OrderHit | null>(null);
@@ -613,7 +620,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           {blocked ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end" }}>{blocked}</span> : null}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
             <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-            <Button loading={saving} disabled={Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
+            <Button title={readOnly ? write.why : undefined} loading={saving} disabled={readOnly || Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
           </div>
         </div>
       }
@@ -642,7 +649,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
               <div style={{ display: "grid", gap: 6 }}>
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>آخر أوردرات المتجر — دوس على واحد يفتح المرتجع عليه، أو اكتب فوق للبحث.</span>
                 {recent.map((row) => (
-                  <button
+                  <button title={readOnly ? write.why : undefined} disabled={readOnly}
                     key={row.id}
                     type="button"
                     onClick={() => void pickOrder(row)}
@@ -675,7 +682,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
               <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أوردر بالرقم ده. جرّب رقم تليفون العميل.</span>
             ) : null}
             {hits.map((hit) => (
-              <button
+              <button title={readOnly ? write.why : undefined} disabled={readOnly}
                 key={hit.id}
                 type="button"
                 onClick={() => void pickOrder(hit)}
@@ -769,12 +776,12 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
                 </label>
                 {/* The last row cannot be removed: pressing «شيل» on it left the form with nothing to
                     describe and the merchant with the typing gone. One row stays, and «زوّد صنف» adds more. */}
-                <Button kind="tertiary" size="sm" disabled={lines.length === 1} title={lines.length === 1 ? "سطر واحد على الأقل — زوّد صنف قبل ما تشيل" : undefined} onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
+                <Button kind="tertiary" size="sm" disabled={readOnly || lines.length === 1} title={lines.length === 1 ? "سطر واحد على الأقل — زوّد صنف قبل ما تشيل" : undefined} onClick={() => setLines((current) => current.filter((_, at) => at !== index))}>شيل</Button>
               </div>
             </div>
           ))}
           <div>
-            <Button kind="secondary" size="sm" onClick={() => setLines((current) => [...current, emptyLine()])}>
+            <Button title={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" size="sm" onClick={() => setLines((current) => [...current, emptyLine()])}>
               زوّد صنف
             </Button>
           </div>

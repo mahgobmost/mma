@@ -17,6 +17,7 @@ import { Badge, Banner, Button, EmptyState, PageHeader, Table } from "@/componen
 import { LandingTemplates } from "@/components/landing-templates";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isStoreRow, rowActions, type PageRow } from "../../lib/store/pages-row-actions";
+import { useWrite } from "@/lib/auth/write";
 
 type Row = {
   id: string;
@@ -318,7 +319,7 @@ function Pages() {
             </Badge>
             {/* Nothing to republish is not a button that does nothing: with no stale page it is not drawn. */}
             {stale.length ? (
-              <Button onClick={() => void republish(stale.map((row) => row.id))} disabled={busy} loading={busy}>
+              <Button title={readOnly ? write.why : undefined} onClick={() => void republish(stale.map((row) => row.id))} disabled={readOnly || busy} loading={busy}>
                 أعد نشر {toArabicDigits(String(stale.length))}
               </Button>
             ) : null}
@@ -343,7 +344,7 @@ function Pages() {
               </p>
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                 <Button kind="secondary" onClick={() => setArchiving(null)} disabled={busy}>سيبها زي ما هي</Button>
-                <Button onClick={() => void archive(archiving)} disabled={busy} loading={busy}>أرشفها</Button>
+                <Button title={readOnly ? write.why : undefined} onClick={() => void archive(archiving)} disabled={readOnly || busy} loading={busy}>أرشفها</Button>
               </div>
             </div>
           </div>
@@ -422,33 +423,33 @@ function Pages() {
                         {acts.kind === "store" ? "عدّل المتجر" : acts.publish ? "افتحيها وكمّلي" : "عدّل"}
                       </Button>
                       {acts.publish ? (
-                        <Button size="sm" onClick={() => void publishDraft(row.id)} disabled={busy}>
+                        <Button title={readOnly ? write.why : undefined} size="sm" onClick={() => void publishDraft(row.id)} disabled={readOnly || busy}>
                           انشرها
                         </Button>
                       ) : null}
                       {acts.republish ? (
-                        <Button kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={busy}>
+                        <Button title={readOnly ? write.why : undefined} kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={readOnly || busy}>
                           أعد نشرها
                         </Button>
                       ) : null}
                       {/* A page whose body lost its slug cannot serve anything: the repair rebuilds it
                           from the columns that survived. It only appears when there is a slug to repair to. */}
                       {!row.body?.slug && (row.slug ?? "") ? (
-                        <Button kind="tertiary" size="sm" onClick={() => void repair(row.id, row.slug as string)} disabled={busy}>
+                        <Button title={readOnly ? write.why : undefined} kind="tertiary" size="sm" onClick={() => void repair(row.id, row.slug as string)} disabled={readOnly || busy}>
                           أصلح الصفحة
                         </Button>
                       ) : null}
                       {row.body?.backup ? (
-                        <Button kind="tertiary" size="sm" onClick={() => void restore([row.id])} disabled={busy}>
+                        <Button title={readOnly ? write.why : undefined} kind="tertiary" size="sm" onClick={() => void restore([row.id])} disabled={readOnly || busy}>
                           رجّع اللي قبلها
                         </Button>
                       ) : null}
                       {view === "archived" ? (
-                        <Button kind="secondary" size="sm" onClick={() => void unarchive(row)} disabled={busy}>
+                        <Button title={readOnly ? write.why : undefined} kind="secondary" size="sm" onClick={() => void unarchive(row)} disabled={readOnly || busy}>
                           رجّعها
                         </Button>
                       ) : (
-                        <Button kind="tertiary" size="sm" onClick={() => setArchiving(row)} disabled={busy || !archivedReady} title={archivedReady ? undefined : "الأرشفة محتاجة تحديث القاعدة لسه ماتطبقش"}>
+                        <Button kind="tertiary" size="sm" onClick={() => setArchiving(row)} disabled={readOnly || busy || !archivedReady} title={archivedReady ? undefined : "الأرشفة محتاجة تحديث القاعدة لسه ماتطبقش"}>
                           أرشفة
                         </Button>
                       )}
@@ -471,3 +472,6 @@ export default function Page() {
     </AuthGuard>
   );
 }
+  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;

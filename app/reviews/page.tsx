@@ -10,6 +10,7 @@ import { Badge, Card, EmptyState, PageHeader, Skeleton } from "../../components/
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { toArabicDigits } from "@/lib/text/digits";
+import { useWrite } from "@/lib/auth/write";
 
 type Row = {
   id: string;
@@ -31,6 +32,9 @@ function productName(row: Row): string {
 
 export default function ReviewsPage() {
   const [rows, setRows] = useState<Row[]>([]);
+  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -168,7 +172,8 @@ export default function ReviewsPage() {
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من 5 · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                       <button
                         type="button"
-                        disabled={busy === row.id}
+                        title={readOnly ? write.why : undefined}
+                        disabled={readOnly || busy === row.id}
                         onClick={() => void toggle(row)}
                         style={{ marginInlineStart: "auto", minHeight: 32, padding: "0 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
                       >

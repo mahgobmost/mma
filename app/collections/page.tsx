@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
+import { useWrite } from "@/lib/auth/write";
 
 type Row = { id: string; name: string; collection: string | null; active: boolean; price: number | null };
 
@@ -20,6 +21,9 @@ const UNDO_SECONDS = 30;
 
 export default function CollectionsPage() {
   const [rows, setRows] = useState<Row[]>([]);
+  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -233,7 +237,7 @@ export default function CollectionsPage() {
           <Banner tone="info" onClose={() => setUndo(null)}>
             <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               {`اتشالت مجموعة «${undo.name}» — تقدر ترجّعها خلال ${toArabicDigits(String(undoLeft))} ثانية.`}
-              <Button kind="secondary" size="sm" loading={busy === undo.name} disabled={undoLeft <= 0} onClick={() => void restore({ name: undo.name, ids: undo.ids })}>
+              <Button title={readOnly ? write.why : undefined} kind="secondary" size="sm" loading={busy === undo.name} disabled={readOnly || undoLeft <= 0} onClick={() => void restore({ name: undo.name, ids: undo.ids })}>
                 رجّعها
               </Button>
             </span>
@@ -288,7 +292,7 @@ export default function CollectionsPage() {
                     <Button
                       size="sm"
                       loading={busy === group.name}
-                      disabled={!draft.trim() || draft.trim() === group.name}
+                      disabled={readOnly || !draft.trim() || draft.trim() === group.name}
                       // زرار مقفول من غير سبب مكتوب = المستخدم بيدوس ومفيش حاجة بتحصل. السبب جنبه.
                       title={!draft.trim() ? "اكتبي اسم للمجموعة الأول." : draft.trim() === group.name ? "الاسم زي ما هو — غيّريه عشان يتحفظ." : undefined}
                       onClick={() => void call(group.name, { action: "rename", from: group.name, to: draft.trim() }, (moved) => `«${group.name}» بقت «${draft.trim()}» على ${toArabicDigits(String(moved))} منتج.`)}
@@ -303,7 +307,7 @@ export default function CollectionsPage() {
                 </div>
               ) : (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                  <Button
+                  <Button title={readOnly ? write.why : undefined} disabled={readOnly}
                     kind="secondary"
                     size="sm"
                     onClick={() => {

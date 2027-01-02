@@ -12,6 +12,7 @@ import { GOVERNORATES } from "@/lib/orders/governorates";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { useWrite } from "@/lib/auth/write";
 
 type Segment = {
   id: string;
@@ -49,6 +50,9 @@ function stamp(value: string | null): string {
 
 export default function SegmentsPage() {
   const [segments, setSegments] = useState<Segment[]>([]);
+  // الكتابة محتاجة صلاحية تعديل — المشاهد بيقرا بس، والسبب مكتوب جنب الزرار.
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [members, setMembers] = useState<Record<string, Member[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +147,7 @@ export default function SegmentsPage() {
         <PageHeader
           title="شرائح العملاء"
           description="سؤال محفوظ عن عملائك، بيتجاوب من الأوردرات دلوقتي. الأوردر الملغي مش شراء، فمش داخل في العدّ ولا في الجمع."
-          actions={<Button onClick={() => setCreating(true)}>شريحة جديدة</Button>}
+          actions={<Button disabled={readOnly} title={readOnly ? write.why : undefined}  onClick={() => setCreating(true)}>شريحة جديدة</Button>}
         />
 
         {error ? (
@@ -190,7 +194,7 @@ export default function SegmentsPage() {
           <EmptyState
             title="مفيش شرائح لسه"
             description="الشريحة سؤال بتسميه: «اشترى أكتر من مرة» · «آخر أوردر خلال 30 يوم» · «محافظة القاهرة». ابدأ من واحد جاهز فوق، أو اعمل واحدة بفلترك."
-            action={<Button onClick={() => setCreating(true)}>شريحة جديدة</Button>}
+            action={<Button disabled={readOnly} title={readOnly ? write.why : undefined} onClick={() => setCreating(true)}>شريحة جديدة</Button>}
           />
         ) : (
           <Table<Segment>
@@ -216,8 +220,8 @@ export default function SegmentsPage() {
                     <Button kind="secondary" size="sm" onClick={() => setPicked(picked === segment.id ? null : segment.id)}>
                       {picked === segment.id ? "اقفل" : "اعرض العملاء"}
                     </Button>
-                    <Button kind="tertiary" size="sm" onClick={() => setEditing(segment)}>تعديل</Button>
-                    <Button kind="tertiary" size="sm" onClick={() => setRemoving(segment)}>شيل</Button>
+                    <Button disabled={readOnly} title={readOnly ? write.why : undefined}  kind="tertiary" size="sm" onClick={() => setEditing(segment)}>تعديل</Button>
+                    <Button disabled={readOnly} title={readOnly ? write.why : undefined}  kind="tertiary" size="sm" onClick={() => setRemoving(segment)}>شيل</Button>
                   </span>
                 ),
               },
@@ -292,6 +296,8 @@ function SegmentForm({
   onClose: () => void;
   onSubmit: (draft: { id?: string; name: string; min_orders: number | null; min_spend: number | null; governorate: string | null; last_order_days: number | null }) => Promise<void>;
 }) {
+  const write = useWrite();
+  const readOnly = write.readOnly;
   const [name, setName] = useState("");
   const [minOrders, setMinOrders] = useState("");
   const [minSpend, setMinSpend] = useState("");
@@ -366,7 +372,7 @@ function SegmentForm({
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-          <Button loading={saving} onClick={() => void submit()}>{segment ? "احفظ" : "احفظ الشريحة"}</Button>
+          <Button disabled={readOnly} title={readOnly ? write.why : undefined}  loading={saving} onClick={() => void submit()}>{segment ? "احفظ" : "احفظ الشريحة"}</Button>
         </div>
       }
     >

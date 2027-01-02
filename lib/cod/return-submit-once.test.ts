@@ -13,7 +13,9 @@ describe("تسجيل المرتجع", () => {
   it("جارد قبل أول await، والزرار بيتقفل", () => {
     expect(submit).toContain("if (saving) return;");
     expect(submit.indexOf("if (saving) return;")).toBeLessThan(submit.indexOf("await"));
-    expect(page).toContain("loading={saving} disabled={Boolean(blocked)}");
+    // الزرار بيتقفل وهو بيحفظ وكمان لما الرقم محظور. باتش المشاهد زوّد `readOnly` على نفس الشرط
+    // (المشاهد مايشوفش زرار كتابة)، فالتأكيد بقى على المعنى: `saving` + `blocked` في نفس الزرار.
+    expect(page).toMatch(/loading=\{saving\} disabled=\{(readOnly \|\| )?Boolean\(blocked\)\}/);
   });
 
   // The name was the fault: «سجّل مرتجع» on the page and «أكّد المرتجع» inside were two names for one

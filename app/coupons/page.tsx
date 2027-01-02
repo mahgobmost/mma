@@ -59,6 +59,8 @@ export default function CouponsPage() {
   // اللي بيرجع مرفوض بيقول للتاجر «جرّب» وهو مش من حقه.
   const { canEdit, loading: roleLoading } = useTeamRole(workspaceId);
   const readOnly = !roleLoading && !canEdit;
+  // سبب مكتوب جنب الزرار المعطّل — بدل «مش مسموح».
+  const noWriteWhy = 'دورك مشاهد — الشاشة دي بتتقرا بس. عشان تكتب، خلّي المالك يرفع دورك لتعديل.';
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -313,7 +315,7 @@ export default function CouponsPage() {
         footer={
           <>
             <Button kind="secondary" onClick={() => setRemoving(null)}>إلغاء</Button>
-            <Button
+            <Button title={roleLoading || !canEdit ? noWriteWhy : undefined} disabled={roleLoading || !canEdit}
               kind="destructive"
               onClick={async () => {
                 const row = removing;

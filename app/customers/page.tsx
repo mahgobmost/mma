@@ -221,6 +221,8 @@ function CustomersPage() {
   // الدور على نفس المساحة اللي فوق: مشاهد = قراية مسموحة، غير عضو = «مش من حقك».
   const { status: roleStatus, role, canEdit, loading: roleLoading } = useTeamRole(workspaceId);
   const empty = emptyAnswer({ status: roleStatus, role, count: customers.length, noun: "عملاء" });
+  // سبب مكتوب جنب الزرار المعطّل — بدل «مش مسموح».
+  const noWriteWhy = "دورك مشاهد — الشاشة دي بتتقرا بس. عشان تكتب، خلّي المالك يرفع دورك لتعديل.";
 
   // Blocking is about the number, so the route is handed the customer's newest order and it resolves
   // the phone from the row itself — this screen never types a phone into a write.
@@ -427,7 +429,7 @@ function CustomersPage() {
         footer={
           <>
             <Button kind="secondary" onClick={() => setPendingBlock(null)}>إلغاء</Button>
-            <Button
+            <Button title={roleLoading || !canEdit ? noWriteWhy : undefined} disabled={roleLoading || !canEdit}
               kind={pendingBlock && blocked[normalizePhone(pendingBlock.phone)] ? "secondary" : "destructive"}
               onClick={() => {
                 const row = pendingBlock;
