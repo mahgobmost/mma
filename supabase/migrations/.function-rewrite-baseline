@@ -193,3 +193,5 @@
 0341_sales_report_aggregate.sql:sales_report
 # ملف وكيل القاعدة المتطبق على الحي بعد 0358 (نص الدالة الحي هو الأساس، مش نسخة الريبو):
 0359_sales_report_pending_refunds.sql:sales_report
+# 0360: مرور واحد لـsales_report — نص الدالة الحي، أرقامها مطابقة على ٥ مساحات.
+0360_sales_report_single_pass.sql:sales_report
