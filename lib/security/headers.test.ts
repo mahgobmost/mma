@@ -52,9 +52,10 @@ describe("هيدرات الأمان", () => {
     expect(value("Content-Security-Policy")).toContain("'nonce-test-nonce-123'");
   });
 
-  it("سياسة التقرير بتوجّه التقارير لراوتنا", () => {
-    expect(CSP_REPORT_ONLY).toContain("report-uri /api/csp-report");
-    expect(value("Content-Security-Policy-Report-Only")).toBe(CSP_REPORT_ONLY);
+  it("التقارير بتوصل من السياسة المفروضة، ومفيش سياسة تقرير أوسع جنبها", () => {
+    // الهيدر ده كان بيحمل سياسة أوسع من المفروضة، فالتقارير كانت بتقيس سياسة متجاوَزة.
+    expect(value("Content-Security-Policy")).toContain("report-uri /api/csp-report");
+    expect(securityHeaders("app", NONCE).some((header) => header.key.toLowerCase() === "content-security-policy-report-only")).toBe(false);
   });
 
   it("التطبيق بيحط كل الهيدرات وبيفضل زي ما هو لو اتنده تاني", () => {

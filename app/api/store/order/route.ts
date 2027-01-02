@@ -10,6 +10,7 @@
 // refused — a parcel packed without the size the customer chose is the shop's mistake to prevent.
 import { checkCartOrderBody } from "@/lib/store/cart-order-body";
 import { NextResponse } from "next/server";
+import { addressIsReal, BUY_REFUSALS } from "@/lib/orders/buy-form-check";
 import { liveRows } from "@/lib/api/live-rows";
 import { parseMoney } from "@/lib/store/price";
 import { roundMoney } from "@/lib/money/round";
@@ -66,6 +67,9 @@ export async function POST(request: Request) {
       return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
     }
     if (!isEgyptMobile(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط — 11 رقم يبدأ بـ01.");
+    // نفس شرط العنوان اللي في مسار السلة والشاشة. قبل كده الراوت ده كان بيقبل أي نص غير فاضي
+    // («asdfgh»، «12») ويكتب أوردر بعنوان وهمي — يعني رجوع COD وخسارة شحن على المتجر.
+    if (!addressIsReal(address)) return fail(422, "bad_address", BUY_REFUSALS.address);
     // The box is the promise, and the server is what makes it real: a request that never rendered the
     // box arrives with no acceptance, and an order placed on terms nobody agreed to is not an order.
     const terms = termsProblem({ accepted: body.termsAccepted, required: true });

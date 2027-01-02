@@ -19,10 +19,14 @@ describe("العنوان لازم يبقى عنوان", () => {
       expect(addressIsReal(good), good).toBe(true);
     }
   });
-  it("السيرفر بيستخدم نفس الشرط مش شرط تاني", () => {
-    const route = readFileSync("app/api/store/cart-order/route.ts", "utf8");
-    expect(route).toContain("addressIsReal(address)");
-    expect(route).toContain("BUY_REFUSALS.address");
+  it("كل راوت بيكتب أوردر بيستخدم نفس الشرط — السلة وصفحة المنتج", () => {
+    for (const path of ["app/api/store/cart-order/route.ts", "app/api/store/order/route.ts"]) {
+      const route = readFileSync(path, "utf8");
+      expect(route, path).toContain("addressIsReal(address)");
+      expect(route, path).toContain("BUY_REFUSALS.address");
+      // والفحص على مسار الكتابة، مش على المعاينة: المعاينة بتحسب سعر ومابتكتبش أوردر.
+      expect(route, path).toContain('"bad_address"');
+    }
   });
   it("رسالة الموبايل بالمذكر ومفيهاش أرقام عربية", () => {
     expect(MOBILE_HINT).toContain("اكتب رقم");

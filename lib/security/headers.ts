@@ -100,7 +100,9 @@ export function securityHeaders(mode: CspMode, nonce: string): Header[] {
   return [
     ...SECURITY_HEADERS,
     { key: "Content-Security-Policy", value: cspEnforced(mode, nonce) },
-    { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
+    // هيدر التقرير اتشال: كان بيحمل سياسة **أوسع** من المفروضة (`unsafe-inline`/`unsafe-eval`)، فالتقارير
+    // اللي بتروح `/api/csp-report` كانت بتقيس سياسة متجاوَزة — ضجيج مش إشارة. السياسة المفروضة نفسها
+    // فيها `report-uri`/`report-to`، فالتقارير الحقيقية بتوصل من غير الهيدر ده.
     { key: "Report-To", value: CSP_REPORT_GROUP },
   ];
 }
