@@ -75,6 +75,18 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: request.headers.get("authorization") ?? "" } },
   });
 
+  // المؤرشف بيتقرا مرة واحدة، للمعاينة والاستيراد: الفهرس الفريد في القاعدة بيشوفه، فلازم الصف
+  // يتقاله «ده مؤرشف» بدل ما الدفعة كلها ترفض بخطأ قاعدة، أو يدخل نسخة تانية من منتج التاجر قافله.
+  const archivedRead = await sb
+    .from("store_products")
+    .select("name,sku")
+    .eq("workspace_id", workspaceId)
+    .not("deleted_at", "is", null)
+    .limit(EXISTING_SAMPLE);
+  if (archivedRead.error) console.error(`products/import: archived_read_failed: ${archivedRead.error.message}`);
+  const archivedNames = ((archivedRead.data ?? []) as Array<{ name?: string | null }>).map((row) => String(row.name ?? ""));
+  const archivedSkus = ((archivedRead.data ?? []) as Array<{ sku?: string | null }>).map((row) => String(row.sku ?? "")).filter(Boolean);
+
   // ---------- المعاينة: الملف كله، من غير كتابة ----------
   if (!isJson) {
     const file = form?.get("file");
@@ -117,6 +129,8 @@ export async function POST(request: Request) {
       bytes: new Uint8Array(await file.arrayBuffer()),
       existing: existingNames,
       existingSkus,
+      archived: archivedNames,
+      archivedSkus,
       defaultCurrency: DEFAULT_CURRENCY,
     });
     return NextResponse.json({
@@ -137,6 +151,8 @@ export async function POST(request: Request) {
       skuUnavailable,
       summary: summaryLine({ accepted: plan.accepted.length, rejected: plan.rejected.length, total: plan.total }, plan.ignoredColumns),
       ignoredColumns: plan.ignoredColumns,
+      // صفوف على منتجات مؤرشفة: مش «مكرر» ومش خطأ في الملف — استرجاع من الأرشيف.
+      archived: plan.problems.filter((problem) => problem.column === "الأرشيف").length,
     });
   }
 
@@ -167,7 +183,7 @@ export async function POST(request: Request) {
   if (skuRead.error) console.error(`products/import: sku_read_failed: ${skuRead.error.message}`);
   const existingSkus = ((skuRead.data ?? []) as Array<{ sku?: string | null }>).map((row) => String(row.sku ?? ""));
 
-  const checked = validateImportRows(rows, { existing: existingNames, existingSkus, defaultCurrency: DEFAULT_CURRENCY });
+  const checked = validateImportRows(rows, { existing: existingNames, existingSkus, archived: archivedNames, archivedSkus, defaultCurrency: DEFAULT_CURRENCY });
   const dbProblems: CsvProblem[] = [];
   let imported = 0;
 

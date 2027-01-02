@@ -182,11 +182,15 @@ const moneyOf = (value: string | number | null, label: string): { value: number 
  */
 export function validateImportRows(
   rows: ImportRowInput[],
-  options: { existing?: string[]; existingSkus?: string[]; defaultCurrency?: string } = {},
+  options: { existing?: string[]; existingSkus?: string[]; archived?: string[]; archivedSkus?: string[]; defaultCurrency?: string } = {},
 ): { accepted: ImportRow[]; rejected: ImportRow[]; problems: CsvProblem[] } {
-  const { existing = [], existingSkus = [], defaultCurrency = "EGP" } = options;
+  const { existing = [], existingSkus = [], archived = [], archivedSkus = [], defaultCurrency = "EGP" } = options;
   const existingKeys = new Set(existing.map(nameKey));
   const existingSkuKeys = new Set(existingSkus.map(skuKey));
+  // المنتج المؤرشف مش منتج في المتجر — بس الفهرس الفريد في القاعدة بيشوفه. من غير ما نقوله هنا،
+  // الاستيراد كان بيرفض الدفعة كلها بخطأ قاعدة مش مفهوم، أو بيدخل نسخة تانية من منتج التاجر قافله.
+  const archivedKeys = new Set(archived.map(nameKey));
+  const archivedSkuKeys = new Set(archivedSkus.map(skuKey));
   const seenSkus = new Map<string, number>();
   const seen = new Map<string, number>();
   const checked: ImportRow[] = [];
@@ -223,6 +227,8 @@ export function validateImportRows(
       else seenSkus.set(key, line);
       if (existingSkuKeys.has(key)) {
         problems.push({ line, column: "الكود", message: `كود الصنف «${sku}» مستخدم بالفعل في المتجر — مش هيتضاف مرتين.` });
+      } else if (archivedSkuKeys.has(key)) {
+        problems.push({ line, column: "الأرشيف", message: `كود الصنف «${sku}» على منتج مؤرشف في المتجر — استرجعه من الأرشيف بدل ما تضيفه من جديد.` });
       }
     }
 
@@ -249,6 +255,8 @@ export function validateImportRows(
       else seen.set(key, line);
       if (existingKeys.has(key)) {
         problems.push({ line, column: "الاسم", message: `«${name}» موجود بالفعل في المتجر — مش هيتضاف مرتين.` });
+      } else if (archivedKeys.has(key)) {
+        problems.push({ line, column: "الأرشيف", message: `«${name}» موجود في المتجر لكن مؤرشف — استرجعه من الأرشيف بدل ما تضيفه من جديد.` });
       }
     }
 
@@ -279,9 +287,11 @@ export function planImport(input: {
   bytes: Uint8Array;
   existing?: string[];
   existingSkus?: string[];
+  archived?: string[];
+  archivedSkus?: string[];
   defaultCurrency?: string;
 }): ImportPlan {
-  const { bytes, existing = [], existingSkus = [], defaultCurrency = "EGP" } = input;
+  const { bytes, existing = [], existingSkus = [], archived = [], archivedSkus = [], defaultCurrency = "EGP" } = input;
   const { lines, badLines, fileProblem } = readCsvLines(bytes);
   const bad = new Set(badLines);
   const headerCells = lines.length ? splitCsvLine(lines[0] ?? "") : [];
@@ -361,7 +371,7 @@ export function planImport(input: {
     });
   }
 
-  const checked = validateImportRows(inputs, { existing, existingSkus, defaultCurrency });
+  const checked = validateImportRows(inputs, { existing, existingSkus, archived, archivedSkus, defaultCurrency });
   // الأسباب بتتجمّع مع بعضها: الصف اللي فيه سبب ملف وسبب خانة بياخد الاتنين، مش واحد بس.
   const withExtras: ImportRow[] = [...checked.accepted, ...checked.rejected].map((row) => {
     const extra = extras.get(row.line) ?? [];
