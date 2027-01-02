@@ -21,7 +21,10 @@ const EMAIL = process.env.MFA_QA_EMAIL ?? "";
 const PASSWORD = process.env.MFA_QA_PASSWORD ?? "";
 const SUPABASE_URL = process.env.MFA_QA_SUPABASE_URL ?? "https://ngxfuixevxvzkibikhub.supabase.co";
 const ANON = process.env.MFA_QA_ANON_KEY ?? "sb_publishable_zbGbUzHyseUwQKSM3IxNJA_zC16m48Z";
-const GATED = process.env.MFA_QA_GATED_PATH ?? "/api/reports/sales";
+// مسار محمي بيحرسه `callerOf` قبل أي تحقق تاني: الجلسة اللي ماعدّتش بتاخد 403 `mfa_required` من البوابة
+// نفسها، مش 400 من الراوت. `/api/reports/sales` كان بيختار قبل البوابة ويرجّع `missing_range`، فالبند
+// كان بيقيس حاجة تانية خالص.
+const GATED = process.env.MFA_QA_GATED_PATH ?? "/api/pricing/price-changes";
 
 const results = [];
 function record(n, name, ok, detail) {
@@ -71,7 +74,8 @@ async function signIn() {
 }
 
 async function signOut(token) {
-  await auth("logout", {}, token);
+  // `scope=local`: بنقفل الجلسة اللي معانا بس، زي ما التطبيق بيعمل — مش كل جلسات الحساب.
+  await auth("logout?scope=local", {}, token);
 }
 
 async function call(path, token, body) {
@@ -81,7 +85,18 @@ async function call(path, token, body) {
     body: JSON.stringify(body ?? {}),
   });
   const data = await response.json().catch(() => null);
-  return { status: response.status, data };
+  return { status: response.status, data, retryAfter: Number(response.headers.get("retry-after") ?? 0) };
+}
+
+// حد المحاولات حقيقي (٦ محاولات / ٥ دقايق للحساب). تشغيل السكربت مرتين ورا بعض بيصطدم بيه — وده سلوك
+// صح، مش باج. بنستنى المدة اللي الخادم قالها وبنعيد مرة واحدة، وبنقول إن ده حصل بدل ما نخبيها.
+async function verify(token, body) {
+  const first = await call("/api/mfa/verify/", token, body);
+  if (first.status !== 429) return first;
+  const waitMs = Math.min(Math.max(first.retryAfter, 30), 320) * 1000;
+  console.log(`   (حد المحاولات: بنستنى ${Math.round(waitMs / 1000)} ثانية وبنجرّب مرة واحدة)`);
+  await new Promise((resolve) => setTimeout(resolve, waitMs));
+  return call("/api/mfa/verify/", token, body);
 }
 
 async function gated(token) {
@@ -121,6 +136,10 @@ async function main() {
   const confirm = await call("/api/mfa/confirm/", token, { code: totp(secret) });
   const codes = Array.isArray(confirm.data?.codes) ? confirm.data.codes : [];
   record(1.1, "تفعيل: تأكيد برمز + ٨ رموز احتياطية", confirm.status === 200 && codes.length === 8, `حالة ${confirm.status}، رموز ${codes.length}`);
+  // الرمز اللي أكّد التفعيل اتسجل «مستخدم»، فمش هيتقبل تاني في نفس النافذة (ده المطلوب). أي قياس بعده
+  // لازم يستنى النافذة الجديدة (٣٠ ثانية) وإلا بيتقاس على رمز محروق ويطلع 409 مش باج.
+  const waitMs = 30_000 - (Date.now() % 30_000) + 1_500;
+  await new Promise((resolve) => setTimeout(resolve, waitMs));
   if (confirm.status !== 200) { await call("/api/mfa/disable/", token, { password: PASSWORD }); process.exit(1); }
 
   let cleanupNeeded = true;
@@ -133,29 +152,29 @@ async function main() {
     const fresh = await gated(token);
     record(2, "خروج ثم دخول: الجلسة الجديدة محتاجة رمز", fresh.status === 403 && fresh.code === "mfa_required", `حالة ${fresh.status} (${fresh.code ?? "بلا كود"})`);
 
-    const wrong = await call("/api/mfa/verify/", token, { code: totp(secret, Date.now() + 30 * 60 * 1000) });
+    const wrong = await verify(token, { code: totp(secret, Date.now() + 30 * 60 * 1000) });
     const afterWrong = await gated(token);
     record(3, "كود غلط مايدخلش", wrong.status === 400 && afterWrong.status === 403, `التحقق ${wrong.status} (${wrong.data?.code ?? "—"})، الراوت المحمي ${afterWrong.status}`);
 
     const usedCode = totp(secret);
-    const right = await call("/api/mfa/verify/", token, { code: usedCode });
+    const right = await verify(token, { code: usedCode });
     const afterRight = await gated(token);
     record(4, "كود صح يدخل", right.status === 200 && afterRight.code !== "mfa_required", `التحقق ${right.status}، الراوت المحمي ${afterRight.status}`);
 
     await signOut(token);
     token = await signIn();
-    const replay = await call("/api/mfa/verify/", token, { code: usedCode });
+    const replay = await verify(token, { code: usedCode });
     record(4.1, "نفس الرمز مايتقبلش مرتين", replay.status === 409 || replay.status === 400, `حالة ${replay.status} (${replay.data?.code ?? "—"})`);
 
     await signOut(token);
     token = await signIn();
-    const backup = await call("/api/mfa/verify/", token, { backup_code: codes[0] });
+    const backup = await verify(token, { backup_code: codes[0] });
     const afterBackup = await gated(token);
     record(5, "رمز احتياطي بيدخل", backup.status === 200 && afterBackup.code !== "mfa_required", `التحقق ${backup.status}، الراوت المحمي ${afterBackup.status}`);
 
     await signOut(token);
     token = await signIn();
-    const backupAgain = await call("/api/mfa/verify/", token, { backup_code: codes[0] });
+    const backupAgain = await verify(token, { backup_code: codes[0] });
     const afterSecond = await gated(token);
     record(5.1, "نفس الرمز الاحتياطي مايتقبلش تاني", backupAgain.status === 400 && afterSecond.status === 403, `التحقق ${backupAgain.status} (${backupAgain.data?.code ?? "—"})، الراوت المحمي ${afterSecond.status}`);
 
@@ -167,8 +186,13 @@ async function main() {
     record(6.1, "تعطيل بكلمة السر الصح", disabled.status === 200, `حالة ${disabled.status}`);
 
     const state = await call("/api/mfa/status/", token, {});
-    const open = await gated(token);
-    record(7, "بعد التعطيل: الحساب رجع لكلمة السر لوحده", state.data?.enrolled === false && open.code !== "mfa_required", `مفعّل=${state.data?.enrolled}، الراوت المحمي ${open.status}`);
+    // لو الجلسة اتقتلت أثناء التعطيل (باج `logout` بلا scope) بنقولها بصراحة بدل ما نخفيها في «undefined».
+    if (state.status === 401) {
+      record(7, "بعد التعطيل: الحساب رجع لكلمة السر لوحده", false, "الجلسة اللي عطّلت اتقتلت (401) — ده باج الـlogout اللي v7 بيصلحه");
+    } else {
+      const open = await gated(token);
+      record(7, "بعد التعطيل: الحساب رجع لكلمة السر لوحده", state.data?.enrolled === false && open.code !== "mfa_required", `مفعّل=${state.data?.enrolled}، الراوت المحمي ${open.status}`);
+    }
   } finally {
     if (cleanupNeeded) {
       const rescue = await call("/api/mfa/disable/", token, { password: PASSWORD });

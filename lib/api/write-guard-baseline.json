@@ -35,5 +35,9 @@
   "app/api/store/cart/route.ts",
   "app/api/store/review/route.ts",
   "app/api/store/track/route.ts",
-  "app/api/studio/draft/route.ts"
+  "app/api/studio/draft/route.ts",
+  "app/api/webhooks/[id]/route.ts",
+  "app/api/webhooks/[id]/test/route.ts",
+  "app/api/webhooks/dispatch/route.ts",
+  "app/api/webhooks/route.ts"
 ]

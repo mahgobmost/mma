@@ -16,7 +16,8 @@ const route = readFileSync(join(root, "app/api/products/save/route.ts"), "utf8")
 
 describe("منتج عنده خيارات", () => {
   it("قايمة المنتجات بتقرا الخيارات مرة واحدة للصفحة، وبتقول للفورم", () => {
-    expect(list).toMatch(/\.from\("store_variants"\)\s*\.select\("product_id"\)\s*\.in\("product_id", listed\.map/);
+    // الحارس بيسأل عن السلوك: قراية واحدة للخيارات على المنتجات اللي في الصفحة، مش عن اسم المتغيّر.
+    expect(list).toMatch(/\.from\("store_variants"\)\s*\.select\("product_id"\)\s*\.in\("product_id",\s*\w+\.map/);
     expect(list).toContain("hasOptions={formTarget ? withOptions.has(formTarget.id) : false}");
   });
 

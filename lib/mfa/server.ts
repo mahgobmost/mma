@@ -103,7 +103,12 @@ export async function passwordIsRight(email: string, password: string): Promise<
     const fresh = body?.access_token;
     if (fresh) {
       // تنضيف: الجلسة دي مالهاش لازمة بعد ما عرفنا إن الكلمة صح.
-      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      //
+      // **`scope=local` مش اختياري.** `/auth/v1/logout` من غير `scope` بيلغي **كل** جلسات المستخدم،
+      // مش الجلسة اللي معانا بس — يعني فحص كلمة السر وقت التفعيل كان بيطرد المستخدم من جلسته هو نفسه.
+      // اتقاس على الحي (٢ يناير ٢٠٢٧): توكنين لنفس الحساب، خروج محلي بواحد → التاني لسه 200؛ خروج بلا
+      // scope بواحد → التاني 403. `qa-mfa.mjs` هو اللي كشفها: التأكيد بعد التفعيل رجع 401.
+      await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, {
         method: "POST",
         headers: { "content-type": "application/json", apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${fresh}` },
       }).catch(() => undefined);
