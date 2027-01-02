@@ -23,6 +23,9 @@ const PUBLIC = new Set([
   "app/api/store/review/route.ts",
   "app/api/store/track/route.ts",
   "app/api/store/page-content/route.ts",
+  // رسالة «كلّمنا»: المساحة بتتحدد من الـslug (`landing_pages.body->>slug`) والقراية مفلترة بيها،
+  // والكتابة بتمر بدالة القاعدة. الرد مابيكشفش ولا صف ولا بيانات متجر — كلمة نجاح أو سبب رفض.
+  "app/api/store/contact/route.ts",
   // كتالوج السلة: مساحته جاية من الـslug نفسه (`readSlugPage`)، والقراية مفلترة بيها في الاستعلام،
   // والرد فيه حقول العرض بس (مفيش `cost` ولا كمية). حارسه: `lib/store/the-catalog-shows-what-the-shop-shows.test.ts`.
   "app/api/store/catalog/route.ts",

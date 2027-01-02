@@ -16,6 +16,7 @@ import { storePage } from "../../../../../lib/store/page";
 import { STORE_PAGE_KEYS, isStorePageKey, storePageFaqs, storePageText, storePageTitle } from "../../../../../lib/store/pages";
 import { StoreFaqList, StoreFrame, StorePageTitle, StoreParagraphs } from "../../../../../components/store/frame";
 import { StoreNotFound } from "../../../../../components/store/not-found";
+import { ContactForm } from "../../../../../components/store/contact-form";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,13 @@ export default async function StoreOwnPage({
     >
       <StorePageTitle theme={theme} eyebrow={brand} title={storePageTitle(key)} />
       {faqItems ? <StoreFaqList theme={theme} items={faqItems} /> : <StoreParagraphs theme={theme} text={body} />}
+      {/* صفحة «كلّمنا» كانت بتقول للعميل يكلّم المتجر ومفيش مكان يكتب فيه. الفورم هنا، والرسالة بتوصل
+          لشاشة التاجر (`/messages`)، مش لصندوق بريد حد. */}
+      {key === "contact" ? (
+        <section style={{ padding: `0 0 ${sectionPad(false)}`, maxWidth: 560 }}>
+          <ContactForm slug={slug} accent={theme.accent} ink={theme.ink} line={theme.line} />
+        </section>
+      ) : null}
       <section style={{ padding: `0 0 ${sectionPad(true)}`, display: "flex", gap: 10, flexWrap: "wrap" }}>
         {others.map((other) => (
           <Link

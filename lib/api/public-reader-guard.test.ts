@@ -35,6 +35,9 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "app/api/store/cart-order/route.ts": "public storefront cart order: same rule as the order route",
   "app/api/store/cart/route.ts": "public storefront cart: same rule",
   "app/api/store/review/route.ts": "public storefront review: same rule",
+  // رسالة الزائر للتاجر: المساحة من الـslug (صف صفحة منشورة)، والكتابة بتمر بدالة القاعدة اللي بتفحص
+  // المتجر والحد المعدل. الراوت مايقراش صف متجر ولا بيرجّعه — بس بيدور على مساحة الـslug.
+  "app/api/store/contact/route.ts": "public contact message: slug -> published page row -> workspace",
   "app/api/store/track/route.ts": "public order tracking: slug -> landing page row -> workspace",
   // بواب كلمة سر المتجر: الزائر مجهول بطبيعته، والمساحة بتيجي من صف الصفحة اللي الـslug بيسميه. القراية
   // بخدمة الـreader (عشان RLS على كلاينت أنون كانت بترد «المتجر مش موجود» لمتجر واقف)، والكتابة بتحصل
