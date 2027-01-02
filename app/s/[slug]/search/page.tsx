@@ -16,6 +16,7 @@ import { storePage } from "../../../../lib/store/page";
 import { displayFor } from "../../pixels";
 import { egp, shownPrice } from "../../../../lib/store/money";
 import { ProductImage } from "../../../../components/store/product-image";
+import { enrichCopies } from "../../../../lib/store/image-copies";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   const read = term
     ? await sb
         .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,collection").is("deleted_at", null)
+        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection").is("deleted_at", null)
         .eq("workspace_id", store.workspace_id)
         .eq("active", true)
         .ilike("name", likeContains(term))
@@ -56,7 +57,9 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   // فشل القراءة مش «مفيش منتج بالاسم ده»: الأول بيقول للعميل إن المتجر مفيهوش الحاجة، والتاني بيقول
   // إننا مش قادرين نسأل دلوقتي. الفرق بينهم هو الفرق بين «مش موجود» و«جرّب تاني».
   const readFailed = "error" in read && Boolean((read as { error?: { message?: string } | null }).error);
-  const rows = (read.data ?? []) as ProductRow[];
+  // النسختين في قراية تانية: العمودين لو غابوا بيسقّطوا القايمة كلها (شوف `lib/store/image-copies.ts`).
+  const copies = await enrichCopies(sb, (read.data ?? []) as ProductRow[]);
+  const rows = copies.rows;
   const groups = await sb.from("store_products").select("collection").is("deleted_at", null).eq("workspace_id", store.workspace_id).eq("active", true).limit(200);
   const names = [...new Set(((groups.data ?? []) as { collection: string | null }[]).map((row) => row.collection).filter((value): value is string => Boolean(value && value.trim())))].sort();
 

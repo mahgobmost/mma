@@ -113,7 +113,9 @@ describe("الكروس-سيل", () => {
     expect(pdp).toContain('.neq("id", row.id)');
     // مفيش مجموعة = مفيش قراية أصلًا (الشرط على `sameGroup`)، ومفيش صف من عندنا.
     expect(pdp).toMatch(/const crossRead = sameGroup[\s\S]{0,400}?: null;/);
-    expect(pdp).toContain("const crossSell: CrossRow[] = ((crossRead?.data ?? []) as CrossRow[]).filter((item) => Boolean(item?.id));");
+    // الشرط على الصفوف اللي جاية من القراية نفسها، والنسختين بتيجي بعدها من الإثراء (قراية تانية).
+    expect(pdp).toMatch(/const crossCopies = await enrichCopies\(sb, \(\(crossRead\?\.data \?\? \[\]\) as CrossRow\[\]\)\.filter\(\(item\) => Boolean\(item\?\.id\)\)\);/);
+    expect(pdp).toContain("const crossSell: CrossRow[] = crossCopies.rows;");
   });
 });
 

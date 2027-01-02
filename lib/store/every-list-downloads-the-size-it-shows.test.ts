@@ -47,16 +47,23 @@ describe("قوايم المتجر بتنزّل الحجم اللي بتعرضه"
     expect(missing).toEqual([]);
   });
 
-  it("وكل قراية بترسم صورة بتطلب النسختين", () => {
-    // القراية اللي بتطلب `collection` بس (أسماء المجموعات) مش بتعرض صورة، فمش داخلة في الشرط.
+  it("وكل قايمة بتجيب النسختين من الإثراء، مش في استعلام القايمة", () => {
+    // العيب اللي اتصلح (Muse ٢): العمودين كانوا في استعلام القايمة، فتأخر السكيمة كان بيسقّط القايمة كلها.
+    // دلوقتي: الأساسي بلا العمودين، والإثراء استعلام تاني بيتسامح مع الفشل. الحارس بيسأل عن المكان
+    // الصح، مش عن نص العمود.
     const bad: string[] = [];
     for (const file of files) {
       if (imageElements(file.text).length === 0) continue;
+      // الكومبوننت اللي بيستقبل صفوف جاهزة (`Shelf` · `DealOfDay`) مش مسؤول عن القراية — اللي بيقرا
+      // `store_products` هو اللي لازم يمرّ على الإثراء.
+      if (!file.text.includes('from("store_products")')) continue;
+      if (!file.text.includes("enrichCopies(")) bad.push(`${file.path}: مفيش إثراء للنسختين`);
+      // ولو العمودين رجعوا لاستعلام القايمة، القايمة بترجع تقع مع أول تأخر سكيمة.
       for (const match of file.text.matchAll(/\.select\(\s*"([^"]*image_url[^"]*)"/g)) {
         const columns = match[1] ?? "";
-        const key = `${file.path}: ${columns}`;
-        if (ORIGINAL_ONLY[key]) continue;
-        if (!columns.includes("image_390_url") || !columns.includes("image_800_url")) bad.push(key);
+        if (columns.includes("image_390_url") || columns.includes("image_800_url")) {
+          bad.push(`${file.path}: العمودين رجعوا لاستعلام القايمة — ${columns}`);
+        }
       }
     }
     expect(bad).toEqual([]);

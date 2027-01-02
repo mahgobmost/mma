@@ -36,6 +36,7 @@ import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
 import StickyBuy from "../../../../../components/store/sticky-buy";
 import { readSlugPage } from "@/lib/store/live-page";
+import { enrichCopies } from "../../../../../lib/store/image-copies";
 import { qtyLimitsFrom } from "@/lib/store/qty-limits";
 import RecentlyViewed from "../../../../../components/store/recently-viewed";
 
@@ -251,14 +252,15 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   const crossRead = sameGroup
     ? await publicReader()
         .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,collection,created_at")
+        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at")
         .eq("workspace_id", store.workspace_id)
         .eq("active", true)
         .eq("collection", sameGroup)
         .neq("id", row.id)
         .limit(8)
     : null;
-  const crossSell: CrossRow[] = ((crossRead?.data ?? []) as CrossRow[]).filter((item) => Boolean(item?.id));
+  const crossCopies = await enrichCopies(sb, ((crossRead?.data ?? []) as CrossRow[]).filter((item) => Boolean(item?.id)));
+  const crossSell: CrossRow[] = crossCopies.rows;
   // The merchant's own returns window, or nothing at all. Read once here so the badge and the accordion
   // cannot disagree about it.
   const returnsDaysRaw = store.body?.options?.returnsDays ?? null;

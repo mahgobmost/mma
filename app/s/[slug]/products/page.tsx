@@ -20,6 +20,7 @@ import { displayFor } from "../../pixels";
 import { egp, shownPrice } from "../../../../lib/store/money";
 import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
 import { ProductImage } from "../../../../components/store/product-image";
+import { enrichCopies } from "../../../../lib/store/image-copies";
 import { StoreNotFound } from "../../../../components/store/not-found";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +99,7 @@ export default async function ProductsPage({
   // المكتوب فوق مايبقاش محسوب من غير فلتر والصفوف بفلتر.
   let builder = sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,stock,created_at", { count: "exact" })
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,stock,created_at", { count: "exact" })
     .is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true);
@@ -126,7 +127,9 @@ export default async function ProductsPage({
     );
   }
 
-  const rows = (read.data ?? []) as ProductRow[];
+  // النسختين في قراية تانية: العمودين لو غابوا بيسقّطوا القايمة كلها (شوف `lib/store/image-copies.ts`).
+  const copies = await enrichCopies(sb, (read.data ?? []) as ProductRow[]);
+  const rows = copies.rows;
   const total = typeof read.count === "number" ? read.count : null;
   const pages = total === null ? null : Math.max(1, Math.ceil(total / PAGE_SIZE));
 

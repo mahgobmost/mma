@@ -16,6 +16,7 @@ import { displayFor } from "../../../pixels";
 import { egp, shownPrice } from "../../../../../lib/store/money";
 import { StoreFrame, StorePageTitle } from "../../../../../components/store/frame";
 import { ProductImage } from "../../../../../components/store/product-image";
+import { enrichCopies } from "../../../../../lib/store/image-copies";
 import { StoreNotFound } from "../../../../../components/store/not-found";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,7 @@ export default async function CollectionPage({
 
   const read = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,collection,created_at").is("deleted_at", null)
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at").is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .eq("collection", collection)
@@ -69,7 +70,9 @@ export default async function CollectionPage({
   // قراءة فشلت مش مجموعة فاضية: من غير الفحص ده الصفحة كانت بترجع 404 على مجموعة موجودة، فالرابط اللي
   // المتجر نفسه بيوزّعه بيقول للعميل إنه مش موجود.
   const readFailed = Boolean(read.error);
-  const rows = (read.data ?? []) as ProductRow[];
+  // النسختين في قراية تانية: العمودين لو غابوا بيسقّطوا القايمة كلها (شوف `lib/store/image-copies.ts`).
+  const copies = await enrichCopies(sb, (read.data ?? []) as ProductRow[]);
+  const rows = copies.rows;
   // How many of each product are left, summed over its live options. A product with no option rows
   // has no count of its own, and the page says nothing rather than «0» — an uncounted product is
   // not a sold-out one.
