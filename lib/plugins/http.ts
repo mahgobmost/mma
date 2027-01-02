@@ -7,6 +7,17 @@
 //
 // Off unless PLUGIN_HTTP=on. With it off nothing here is called and no plugin makes a request.
 
+/**
+ * أسماء الأسرار اللي البلجن يقدر يستعملها — بادئة واحدة معروفة، ومفيش استثناء.
+ *
+ * القاعدة: البلجن مايقراش أي سر في البيئة. اللي عايز سرًّا لمضيفه بيتظبط باسم `PLUGIN_SECRET_…` على
+ * الـWorker، والاسم ده بس اللي بيتقري. الاختيار بالبادئة (مش بقايمة أسماء) عشان إضافة مضيف جديد
+ * ماتحتاجش تعديل كود — وإضافة سر للنظام نفسه تبقى مستحيلة من صف في القاعدة.
+ */
+export function allowedSecretName(name: string): boolean {
+  return /^PLUGIN_SECRET_[A-Z0-9_]{2,64}$/.test(name.trim());
+}
+
 export function pluginHttpEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.PLUGIN_HTTP === "on";
 }
@@ -66,6 +77,10 @@ export function buildRequest(config: PluginConfig, payload: unknown, env: Record
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (typeof config.auth_env === "string" && config.auth_env.trim()) {
     const name = config.auth_env.trim();
+    // **الاسم من قايمة مسموحة، مش أي اسم في البيئة.** الصف في `plugins` بيتكتب من واجهة، و`env` فيها كل
+    // سر في الـWorker (`SUPABASE_SERVICE_KEY` وأخواتها). من غير القايمة دي، صف واحد فيه
+    // `auth_env: "SUPABASE_SERVICE_KEY"` كان بيبعت المفتاح لمضيف سمّاه الصف نفسه — تسريب كامل بمجرد كتابة.
+    if (!allowedSecretName(name)) return { ok: false, reason: `credential_not_allowed: ${name}` };
     const value = env[name];
     // The secret comes from the environment by name. A plugin row that holds the value itself is a
     // credential in a table a UI can read back, and this refuses to use it.

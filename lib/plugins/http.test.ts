@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { METHODS, TIMEOUT_MS, buildRequest, parseResponse, pluginHttpEnabled } from "./http";
 
-const ON = { PLUGIN_HTTP: "on", GA4_TOKEN: "secret-value" };
+const ON = { PLUGIN_HTTP: "on", PLUGIN_SECRET_GA4: "secret-value" };
 const OFF = {};
-const config = { endpoint: "https://api.example.com/collect", allow_hosts: ["api.example.com"], auth_env: "GA4_TOKEN" };
+const config = { endpoint: "https://api.example.com/collect", allow_hosts: ["api.example.com"], auth_env: "PLUGIN_SECRET_GA4" };
 
 describe("off until asked for", () => {
   it("builds nothing when the setting is unset", () => {
@@ -58,7 +58,7 @@ describe("the credential", () => {
     expect(built.headers.authorization).toBe("Bearer secret-value");
   });
   it("refuses when the named variable is not set", () => {
-    const built = buildRequest({ ...config, auth_env: "MISSING_TOKEN" }, {}, ON);
+    const built = buildRequest({ ...config, auth_env: "PLUGIN_SECRET_MISSING" }, {}, ON);
     expect(built.ok).toBe(false);
     if (built.ok) return;
     expect(built.reason).toContain("credential_missing");

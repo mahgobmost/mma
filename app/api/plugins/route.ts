@@ -54,6 +54,10 @@ export async function POST(request: Request) {
 
   if (body.action === "run") {
     if (!body.id) return NextResponse.json({ ok: false, code: "missing_id" }, { status: 400 });
+    // **الدور قبل أي حاجة.** التشغيل بيقرا `config` ويبعت سرًّا من البيئة لمضيف. من غير الفحص ده أي
+    // عضو مساحة — حتى اللي بيقرا بس — كان يقدر يشغّل بلجن بسره. الفحص هنا زي باقي الأفعال في الملف.
+    const allowed = await editorOfPlugin(request, body.id);
+    if (!allowed.ok) return allowed.response;
     const read = await sb
       .from("plugins")
       .select("id,workspace_id,organization_id,key,name,kind,config,enabled,deleted_at")
