@@ -75,18 +75,18 @@ function shippingLine(shipping: number | null, currency: string | Money): string
 
 type Facts = { name?: string; brandName?: string; price?: number; wasPrice?: number; images?: string[]; specs?: Array<{ label: string; value: string }>; inBox?: string[] };
 
-export default async function ProductPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ slug: string; id: string }>;
-  // `?theme=` renders this product in another look without writing anything, the same way the home page
-  // does. Without it a merchant comparing themes would see the product page ignore her choice and
-  // conclude the theme does not reach it.
-  searchParams?: Promise<{ theme?: string }>;
-}) {
+// المسار العام مابيقراش `searchParams`: أي باراميتر بيحوّل الصفحة dynamic، وصفحة المنتج هي اللي
+// الزائر بيوقف عليها. المعاينة بثيم تاني على `/s/<slug>/p/<id>/preview?theme=`.
+export default async function ProductPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
-  const previewTheme = (await searchParams)?.theme ?? null;
+  return <ProductView slug={slug} id={id} themeOverride={null} />;
+}
+
+export async function ProductView({ slug, id, themeOverride }: { slug: string; id: string; themeOverride: string | null }) {
+  // `themeOverride` renders this product in another look without writing anything, the same way the
+  // store's own preview does. Without it a merchant comparing themes would see the product page ignore
+  // her choice and conclude the theme does not reach it.
+  const previewTheme = themeOverride;
   const sb = publicReader();
   // الصفحة المؤرشفة مش متجر: نفس القراية المشتركة، وإلا المنتج يفضل شغّال بعد أرشفة متجره.
   const page = await readSlugPage<{ id: string; workspace_id: string; headline: string | null; body?: unknown }>(sb as never, slug, "id,workspace_id,headline,body");

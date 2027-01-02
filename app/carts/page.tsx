@@ -8,6 +8,7 @@
 //
 // The lines are ids and quantities, never prices. What the cart is worth is priced here from the
 // product rows, so a number on this screen is the shop's price and not the browser's.
+import { likeContains } from "@/lib/search/like";
 import { roundMoney } from "@/lib/money/round";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -110,7 +111,7 @@ function CartsPage() {
       // Filtered in the query, not on the page: a busy shop has more than the sixty carts that fit.
       // `count: "exact"` على نفس الفلاتر: القايمة بتعرض أول ٢٠٠ سلة، والعدّاد لازم يقول عدد القاعدة.
       let request = supabase().from("store_carts").select("id,token,phone,lines,last_seen_at,recovered_order_id,checkout_started_at,store_id", { count: "exact" }).eq("workspace_id", workspaceId);
-      if (query.trim()) request = request.ilike("phone", `%${query.trim()}%`);
+      if (query.trim()) request = request.ilike("phone", likeContains(query));
       if (only === "reachable") request = request.not("phone", "is", null).is("recovered_order_id", null);
       if (only === "recovered") request = request.not("recovered_order_id", "is", null);
       if (only === "lost") request = request.is("phone", null);

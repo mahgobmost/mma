@@ -48,12 +48,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; /** نسخة 800px لو الرفع خزّنها. العمود لسه مش موجود في القاعدة، فالقراية الواسعة بتفشل وترجع للبسيطة. */ image_800_url?: string | null; created_at?: string | null; collection?: string | null };
 
-export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ theme?: string }> }) {
+// المسار العام مابيقراش `searchParams` خالص: قراية أي باراميتر بتحوّل الصفحة dynamic، والزائر مش
+// محتاج ديناميكية عشان يشوف المتجر. المعاينة بثيم تاني على `/s/<slug>/preview?theme=` (`./preview/page`).
+export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  // A look can be tried without publishing it: `?theme=impact` renders this store in that theme and
-  // writes nothing. A merchant comparing five looks should not have to publish each one to see it, and
-  // an unlisted theme name falls back to the page's own rather than to a blank page.
-  const preview = (await searchParams)?.theme ?? null;
+  return <StoreView slug={slug} themeOverride={null} />;
+}
+
+export async function StoreView({ slug, themeOverride }: { slug: string; themeOverride: string | null }) {
+  // A look can be tried without publishing it: `/s/<slug>/preview?theme=impact` renders this store in
+  // that theme and writes nothing. A merchant comparing five looks should not have to publish each one
+  // to see it, and an unlisted theme name falls back to the page's own rather than to a blank page.
+  const preview = themeOverride;
   // One read for the whole store: the brand, the look, and whether a contact link is worth showing.
   // The home page keeps its own composition (the hero runs edge to edge above the products), so it
   // takes the read and the tokens without the shared frame.

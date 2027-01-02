@@ -18,6 +18,8 @@ const ROOT = process.cwd();
 
 /** Files that may use `publicReader()` without the workspace guard, and why. */
 const PUBLIC_BY_DESIGN: Record<string, string> = {
+  // معاينة منتج لزائر: بتقرا الصفحة المنشورة بمفتاح الخدمة زي صفحة المنتج نفسها، والحرّاس `hasStoreSlug`.
+  "app/s/[slug]/p/[id]/preview/page.tsx": "معاينة منتج: قراية عامة للصفحة المنشورة، زي صفحة المنتج.",
   "lib/landing/public-reader.ts": "the service-key client itself",
   "lib/store/page.ts": "helper for the public storefront; the workspace comes from the page row it read",
   "app/api/health/sitemap/route.ts": "health check: counts pages, returns no caller data",

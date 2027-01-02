@@ -30,3 +30,14 @@ describe("حقول السعر بتتبع معنى القاعدة", () => {
     expect(priceColumns({ selling: Number.NaN, list: 240 })).toEqual({ price: 240, salePrice: null });
   });
 });
+
+describe("خصم بيزوّد السعر بيترفض قبل ما يروح للقاعدة", () => {
+  it("سعر البيع أكبر من «قبل الخصم» = خطأ بجملة مفهومة", () => {
+    expect(() => priceColumns({ selling: 300, list: 240 })).toThrow(/أكبر من السعر قبل الخصم/);
+  });
+
+  it("والحالة الصح مابتترفضش", () => {
+    expect(() => priceColumns({ selling: 216, list: 240 })).not.toThrow();
+    expect(() => priceColumns({ selling: 240, list: 240 })).not.toThrow();
+  });
+});

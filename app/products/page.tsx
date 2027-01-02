@@ -8,6 +8,7 @@
 // A product is written here, not only read: «منتج جديد» adds one, a row opens the same form to change
 // it, «نسخ» makes a hidden copy to edit, and a product she stops selling is switched off rather than
 // deleted — its page and its old orders still have to say what it was.
+import { likeContains } from "@/lib/search/like";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -147,7 +148,7 @@ function ProductsPage() {
     // reviews name it. The list leaves it out unless the merchant asks for it: «المؤرشف» is the one filter
     // that reads it, and the only place it comes back from.
     request = status === "archived" ? request.not("deleted_at", "is", null) : request.is("deleted_at", null);
-    if (query.trim()) request = request.ilike("name", `%${query.trim()}%`);
+    if (query.trim()) request = request.ilike("name", likeContains(query));
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);
     if (collection) request = request.eq("collection", collection);
@@ -164,7 +165,7 @@ function ProductsPage() {
       // نفس الفلاتر، من غير العمود الجديد.
       let retry = buildRequest(COLUMNS);
       retry = status === "archived" ? retry.not("deleted_at", "is", null) : retry.is("deleted_at", null);
-      if (query.trim()) retry = retry.ilike("name", `%${query.trim()}%`);
+      if (query.trim()) retry = retry.ilike("name", likeContains(query));
       if (status === "active") retry = retry.eq("active", true);
       if (status === "inactive") retry = retry.eq("active", false);
       if (collection) retry = retry.eq("collection", collection);

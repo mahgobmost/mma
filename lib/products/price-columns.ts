@@ -21,6 +21,11 @@ export type PriceColumns = { price: number | null; salePrice: number | null };
 export function priceColumns(input: { selling: number | null; list: number | null }): PriceColumns {
   const selling = typeof input.selling === "number" && Number.isFinite(input.selling) ? input.selling : null;
   const list = typeof input.list === "number" && Number.isFinite(input.list) ? input.list : null;
+  // خصم بيزوّد السعر مش خصم. القاعدة بترفضها بـ`store_products_sale_not_above_price` — اسم قيد
+  // مش جملة للتاجر، فبنرفضها هنا بجملة مفهومة قبل ما الطلب يروح.
+  if (selling !== null && list !== null && selling > list) {
+    throw new Error("السعر اللي بيتباع بيه أكبر من السعر قبل الخصم — الخصم بيقلّل السعر مش بيزوّده. ظبّط الرقمين.");
+  }
   // بيع من غير «قبل الخصم» = مفيش خصم: السعر الأصلي هو نفسه سعر البيع، والقيد بيعدّي.
   if (list === null) return { price: selling, salePrice: null };
   return { price: list, salePrice: selling };

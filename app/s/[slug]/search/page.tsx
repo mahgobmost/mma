@@ -3,6 +3,7 @@
 // The shop has one catalogue, so a search is a filtered read of it — no index to rebuild, no second
 // copy of the products, and a product that leaves the catalogue leaves the results. A search that
 // finds nothing says so and offers the groups instead of an empty page.
+import { likeContains } from "@/lib/search/like";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,7 +49,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         .select("id,name,price,sale_price,displayed_price,currency,image_url,collection").is("deleted_at", null)
         .eq("workspace_id", store.workspace_id)
         .eq("active", true)
-        .ilike("name", `%${term}%`)
+        .ilike("name", likeContains(term))
         .order("name")
         .limit(48)
     : { data: [] as ProductRow[] };

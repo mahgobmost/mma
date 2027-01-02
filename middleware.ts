@@ -18,7 +18,7 @@ import { sharedHeaders, refusalBody, sharedRuleFor, takeShared, type TakeAnswer 
 const STORE_SEGMENTS = new Set([
   // كل مجلد جوه `app/s/[slug]/` لازم يبقى هنا: القايمة دي هي البوابة، ومجلد مش فيها بياخد 404 قبل ما
   // الصفحة تتفتح أصلًا — ده اللي خلّى `/products` يرجع «الصفحة مش موجودة» وهو راوت شغّال.
-  "p", "cart", "checkout", "collection", "pages", "policies", "products", "search", "thanks", "track", "orders", "__not_found",
+  "p", "cart", "checkout", "collection", "pages", "policies", "products", "search", "thanks", "track", "orders", "preview", "__not_found",
 ]);
 
 // كل مسار بيفضل داخل الميدل وير، ما عدا الملفات الساكنة: الأصول اللي بتتخدم من الحافة مالهاش لازمة
