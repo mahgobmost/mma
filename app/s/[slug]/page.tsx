@@ -263,9 +263,12 @@ export default async function StorePage({ params, searchParams }: { params: Prom
             no «best sellers», no «the whole shelf» — three shelves of the same products under three
             titles is three chances to look like a shop that padded its page. */}
         {collectionRows.length ? (
-          collectionRows.map((group) => (
+          collectionRows.map((group, at) => (
             <Shelf
               key={group.name}
+              // زرار الهيرو بيقول `#products`، فلازم يكون فيه عنصر بالـid ده: أول صف هو اللي بياخده.
+              // من غير كده الزرار الرئيسي في أول شاشة بيحط `#products` في العنوان ومابيعملش حاجة.
+              id={at === 0 ? "products" : undefined}
               currency={shopCurrencyCode}
               title={group.name}
               items={group.items}

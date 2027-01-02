@@ -13,14 +13,35 @@ export const REFUSAL_MESSAGES: Record<string, string> = {
   shipping_rate_missing: "الشحن مش متاح للمحافظة دي — كلّم المتجر وهو يظبطه.",
   no_rate: "مش بنوصّل للمحافظة دي دلوقتي — كلّمنا ونجهّزلك الشحن.",
   shop_not_priced: "المتجر لسه محددش سعر شحن — كلّم المتجر وهو يظبطه.",
+  // فرق تقريب بين الخصم وقيمة الكوبون: العميل مالوش ذنب، والجملة تقول إن الكود ما اتقبلش.
+  coupon_rounding: "الكود مااتقبلش على السلة دي — جرّب تاني، ولو اتكرر كلّمنا على واتساب.",
+  // القاعدة رفضت البيانات اللي جاية مع الطلب: العميل مالوش فيها، والرسالة ماتكشفش تفاصيل داخلية.
+  order_refused_by_policy: "الأوردر ماتسجّلش — كلّمنا على واتساب ونسجّله لك.",
+  order_write_failed: "الأوردر ماتسجّلش — جرّب تاني أو كلّمنا على واتساب.",
 };
+
+/**
+ * نص تقني مش رسالة عميل: كود بـ`snake_case`، أو `42501`، أو اسم عمود، أو `_exceeds_`.
+ * العميل شاف مرة «`discount_exceeds_coupon` الكوبون BARKA10 قيمته 38.50 والمطلوب خصمه 39.00» —
+ * ده تشخيص للتاجر، مش جملة لسلة.
+ */
+export function looksTechnical(text: string): boolean {
+  const value = String(text ?? "");
+  return (
+    /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/.test(value) ||
+    /\b\d{5}\b/.test(value) ||
+    /_exceeds_|::|\bcolumn\b|\bconstraint\b|\bnull\b/i.test(value)
+  );
+}
 
 /** رسالة العميل للكود، وإلا رسالة السيرفر نفسها، وإلا الجملة اللي الشاشة بتبعتها. */
 export function refusalMessage(code: string, serverMessage: string, fallback: string): string {
   const known = REFUSAL_MESSAGES[String(code ?? "").trim()];
   if (known) return known;
   const said = String(serverMessage ?? "").trim();
-  return said || fallback;
+  // رسالة السيرفر بتتعرض بس لو هي جملة عميل: أي كود داخلي بيرجع للجملة العامة.
+  if (said && !looksTechnical(said)) return said;
+  return fallback;
 }
 
 /** كود الكوبون بيتعامل معاملة الكوبون في الشاشة (خانة الكود) مش معاملة رسالة عامة. */
