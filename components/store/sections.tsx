@@ -8,6 +8,7 @@ import { Eyebrow, buttonStyle } from "./shell";
 import { whatsappHref } from "./whatsapp";
 import type { Faq, Feature } from "../../lib/store/sections";
 import { visibleSections, type StorePageSection } from "../../lib/store/page-sections";
+import { altFor } from "../../lib/store/image-alt";
 
 const container = (theme: StoreTheme) => ({ maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px`, boxSizing: "border-box" as const });
 
@@ -226,7 +227,7 @@ function ArrangedSection({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={section.image}
-            alt=""
+            alt={altFor(section.imageAlt, section.imageDecorative).alt || section.title || ""}
             style={{ display: "block", width: "100%", maxWidth: 720, margin: "16px auto 0", borderRadius: theme.radius, border: `1px solid ${theme.line}` }}
           />
         ) : null}

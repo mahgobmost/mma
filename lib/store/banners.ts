@@ -15,6 +15,10 @@ export type Banner = {
   line: string | null;
   cta: string | null;
   href: string | null;
+  /** وصف الصورة اللي التاجر كتبه. `null` = مفيش وصف مكتوب. */
+  alt: string | null;
+  /** «الصورة دي زخرفة» — قرار التاجر، مش سكوت. بيخلّي `alt=""` مقصود بدل ما يتحسب ناقص. */
+  decorative: boolean;
 };
 
 export const MAX_BANNERS = 4;
@@ -28,16 +32,19 @@ export function readBanners(options: unknown): Banner[] {
   const banners: Banner[] = [];
   for (const row of raw) {
     if (banners.length >= MAX_BANNERS) break;
-    const item = (row ?? {}) as { image?: unknown; title?: unknown; line?: unknown; cta?: unknown; href?: unknown };
+    const item = (row ?? {}) as { image?: unknown; title?: unknown; line?: unknown; cta?: unknown; href?: unknown; alt?: unknown; decorative?: unknown };
     const image = text(item.image);
     if (!image) continue;
     const title = text(item.title);
     const line = text(item.line);
     const cta = text(item.cta);
     const href = text(item.href);
+    const alt = text(item.alt);
     banners.push({
       image,
       title,
+      alt: alt || null,
+      decorative: item.decorative === true,
       line: line || null,
       // A button with no words is not a button, and a button with no place to go is a dead end: both
       // come as one pair or not at all.
@@ -60,21 +67,25 @@ export function hasBanners(options: unknown): boolean {
  * stored as an empty banner. A row keeps its picture and its words; a button keeps its two halves or
  * loses both. The result is what the shop will render, not a cleaned-up copy of what she typed.
  */
-export function bannersToSave(rows: unknown): Array<Record<string, string>> {
+export function bannersToSave(rows: unknown): Array<Record<string, string | boolean>> {
   if (!Array.isArray(rows)) return [];
-  const saved: Array<Record<string, string>> = [];
+  const saved: Array<Record<string, string | boolean>> = [];
   for (const row of rows) {
     if (saved.length >= MAX_BANNERS) break;
-    const item = (row ?? {}) as { image?: unknown; title?: unknown; line?: unknown; cta?: unknown; href?: unknown };
+    const item = (row ?? {}) as { image?: unknown; title?: unknown; line?: unknown; cta?: unknown; href?: unknown; alt?: unknown; decorative?: unknown };
     const image = text(item.image);
     if (!image) continue;
-    const entry: Record<string, string> = { image };
+    const entry: Record<string, string | boolean> = { image };
     const title = text(item.title);
     const line = text(item.line);
     const cta = text(item.cta);
     const href = text(item.href);
+    const alt = text(item.alt);
     if (title) entry.title = title;
     if (line) entry.line = line;
+    if (alt) entry.alt = alt;
+    // «زخرفية» بتتحفظ لما تكون true بس: صف مفيهوش المفتاح = التاجر ماقررش، وده اللي التقرير بيعرضه.
+    if (item.decorative === true) entry.decorative = true;
     if (cta && href) {
       entry.cta = cta;
       entry.href = href;

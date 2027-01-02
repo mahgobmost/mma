@@ -21,7 +21,7 @@ describe("banners", () => {
       ],
     });
     expect(banners).toHaveLength(1);
-    expect(banners[0]).toEqual({ image: "https://x/1.jpg", title: "عرض", line: "خصم 20%", cta: "اطلب", href: "/s/x/cart" });
+    expect(banners[0]).toEqual({ image: "https://x/1.jpg", title: "عرض", alt: null, decorative: false, line: "خصم 20%", cta: "اطلب", href: "/s/x/cart" });
   });
 
   it("keeps a button only when it has words and a place to go", () => {
@@ -77,7 +77,7 @@ describe("what the editor saves", () => {
   it("saves what the shop will render, so a reload shows the same thing", () => {
     const saved = bannersToSave([{ image: " a.jpg ", title: " عنوان " }]);
     expect(saved).toEqual([{ image: "a.jpg", title: "عنوان" }]);
-    expect(readBanners({ banners: saved })).toEqual([{ image: "a.jpg", title: "عنوان", line: null, cta: null, href: null }]);
+    expect(readBanners({ banners: saved })).toEqual([{ image: "a.jpg", title: "عنوان", alt: null, decorative: false, line: null, cta: null, href: null }]);
   });
 
   it("stops at four and answers nothing for garbage", () => {

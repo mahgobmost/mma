@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
 import type { Banner } from "../../lib/store/banners";
+import { altFor } from "../../lib/store/image-alt";
 
 export const SLIDE_MS = 7000;
 
@@ -89,7 +90,7 @@ export function HeroSlider({ banners, theme, brand }: Props) {
             aria-hidden={position === index ? undefined : true}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={banner.image} alt={banner.title || brand} loading={position === 0 ? "eager" : "lazy"} />
+            <img src={banner.image} alt={altFor(banner.alt, banner.decorative).alt || banner.title || brand} loading={position === 0 ? "eager" : "lazy"} />
             <span className="st-slide-scrim" aria-hidden="true" />
             <div className="st-slide-body">
               {banner.title ? <p className="st-slide-title">{banner.title}</p> : null}

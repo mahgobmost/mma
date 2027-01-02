@@ -19,6 +19,10 @@ export type StorePageSection = {
   body?: string;
   /** One image, as a URL. Used by `rich`; the other kinds draw from the store's own data. */
   image?: string;
+  /** وصف الصورة اللي التاجر كتبه — اللي بيتطبع في `alt`. */
+  imageAlt?: string;
+  /** «الصورة دي زخرفة»: `alt=""` بقرار، مش بالسكوت. */
+  imageDecorative?: boolean;
   /** False hides the section without deleting it. Missing means visible. */
   visible?: boolean;
 };
@@ -76,6 +80,8 @@ export function readSections(raw: unknown): StorePageSection[] {
       title: text(row.title, 120),
       body: text(row.body),
       image: text(row.image, 500),
+      imageAlt: text(row.imageAlt, 200),
+      imageDecorative: row.imageDecorative === true,
       visible: row.visible === false ? false : true,
     });
     if (out.length >= MAX_SECTIONS) break;

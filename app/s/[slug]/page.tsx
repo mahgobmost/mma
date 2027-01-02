@@ -27,6 +27,7 @@ import { introImagesFor, readIntro } from "../../../lib/store/intro";
 import { StoreHero } from "../../../components/store/hero";
 import { HeroSlider } from "../../../components/store/hero-slider";
 import { readBanners } from "../../../lib/store/banners";
+import { jsonLdScript, storeLdJson } from "../../../lib/store/structured-data";
 import { StoreSections } from "../../../components/store/sections";
 import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
@@ -203,6 +204,26 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
 
   return (
     <div className="st-page" data-store={slug} dir="rtl" lang="ar" style={{ ...resolved.vars, background: resolved.theme.paper, color: resolved.theme.ink, fontFamily: resolved.theme.font, minHeight: "100vh", display: "flex", flexDirection: "column" } as unknown as React.CSSProperties}>
+      {/* اللي محركات البحث بتقراه عن المتجر: اسمه، عنوانه، صورته، رقمه، والمحافظات اللي بيوصل لها.
+          كل حقل من داتا المتجر نفسها؛ اللي مش موجود بيتشال بدل ما يتكتب فاضي. `Store` بس هنا —
+          `Product`/`Offer` بتاعة صفحة المنتج وصاحبها بيكتبها، والخلط بينهم بيخلّي جوجل يقرا الصفحة
+          كمنتج وهي مش منتج. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLdScript(
+            storeLdJson({
+              brand,
+              slug,
+              description: storeDescription({ brand, headline: heroWritten.headline }, null),
+              images: [heroPhoto, banners[0]?.image ?? null, rows[0]?.image_url ?? null],
+              telephone: store.body?.options?.contact?.phone ?? whatsapp ?? null,
+              currency: rows[0]?.currency ?? null,
+              areas: Object.keys(shipping ?? {}),
+            }),
+          ),
+        }}
+      />
       {/* The shop's name as the page's one h1. The wordmark in the header is a picture of a name, so a
           visitor on a screen reader started the page with no heading at all. */}
       {/* The reference's own vertical rhythm, in one place: an announcement bar, a header, a 432px
