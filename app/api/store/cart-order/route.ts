@@ -36,7 +36,9 @@ export const dynamic = "force-dynamic";
 const RECENT_ORDER_MS = 15 * 60 * 1000;
 
 function fail(status: number, code: string, message: string, extra?: Record<string, unknown>) {
-  return NextResponse.json({ ok: false, code, message, ...(extra ?? {}) }, { status });
+  // `extra` **قبل** `code`/`message`: أي حقل زيادة مايغطّيش الكود والجملة اللي العميل بيقراها.
+  // كان متأخر، فـ`extra` فيه `code` و`message` كانوا بيستبدلوا الاتنين الصح بنص Postgres الخام.
+  return NextResponse.json({ ...(extra ?? {}), ok: false, code, message }, { status });
 }
 
 export async function POST(request: Request) {
@@ -420,13 +422,17 @@ export async function POST(request: Request) {
   if (failure) {
     console.error("cart-order: order not placed", failure.log);
     // النص الخام والكود مع الرد: من غيرهم العطل بيبقى «السيستم مش قادر» ومحدش يعرف السبب.
+    // التشخيص للتاجر في اللوج، والعميل بياخد الجملة العربية والكود المفهوم بس.
+    // الرد كان بيشيل نص Postgres الخام و`details`/`hint` و`42703` نفسه — يعني العميل يقرا
+    // «column … does not exist» بدل «المتجر محتاج تحديث».
     const raw = (placed.error ?? null) as { message?: string; details?: string | null; hint?: string | null; code?: string } | null;
-    return fail(failure.status, failure.code, failure.message, {
-      message: raw?.message ?? failure.log,
+    console.error("cart-order: refusal detail", {
+      pgCode: raw?.code ?? null,
+      message: raw?.message ?? null,
       details: raw?.details ?? null,
       hint: raw?.hint ?? null,
-      code: raw?.code ?? null,
     });
+    return fail(failure.status, failure.code, failure.message);
   }
   const answer = (placed.data ?? null) as PlaceAnswer | null;
   const id = answer?.id ?? null;
