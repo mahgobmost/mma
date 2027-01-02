@@ -13,7 +13,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Shell } from "../../components/shell";
-import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "../../components/ui/kit";
+import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Toast } from "../../components/ui/kit";
 import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import { ProductTags } from "./product-tags";
@@ -120,6 +120,9 @@ function ProductsPage() {
   const [formTarget, setFormTarget] = useState<FormProduct | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // تأكيد الحفظ والمسح. البانر فوق الصفحة بيتقري لو إنت واقف فوقها؛ اللي بيحفظ من نص القايمة كان
+  // بيشوف الديالوج بيقفل وبس، ومش عارف إذا الحفظ نجح ولا لأ. التوست بيوصل معاه.
+  const [toast, setToast] = useState<string | null>(null);
   // The products in the list that are sold in options: their count lives on the options, and the form
   // must not offer a second one.
   const [withOptions, setWithOptions] = useState<Set<string>>(new Set());
@@ -266,7 +269,9 @@ function ProductsPage() {
         body: JSON.stringify({ action: "archive", id: product.id }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
-      setNote(body.ok ? body.message ?? "المنتج اتأرشف — خرج من المتجر ومن القايمة، وسجله وأوردراته محفوظة." : body.message ?? "المنتج ماتأرشفش — جرّب تاني بعد شوية.");
+      const sentence = body.ok ? body.message ?? "المنتج اتأرشف — خرج من المتجر ومن القايمة، وسجله وأوردراته محفوظة." : body.message ?? "المنتج ماتأرشفش — جرّب تاني بعد شوية.";
+      setNote(sentence);
+      if (body.ok) setToast("المنتج اتمسح من القايمة — سجله وأوردراته محفوظة.");
       if (body.ok) await load();
     } catch (caught) {
       setNote(`الأرشفة مامشيتش: ${humanWriteError(caught)}`);
@@ -289,7 +294,9 @@ function ProductsPage() {
         body: JSON.stringify({ action: "restore", id: product.id }),
       });
       const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string };
-      setNote(body.ok ? body.message ?? "المنتج رجع للقايمة — لسه موقوف." : body.message ?? "المنتج ماترجّعش — جرّب تاني بعد شوية.");
+      const sentence = body.ok ? body.message ?? "المنتج رجع للقايمة — لسه موقوف." : body.message ?? "المنتج ماترجّعش — جرّب تاني بعد شوية.";
+      setNote(sentence);
+      if (body.ok) setToast("المنتج رجع للقايمة — لسه موقوف.");
       if (body.ok) await load();
     } catch (caught) {
       setNote(`الرجوع مامشيش: ${humanWriteError(caught)}`);
@@ -403,6 +410,7 @@ function ProductsPage() {
         {/* Sticky: the save buttons sit far down the list, and a note at the top of the page was a screen away
             from the button that caused it. */}
         {note ? <Banner sticky tone={noteTone(note)} onClose={() => setNote(null)}>{note}</Banner> : null}
+        {toast ? <Toast message={toast} onDone={() => setToast(null)} /> : null}
 
         {state === "loading" ? (
           <Card title="بنقرا المنتجات">
@@ -601,6 +609,7 @@ function ProductsPage() {
         onClose={() => setFormOpen(false)}
         onSaved={(savedProduct, created) => {
           setFormOpen(false);
+          setToast(created ? "المنتج اتضاف." : "المنتج اتعدّل.");
           setNote(
             `${created
               ? `«${savedProduct.name}» اتضاف${savedProduct.productUrl ? " — صفحته جاهزة على المتجر" : ""}.`
