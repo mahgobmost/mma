@@ -11,8 +11,26 @@ export const BUY_REFUSALS: Record<BuyField, string> = {
   name: "اكتب الاسم.",
   phone: "اكتب رقم موبايل صح (١١ رقم يبدأ بـ01).",
   governorate: "اختار المحافظة — الشحن بيتحدد بيها.",
-  address: "اكتب العنوان.",
+  address: "اكتب العنوان بالتفصيل — الشارع ورقم العمارة، مش كلمة واحدة.",
 };
+
+/**
+ * عنوان حقيقي ولا لا.
+ *
+ * العيب المقيس: اسم + موبايل صح + محافظة والعنوان فاضي (أو «شارع 1») كانوا بيفعّلوا زرار الشراء،
+ * والأوردر بيتسجل بعنوان وهمي — يعني رجوع COD وخسارة شحن على المتجر. التحقق هنا مرة واحدة، والراوتين
+ * (الشاشة والسيرفر) بيقروا منه.
+ */
+export function addressIsReal(raw: string): boolean {
+  const text = String(raw ?? "").trim();
+  // أقل من ١٠ حروف مش عنوان (شارع + رقم على الأقل).
+  if (text.length < 10) return false;
+  // أرقام ورموز بس — مفيش اسم شارع.
+  if (!/[\p{L}]/u.test(text)) return false;
+  // حرف واحد مكرر («اااااااااااا» أو «1111111111»).
+  if (/^(.)\1+$/u.test(text.replace(/\s/g, ""))) return false;
+  return true;
+}
 
 export function buyFormCheck(input: {
   name: string;
@@ -24,6 +42,6 @@ export function buyFormCheck(input: {
   if (!input.name.trim()) return { field: "name", text: BUY_REFUSALS.name };
   if (!input.phone.trim() || !input.phoneOk) return { field: "phone", text: BUY_REFUSALS.phone };
   if (!input.governorate.trim()) return { field: "governorate", text: BUY_REFUSALS.governorate };
-  if (!input.address.trim()) return { field: "address", text: BUY_REFUSALS.address };
+  if (!addressIsReal(input.address)) return { field: "address", text: BUY_REFUSALS.address };
   return null;
 }

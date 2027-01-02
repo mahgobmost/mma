@@ -5,6 +5,7 @@
 // into the form, and a product that went off sale between the cart and the order is refused by name.
 import { CART_ORDER_KEYS, checkCartOrderBody } from "@/lib/store/cart-order-body";
 import { NextResponse } from "next/server";
+import { addressIsReal, BUY_REFUSALS } from "@/lib/orders/buy-form-check";
 import { liveRows } from "@/lib/api/live-rows";
 import { roundMoney } from "@/lib/money/round";
 import { isConfigured } from "../../../../lib/config";
@@ -82,6 +83,9 @@ export async function POST(request: Request) {
   if (!lines.length) return fail(400, "empty_cart", "السلة فاضية.");
   if (!preview) {
     if (!name || !phone || !governorate || !address) return fail(400, "missing_fields", "الاسم والموبايل والمحافظة والعنوان مطلوبين.");
+    // نفس شرط الشاشة: عنوان وهمي («شارع 1» أو «ااااا») بيسجل أوردر بيرجع COD — والعنوان مش بيتحقق
+    // منه في أي مكان تاني، فالسيرفر بيقول لأ بنفس الجملة اللي تحت الحقل.
+    if (!addressIsReal(address)) return fail(422, "bad_address", BUY_REFUSALS.address);
     if (!/^0?1[0-9]{9}$/.test(phone)) return fail(400, "bad_phone", "رقم الموبايل مش مظبوط.");
   }
   if (!governorate) return fail(400, "missing_governorate", "اختار المحافظة عشان الشحن يتحسب.");

@@ -22,7 +22,6 @@ import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../li
 import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductGallery } from "../../../../../components/store/product-gallery";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
-import { StoreSellingPoints } from "../../../../../components/store/frame";
 import { PriceCard } from "../../../../../components/store/price-card";
 import { ProductDetails } from "../../../../../components/store/pdp-details";
 import { ShippingCalc } from "../../../../../components/store/shipping-calc";
@@ -398,17 +397,8 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
               {/* The COD form is the way to buy without a cart, so it has to be on every product —
                   including the ones sold in sizes. It asks which option, and the order carries it. */}
               <OrderCountdown theme={theme} cutoffHour={cutoffHour} />
-              {/* شرائح الثقة تحت الزرارين على طول: العميل بيدوس، وبعدها بيقرا الوعود اللي بتطمنه. */}
-              <div style={{ marginTop: 12 }}>
-                <StoreSellingPoints
-                  theme={theme}
-                  items={[
-                    { icon: "cash", label: "الدفع عند الاستلام" },
-                    { icon: "truck", label: shipping !== null ? "الشحن حسب المحافظة" : "الشحن بيتحدد عند الأوردر" },
-                    ...(returnsDays ? [{ icon: "returns" as const, label: `استرجاع خلال ${returnsDays} يوم` }] : []),
-                  ]}
-                />
-              </div>
+              {/* شريط الوعود اتشال من هنا: نفس الشرائح التلاتة (الدفع عند الاستلام · الشحن · الاسترجاع)
+                  كانت بتترسم مرتين على نفس الصفحة — مرة فوق بالسطر ومرة تحت الزرار — والعميل بيقراها مرتين. */}
               <div style={{ marginTop: 14 }}>
                 <ShippingCalc theme={theme} governorates={GOVERNORATES} rates={rates} currency={currency} />
               </div>

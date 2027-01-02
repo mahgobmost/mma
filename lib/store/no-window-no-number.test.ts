@@ -18,7 +18,10 @@ const pages = read("lib/store/pages.ts");
 
 describe("مفيش رقم استرجاع مخترع", () => {
   it("صفحة المنتج: الشارة والأكورديون من إعداد التاجر", () => {
-    expect(product).toContain('label: `استرجاع خلال ${returnsDays} يوم`');
+    // السطر المكرر اللي كان بيبني الشرائح تحت الزرار اتشال (الشارة فوق بتقول نفس التلاتة)، فالمدة
+    // بقت بتوصل للشارة نفسها من `TrustBadges` — والفحص بقى على المعنى: مفيش رقم مخترع في الملف،
+    // والمدة بتتبني من إعداد التاجر جوه الشارة.
+    expect(product).toContain("returnsDays={store.body?.options?.returnsDays ?? null}");
     expect(product).toContain("const returnsDays =");
     // No bare «14 يوم» left in the file.
     expect(product).not.toMatch(/خلال 14 يوم/);

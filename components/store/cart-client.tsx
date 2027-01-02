@@ -979,9 +979,9 @@ export default function CartClient({
             </div>
             <div>
               <label style={label} htmlFor="ph">الموبايل</label>
-              <input id="ph" value={phone} onChange={(event) => { setPhone(event.target.value); setMissing(null); }} ref={phoneRef} aria-invalid={missing === "الموبايل" || Boolean(phone && !phoneOk)} style={missing === "الموبايل" || (phone && !phoneOk) ? { ...input, borderColor: "#b42318" } : input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" data-cart-phone />
+              <input id="ph" value={phone} onChange={(event) => { setPhone(event.target.value); setMissing(null); }} ref={phoneRef} aria-invalid={missing === "الموبايل" || Boolean(phone && !phoneOk)} style={missing === "الموبايل" || (phone && !phoneOk) ? { ...input, borderColor: "#b42318" } : input} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" data-cart-phone aria-describedby="ph-err" />
               {phone && !phoneOk ? <span style={{ fontSize: 12, color: "#b42318" }} data-cart-phone-hint>{MOBILE_HINT}</span> : null}
-              {missing === "الموبايل" && !phone.trim() ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب الموبايل`}</span> : null}
+              {missing === "الموبايل" && !phone.trim() ? <span id="ph-err" role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب الموبايل`}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="gov">المحافظة</label>
@@ -998,8 +998,8 @@ export default function CartClient({
             </div>
             <div>
               <label style={label} htmlFor="ad">العنوان</label>
-              <input id="ad" value={address} onChange={(event) => { setAddress(event.target.value); setMissing(null); }} ref={addressRef} aria-invalid={missing === "العنوان"} style={missing === "العنوان" ? { ...input, borderColor: "#b42318" } : input} autoComplete="street-address" data-cart-address />
-              {missing === "العنوان" ? <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب العنوان`}</span> : null}
+              <input id="ad" value={address} onChange={(event) => { setAddress(event.target.value); setMissing(null); }} ref={addressRef} aria-invalid={missing === "العنوان"} style={missing === "العنوان" ? { ...input, borderColor: "#b42318" } : input} autoComplete="street-address" data-cart-address aria-describedby="ad-err" />
+              {missing === "العنوان" ? <span id="ad-err" role="alert" style={{ display: "block", marginTop: 6, fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-cart-missing>{`اكتب العنوان بالتفصيل — الشارع ورقم العمارة`}</span> : null}
             </div>
             <div>
               <label style={label} htmlFor="code">كود الخصم (اختياري)</label>
