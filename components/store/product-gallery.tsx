@@ -10,8 +10,22 @@
 // - `prefers-reduced-motion`: مفيش انتقالات، والتبديل فوري.
 import { useEffect, useRef, useState } from "react";
 import type { StoreTheme } from "../../lib/store/themes";
+import { imageSrcSet } from "./product-image";
 
-export function ProductGallery({ images, name, theme }: { images: string[]; name: string; theme: StoreTheme }) {
+export function ProductGallery({
+  images,
+  name,
+  theme,
+  src390 = null,
+  src800 = null,
+}: {
+  images: string[];
+  name: string;
+  theme: StoreTheme;
+  /** نسختا الصورة الأولى (٣٩٠ · ٨٠٠) لو الرفع خزّنهم — بقية المعرض على الأصل. */
+  src390?: string | null;
+  src800?: string | null;
+}) {
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(false);
   const startX = useRef<number | null>(null);
@@ -91,7 +105,20 @@ export function ProductGallery({ images, name, theme }: { images: string[]; name
         >
           {current ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={current} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            <img
+              src={current}
+              alt={name}
+              // الصورة الكبيرة على صفحة المنتج بتاخد نص عرض الشاشة على الموبايل — فالنسخة ٣٩٠ هي اللي
+              // بتنزل هناك، والأصل لما الشاشة تكبر.
+              srcSet={index === 0 ? imageSrcSet(current, src390, src800) : undefined}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 620px"
+              width={1000}
+              height={1000}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            />
           ) : (
             <span style={{ display: "grid", placeItems: "center", height: "100%", color: theme.muted, fontSize: 13 }}>مفيش صورة للمنتج ده لسه</span>
           )}

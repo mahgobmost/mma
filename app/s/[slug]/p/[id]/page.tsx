@@ -111,14 +111,14 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   // The same rule the home page and every other storefront page use: no finished HTML, no page.
   if (!hasStoreSlug(store.body)) return notFound();
 
-  const product = await sb
-    .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock,active").is("deleted_at", null)
-    .eq("id", id)
-    .eq("workspace_id", store.workspace_id)
-    // الموقوف بيتقرا زي الشغّال، والفرق في الرد: شاشة المنتجات بتوعد إن «موقوف» بيخلي صفحته تقول
-    // **إنه مش متاح**، مش 404. الـ404 بتخلي الزائر يفتكر إن اللينك غلط أو المنتج اتمسح.
-    .maybeSingle();
+  // النسختين في القراية الواسعة بس: قاعدة لسه ماعندهاش العمود بترجع للقراية البسيطة بدل ما الصفحة تقع.
+  const PRODUCT_COLUMNS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,stock,active";
+  const readProduct = (columns: string) =>
+    sb.from("store_products").select(columns).is("deleted_at", null).eq("id", id).eq("workspace_id", store.workspace_id);
+  // الموقوف بيتقرا زي الشغّال، والفرق في الرد: شاشة المنتجات بتوعد إن «موقوف» بيخلي صفحته تقول
+  // **إنه مش متاح**، مش 404. الـ404 بتخلي الزائر يفتكر إن اللينك غلط أو المنتج اتمسح.
+  const wideProduct = await readProduct(`${PRODUCT_COLUMNS},image_800_url,image_390_url`).maybeSingle();
+  const product = wideProduct.error ? await readProduct(PRODUCT_COLUMNS).maybeSingle() : wideProduct;
   const row = product.data as {
     id: string;
     name: string;
@@ -127,6 +127,9 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
     displayed_price: number | null;
     currency: string | null;
     image_url: string | null;
+    /** نسخ أصغر من الرفع (٨٠٠ · ٣٩٠) — `null` يعني مفيش نسخة والـsrcset بيسقط على الأصل. */
+    image_800_url?: string | null;
+    image_390_url?: string | null;
     collection: string | null;
     // The merchant's own words and gallery, written from the products screen. Null and empty are the
     // normal case for a product that came from a page generator.
@@ -343,7 +346,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
           <div style={{ position: "sticky", top: 84, alignSelf: "start" }}>
             {/* المصغّرات كانت `li` ثابتة والصورة الكبيرة مش بتتكبّر: المعرض بقى مكوّن بيتفاعل (ضغط ·
                 سوايب · lightbox) وأول صورة بترسم على السيرفر زي ما كانت. */}
-            <ProductGallery images={images} name={row.name} theme={theme} />
+            <ProductGallery images={images} name={row.name} theme={theme} src390={row.image_390_url ?? null} src800={row.image_800_url ?? null} />
           </div>
 
           {/* بوكس الشراء: حدود كحلية رقيقة (لون الخط) وradius 20 وظل خفيف — زي المرجع. */}

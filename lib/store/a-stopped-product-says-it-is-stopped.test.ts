@@ -10,9 +10,10 @@ describe("منتج موقوف", () => {
   it("بيتقري من غير فلتر active، وردّه بيقول إنه مش متاح", () => {
     // القراية الأولى للمنتج نفسه (اللي بتحدد الصفحة) مالهاش فلتر active؛ باقي القرايات (المنتجات
     // المقترحة) بتفضل على الشغّال بس.
-    const at = page.indexOf("const product = await sb");
+    // القراية بقت على دالة واحدة (`readProduct`) بتستخدمها القراية الواسعة والضيقة.
+    const at = page.indexOf("const readProduct =");
     expect(at).toBeGreaterThan(-1);
-    const read = page.slice(at, page.indexOf(".maybeSingle();", at));
+    const read = page.slice(at, page.indexOf("const wideProduct", at));
     expect(read).not.toContain('.eq("active", true)');
     expect(page).toContain("المنتج مش متاح حاليًا");
     expect(page).toMatch(/if \(row\.active === false\) \{/);

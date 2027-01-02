@@ -41,8 +41,12 @@ describe("المنتج الممسوح", () => {
 
   it("المتجر بيرفض صفحة المنتج الممسوح", () => {
     const page = readFileSync(join(root, "app/s/[slug]/p/[id]/page.tsx"), "utf8");
-    const product = page.slice(page.indexOf("const product = await sb"));
-    expect(product).toContain('.is("deleted_at", null)');
+    // القراية بقت على دالتين (واسعة + ضيقة) عشان نسخ الصور؛ الشرط نفسه في `readProduct`.
+    const reader = page.slice(page.indexOf("const readProduct ="), page.indexOf("const wideProduct"));
+    expect(reader).toContain('.is("deleted_at", null)');
+    // والاستعلامين بيمشوا من نفس الدالة — يعني الشرط مش بيتكرر وينسى في واحدة.
+    expect(page).toContain("readProduct(`${PRODUCT_COLUMNS},image_800_url,image_390_url`).maybeSingle()");
+    expect(page).toContain("readProduct(PRODUCT_COLUMNS).maybeSingle()");
     // …and the not-found path is the same one a switched-off product takes.
     expect(page).toContain("notFound()");
   });

@@ -36,6 +36,14 @@ export function DeptBar({ slug, depts, theme }: { slug: string; depts: Dept[]; t
           }
         }
       `}</style>
+      <div className="st-deptbar-in">
+        {shown.map((dept) => (
+          <Link key={dept.name} href={storePath(slug, `collection/${encodeURIComponent(dept.name)}`)}>
+            {dept.name}
+            <span className="st-dept-count">{dept.count}</span>
+          </Link>
+        ))}
+      </div>
       {/* ست سطور: الشريط بيسحب، والكلاس بيتشال لما ميبقاش فيه حاجة مخفية — إشارة صادقة مش زينة دايمة. */}
       <script
         dangerouslySetInnerHTML={{
@@ -47,14 +55,6 @@ export function DeptBar({ slug, depts, theme }: { slug: string; depts: Dept[]; t
             "el.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);upd();})(bars[i]);}})();",
         }}
       />
-      <div className="st-deptbar-in">
-        {shown.map((dept) => (
-          <Link key={dept.name} href={storePath(slug, `collection/${encodeURIComponent(dept.name)}`)}>
-            {dept.name}
-            <span className="st-dept-count">{dept.count}</span>
-          </Link>
-        ))}
-      </div>
     </nav>
   );
 }

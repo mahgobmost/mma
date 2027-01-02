@@ -135,3 +135,6 @@ exception لو الجداول موجودة — يعني **مستحيل يتنف�
 `0407`–`0407` **فجوة معلنة**: الرقم ده كان لـ`0407_drop_legacy_for_all_policies`، والملف مالنزلش — السياسات القديمة `*_all` بتتغطى في `0409_drop_legacy_for_all` بعد مسح `pg_policies` بالأسماء الفعلية. الملف المرجعي للفجوة: `0408_mfa_session_from_jwt.sql`.
 
 `0409`–`0409` **فجوة معلنة**: الرقم ده لـ`0409_drop_legacy_for_all` (إسقاط سياسات `for all` القديمة بالأسماء الفعلية من `pg_policies`)، والملف لسه عند وكيل القاعدة. الملف المرجعي للفجوة: `0410_cart_mark_recovered.sql`.
+
+`0420`–`0420` **فجوة معلنة**: الرقم ده كان لـ`0420_workspace_members_include_deleted_users` (left join في `workspace_members`)، واتشال بعد القياس: «٥ صفوف · ٣ أعضاء» كان صح لأن الاتنين `deleted_at` مش null — يعني مفيش عيب يتصلح. الملف المرجعي للفجوة: `0421_error_events_user_ref_is_the_caller.sql`.
+
