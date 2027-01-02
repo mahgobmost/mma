@@ -17,7 +17,10 @@
 --
 -- **اللي مابيتغيّرش:** إعادة المخزون تفضل جوه `store_return_set_status` (لو اتشالت من هناك، المخزون مش هيرجع)،
 -- والدالة دي مابتلمسش `payment_status` — الفلوس ليها مسارها، و`refunded` من غير `received` مسموح.
-create or replace function public.order_mark_returned(p_return uuid)
+-- **اسم الباراميتر `p_order` بالاسم القديم عن قصد:** الحي اتنفّذ عليه نسخة قديمة بنفس التوقيع
+-- `(uuid)` وبنفس الاسم، و`create or replace` بالاسم نفسه = استبدال سلس بصفر نافذة كسر. الاسم لسه
+-- بيقول «الأوردر»، لكن اللي بياخده بقى **رقم المرتجع** — والدالة بتجيب الأوردر منه بنفسها.
+create or replace function public.order_mark_returned(p_order uuid)
 returns table (return_status text, order_status text, order_returned_at timestamptz, all_back boolean)
 language plpgsql
 security definer
@@ -31,13 +34,13 @@ declare
   v_lines     integer;
   v_missing   integer;
 begin
-  if p_return is null then
+  if p_order is null then
     raise exception 'order_mark_returned: رقم المرتجع مطلوب' using errcode = '22023';
   end if;
 
   select r.order_id, r.status, r.workspace_id into v_order, v_status, v_workspace
     from public.store_returns r
-   where r.id = p_return;
+   where r.id = p_order;
 
   if v_order is null then
     raise exception 'return_not_found: مفيش مرتجع بالرقم ده' using errcode = 'P0002';
@@ -60,7 +63,7 @@ begin
   -- بضاعة رجعت فعلًا في المرتجع ده؟ مرتجع بلا بنود مابيكتبش تاريخ رجوع.
   select count(*) into v_items
     from public.store_return_items ri
-   where ri.return_id = p_return
+   where ri.return_id = p_order
      and ri.quantity > 0;
 
   if v_items > 0 then
