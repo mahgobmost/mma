@@ -12,12 +12,12 @@ import { Badge, Banner, Button, Card, EmptyState, ErrorLine, Input, PageHeader, 
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { stockLevels } from "./levels";
-import { readAllRows } from "@/lib/inventory/read-all";
+import { readAllCursorRows } from "@/lib/db/cursor";
 import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { useTeamRole } from "@/lib/auth/role";
 
 type ProductRow = { id: string; name: string; stock: number | null; low_stock_at: number | null; active: boolean };
-type VariantRow = { id: string; product_id: string; label: string; stock: number | null };
+type VariantRow = { id: string; product_id: string; label: string; stock: number | null; position?: number | null };
 type MoveRow = { id: string; variant_id: string | null; delta: number; reason: string; created_at: string };
 
 
@@ -69,19 +69,37 @@ export default function InventoryPage() {
     }
     const [p, v, m] = await Promise.all([
       // بموجة: صفحة واحدة ورا التانية = رحلة كاملة للقاعدة لكل صفحة، والشاشة كانت بتاخد ١١.٥ ثانية.
-      readAllRows<ProductRow>(
-        (from, to) =>
-          sb.from("store_products").select("id,name,stock,low_stock_at,active").is("deleted_at", null).eq("workspace_id", ws).order("name").range(from, to),
-        1000,
-        100,
-        4,
-      ),
-      readAllRows<VariantRow>(
-        (from, to) => sb.from("store_variants").select("id,product_id,label,stock").eq("workspace_id", ws).order("position").range(from, to),
-        1000,
-        100,
-        4,
-      ),
+      // وبمفتاح: `range(from, to)` كان بيعدّي الصفوف اللي قبله، فمنتج بيتزوّد أو بيتشال وسط القراية
+      // بيخلي منتج يتكرر ومنتج يضيع — والمخزون اللي بيتحسب على قايمة ناقصة بيبقى رقم غلط على شاشة فلوس.
+      readAllCursorRows<ProductRow>({
+        column: "name",
+        direction: "asc",
+        pageSize: 1000,
+        maxPages: 100,
+        fetch: (after, take) => {
+          let page = sb
+            .from("store_products")
+            .select("id,name,stock,low_stock_at,active")
+            .is("deleted_at", null)
+            .eq("workspace_id", ws)
+            .order("name")
+            .order("id");
+          if (after) page = page.or(after);
+          return page.limit(take);
+        },
+      }),
+      readAllCursorRows<VariantRow>({
+        // الخيارات بمفتاح الـ`id`: `position` مش فريد وبيقبل الفراغ، والتعادل عليه بيسيب صفوف برّه.
+        column: "id",
+        direction: "asc",
+        pageSize: 1000,
+        maxPages: 100,
+        fetch: (after, take) => {
+          let page = sb.from("store_variants").select("id,product_id,label,stock,position").eq("workspace_id", ws).order("id");
+          if (after) page = page.or(after);
+          return page.limit(take);
+        },
+      }),
       sb.from("stock_movements").select("id,variant_id,delta,reason,created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(60),
     ]);
     const failed = p.error ?? v.error ?? m.error?.message;
@@ -91,7 +109,13 @@ export default function InventoryPage() {
       return;
     }
     setProducts(p.rows);
-    setVariants(v.rows);
+    // الخيارات اتقرت بمفتاح الـ`id` (فريد)، فالترتيب اللي الشاشة كانت بتشوفه (`position`) بيتعمل هنا
+    // — نفس الترتيب اللي كان بيجي من القاعدة، بس من غير ما الترقيم يعتمد على عمود مش فريد.
+    const ordered = [...v.rows].sort((left, right) => {
+      const byPosition = (left.position ?? Number.MAX_SAFE_INTEGER) - (right.position ?? Number.MAX_SAFE_INTEGER);
+      return byPosition !== 0 ? byPosition : left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+    });
+    setVariants(ordered);
     setMoves((m.data ?? []) as MoveRow[]);
     setPartial(!p.complete || !v.complete);
     setState("ready");

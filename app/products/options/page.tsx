@@ -16,16 +16,20 @@ import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Ske
 import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
+import { readAllCursorRows } from "@/lib/db/cursor";
 
 type Product = { id: string; name: string; active: boolean | null; price: number | null; stock: number | null };
 import { costMap, costOf } from "@/lib/products/cost";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 
 type Variant = { id: string; product_id: string; label: string; price: number | null; stock: number | null; cost: number | null };
+/** الخيار زي ما هو في القاعدة — التكلفة بتتحسب بعد القراية من `product_costs`. */
+type RawVariant = { id: string; product_id: string; label: string; price: number | null; stock: number | null; position?: number | null };
 
 const PRODUCT_PAGE = 1000;
 const VARIANT_PAGE = 1000;
-const MAX_PAGES = 5;
+// سقف الحماية: ١٠٠ صفحة × ١٠٠٠ صف. اللي بيوقفه بيقول إنه وقف — مش بيقص بصمت.
+const MAX_PAGES = 100;
 
 function OptionsView() {
   const router = useRouter();
@@ -54,33 +58,50 @@ function OptionsView() {
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const readProducts: Product[] = [];
-    const readVariants: Variant[] = [];
-    let hitCap = false;
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const read = await sb.from("store_products").select("id,name,active,price,stock").is("deleted_at", null).order("name").range(page * PRODUCT_PAGE, page * PRODUCT_PAGE + PRODUCT_PAGE - 1);
-      if (read.error) {
-        setError(humanError(read.error));
-        setState("error");
-        return;
-      }
-      const batch = (read.data ?? []) as Product[];
-      readProducts.push(...batch);
-      if (batch.length < PRODUCT_PAGE) break;
-      if (page === MAX_PAGES - 1) hitCap = true;
+    // قراية كاملة بمفتاح، مش بمشي `range(page * 1000)`: المفتاح بيبدأ من آخر صف اتقرا، فمنتج بيتزوّد
+    // وسط القراية مايزحّش الصفحات — والكتالوج ده هو اللي بيتحسب عليه الخيارات والتكلفة.
+    const productRead = await readAllCursorRows<Product>({
+      column: "name",
+      direction: "asc",
+      pageSize: PRODUCT_PAGE,
+      maxPages: MAX_PAGES,
+      fetch: (after, take) => {
+        let query = sb.from("store_products").select("id,name,active,price,stock").is("deleted_at", null).order("name").order("id");
+        if (after) query = query.or(after);
+        return query.limit(take);
+      },
+    });
+    if (productRead.error) {
+      setError(humanError({ message: productRead.error }));
+      setState("error");
+      return;
     }
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const read = await sb.from("store_variants").select("id,product_id,label,price,stock").order("position").range(page * VARIANT_PAGE, page * VARIANT_PAGE + VARIANT_PAGE - 1);
-      if (read.error) {
-        setError(humanError(read.error));
-        setState("error");
-        return;
-      }
-      const batch = (read.data ?? []) as Variant[];
-      readVariants.push(...batch);
-      if (batch.length < VARIANT_PAGE) break;
-      if (page === MAX_PAGES - 1) hitCap = true;
+    const variantRead = await readAllCursorRows<RawVariant>({
+      // `position` مش فريد وبيقبل الفراغ؛ المفتاح على الـ`id`، والترتيب اللي الشاشة عايزاه تحت.
+      column: "id",
+      direction: "asc",
+      pageSize: VARIANT_PAGE,
+      maxPages: MAX_PAGES,
+      fetch: (after, take) => {
+        let query = sb.from("store_variants").select("id,product_id,label,price,stock,position").order("id");
+        if (after) query = query.or(after);
+        return query.limit(take);
+      },
+    });
+    if (variantRead.error) {
+      setError(humanError({ message: variantRead.error }));
+      setState("error");
+      return;
     }
+    const readProducts: Product[] = productRead.rows;
+    const readVariants: Variant[] = [...variantRead.rows]
+      .sort((left, right) => {
+        const byPosition = (left.position ?? Number.MAX_SAFE_INTEGER) - (right.position ?? Number.MAX_SAFE_INTEGER);
+        return byPosition !== 0 ? byPosition : left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+      })
+      .map((row) => ({ ...row, cost: null as number | null }));
+    // السقف لسه موجود كحماية من حلقة مالهاش آخر، بس بقى ١٠٠ ألف صف — واللي بيوقفه بيقول إنه وقف.
+    const hitCap = !productRead.complete || !variantRead.complete;
     // التكلفة بقت في `product_costs`، والعمود القديم هو الاحتياطي. الشاشة كانت بتقرا العمود بس، فأول
     // ما يتوقف عن التحديث كل خيار هيقول «مفيش» — على شاشة فلوس.
     // المساحة من نفس دالة الشاشات — مش من صف منتج (الصف هنا مالوش `workspace_id` في القايمة).
@@ -195,7 +216,7 @@ function OptionsView() {
 
         {state === "error" ? <Banner tone="error" title="قراية الاختيارات فشلت">{error}</Banner> : null}
         {costSaved ? <Banner tone="success" title="التكلفة اتحفظت" onClose={() => setCostSaved(null)}>{costSaved}</Banner> : null}
-        {capped ? <Banner sticky tone="warning" title="الشاشة مش كاملة">الكتالوج أكبر من اللي الشاشة بتقراه في مرة واحدة — الفلتر بيشتغل على اللي اتقرا بس.</Banner> : null}
+        {capped ? <Banner sticky tone="warning" title="الشاشة مش كاملة">الكتالوج أكبر من اللي الشاشة بتقراه في مرة واحدة — الفلتر بيشتغل على اللي اتقرا بس. ضيّق الفلتر عشان تشوف الباقي.</Banner> : null}
 
         {state === "loading" ? (
           <Card title="بنقرا">

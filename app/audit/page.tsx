@@ -7,6 +7,7 @@ import { Badge, Banner, Button, Card, EmptyState, PageHeader, Table } from "@/co
 import { toArabicDigits } from "@/lib/text/digits";
 import { humanError } from "@/lib/ui/error-text";
 import { actionLabel, changedKeys, fieldLabel, readableValue } from "@/lib/audit/labels";
+import { decodeCursor, encodeCursor, readCursorPage, type Cursor } from "@/lib/db/cursor";
 import { egp } from "@/lib/store/money";
 
 type AuditRow = {
@@ -106,47 +107,66 @@ function Audit() {
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
 
-  // Pages, not «آخر ١٠٠». The screen said «١٠٠ سطر · آخر ١٠٠» over a log that only grows: the merchant
-  // could not reach anything older, and the number on the badge was the page size, not the log.
-  // `range` is the read: one page of rows per request, and the count comes back with it, so nothing here
-  // ever asks the database for ten thousand rows in one answer.
+  // صفحة بمفتاح، مش برقم. السجل ده **بيكبر**: أي سطر بيتكتب وسط القراية بيزحّ `range(page * 50)` كله،
+  // فيطلع سطر مرتين ويغيب سطر — وده اللي بيخلّي «راجع مين غيّر إيه» غلط من غير ما حد يشك.
+  // المفتاح هو `(at, id)`: الترتيب فريد، فالصفحة الجاية بتبدأ من آخر سطر اتقرا بالحرف.
   const PAGE = 50;
-  // The page lives in the URL, so «هات لي الصفحة ٣» is a link someone can send. The screen used to keep it
-  // in state only, and `?page=2` opened page one without a word.
-  const [page, setPage] = useState(0);
+  const [cursor, setCursor] = useState<Cursor | null>(null);
+  // كل مفتاح مرّ عليه القارئ، عشان «الصفحة اللي فاتت» ترجع لنفس المكان بدل ما تحسب رقم.
+  const [trail, setTrail] = useState<Array<Cursor | null>>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<Cursor | null>(null);
   // Read once from the address bar. `useSearchParams` would need a Suspense boundary around the page just to
-  // know which page to open, and this screen has nothing to stream.
+  // know where to start, and this screen has nothing to stream.
   useEffect(() => {
-    const asked = Number(new URLSearchParams(window.location.search).get("page") ?? "1");
-    if (Number.isInteger(asked) && asked >= 1) setPage(asked - 1);
+    const after = decodeCursor(new URLSearchParams(window.location.search).get("after"));
+    if (after) setCursor(after);
   }, []);
-  const [total, setTotal] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const from = page * PAGE;
-    const { data, error, count } = await supabase()
-      .from("audit_log")
-      .select("id,action,entity,entity_id,before,after,at", { count: "exact" })
-      .order("at", { ascending: false })
-      .range(from, from + PAGE - 1);
-    if (error) setError(humanError(error));
+    const read = await readCursorPage<AuditRow>({
+      column: "at",
+      direction: "desc",
+      cursor,
+      limit: PAGE,
+      fetch: (after, limit) => {
+        let query = supabase()
+          .from("audit_log")
+          .select("id,action,entity,entity_id,before,after,at")
+          // الترتيب اللي المفتاح بيفترضه: العمود، والتعادل بالـ`id`.
+          .order("at", { ascending: false })
+          .order("id", { ascending: false });
+        if (after) query = query.or(after);
+        return query.limit(limit);
+      },
+    });
+    if (read.error) setError(humanError({ message: read.error }));
     else setError(null);
-    setRows((data ?? []) as AuditRow[]);
-    if (typeof count === "number") setTotal(count);
+    setRows(read.rows);
+    setHasMore(read.hasMore);
+    setNextCursor(read.nextCursor);
     setLoading(false);
-  }, [page]);
+  }, [cursor]);
 
   useEffect(() => { load(); }, [load]);
-  const pages = total === null ? null : Math.max(1, Math.ceil(total / PAGE));
 
-  // Every move writes the page into the address bar: page one has no `?page`, so the plain link stays clean.
-  const goToPage = (next: number) => {
-    const target = Math.max(0, pages === null ? next : Math.min(next, pages - 1));
-    setPage(target);
-    // The address bar carries the page so the link can be sent; `replaceState` keeps the back button on the
-    // screen the person came from instead of walking through every page they turned.
-    window.history.replaceState(null, "", target === 0 ? window.location.pathname : `?page=${target + 1}`);
+  // المفتاح في اللينك: «كمّل من هنا» حاجة تتبعت لحد. `replaceState` بيسيب زرار الرجوع على الشاشة اللي
+  // الشخص جم منها بدل ما يمشي على كل صفحة قلبها.
+  useEffect(() => {
+    const encoded = encodeCursor(cursor);
+    window.history.replaceState(null, "", encoded ? `?after=${encoded}` : window.location.pathname);
+  }, [cursor]);
+
+  const goNext = () => {
+    if (!nextCursor) return;
+    setTrail((current) => [...current, cursor]);
+    setCursor(nextCursor);
+  };
+  const goPrev = () => {
+    if (!trail.length) return;
+    setCursor(trail[trail.length - 1] ?? null);
+    setTrail((current) => current.slice(0, -1));
   };
 
   const opened = rows.find((row) => row.id === openId) ?? null;
@@ -161,21 +181,23 @@ function Audit() {
         actions={
           <>
             <Badge tone="neutral">
-              {total === null
-                ? `${toArabicDigits(String(rows.length))} سطر في الصفحة`
-                : `${toArabicDigits(String(total))} سطر · صفحة ${toArabicDigits(String(page + 1))} من ${toArabicDigits(String(pages ?? 1))}`}
+              {/* العدّ الكلي مش معروض: السجل بيكبر، والعدّ استعلام تاني على كل الفلاتر عشان رقم حد
+                  بيبصّله مرة. اللي بيتقال: قد إيه في الصفحة دي، وفي أقدم ولا خلص. */}
+              {loading
+                ? "بيتحمّل…"
+                : `${toArabicDigits(String(rows.length))} سطر · ${hasMore ? "في الأقدم" : "آخر السجل"}`}
             </Badge>
             <Button kind="secondary" onClick={() => void load()} loading={loading}>حدّث</Button>
             {/* «الأحدث/الأقدم» read as a sort order, not as a way to move — a live check read them as
                 ordering and never pressed them. These say what they do: turn the page. */}
-            <Button kind="secondary" size="sm" disabled={loading || page === 0} onClick={() => goToPage(page - 1)}>
+            <Button kind="secondary" size="sm" disabled={loading || !trail.length} onClick={goPrev}>
               الصفحة اللي فاتت
             </Button>
             <Button
               kind="secondary"
               size="sm"
-              disabled={loading || pages === null || page + 1 >= pages}
-              onClick={() => goToPage(page + 1)}
+              disabled={loading || !hasMore}
+              onClick={goNext}
             >
               الصفحة اللي جاية
             </Button>

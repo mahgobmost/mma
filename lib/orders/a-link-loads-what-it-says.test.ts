@@ -18,8 +18,9 @@ describe("اللينك المفلتر بيحمّل اللي هو بيقوله", 
     expect(/if \(mine !== loadSeq\.current\) return;/.test(page)).toBe(true);
   });
 
-  it("الـURL بيتقري فعلًا عند الفتح — التاب والبحث والفلاتر والصفحة", () => {
-    for (const param of ['p.get("q")', 'p.get("tab")', 'p.get("status")', 'p.get("payment")', 'p.get("from")', 'p.get("to")', 'p.get("page")']) {
+  it("الـURL بيتقري فعلًا عند الفتح — التاب والبحث والفلاتر والكورسور", () => {
+    // الصفحة بقت كورسور: اللينك بيحمل `after` مش `page`، ومفيش أي حاجة بتكتب `page=` تاني.
+    for (const param of ['p.get("q")', 'p.get("tab")', 'p.get("status")', 'p.get("payment")', 'p.get("from")', 'p.get("to")', 'p.get("after")']) {
       expect({ param, read: page.includes(param) }).toEqual({ param, read: true });
     }
   });

@@ -62,8 +62,12 @@ describe("قراية الدفاتر بموجة", () => {
     expect(route).toMatch(/readAllRows<Move>/);
     expect(route).not.toMatch(/for \(let page = 0; page < MAX_PAGES/);
     const screen = source("app/inventory/page.tsx");
-    const waves = screen.match(/readAllRows<[A-Za-z]+>\([\s\S]{0,400}?1000,\s*100,\s*4,/g) ?? [];
-    expect(waves.length).toBe(2);
+    // الشاشة بقت بتقرا **بمفتاح** (`readAllCursorRows`) بدل الإزاحة: نفس القراية المتوازية، بلا
+    // تخطّي صفوف. الحارس بيسأل عن السلوك — تلات قرايات في موجة واحدة، كل واحدة بسقف صفحات — مش عن
+    // اسم دالة قديمة.
+    const waves = screen.match(/readAllCursorRows<[A-Za-z]+>\(\{[\s\S]{0,400}?maxPages:/g) ?? [];
+    expect(waves.length).toBeGreaterThanOrEqual(2);
+    expect(screen).toMatch(/const \[p, v, m\] = await Promise\.all\(\[/);
   });
 
   it("readAllRows بيحفظ ترتيب الصفحات", () => {

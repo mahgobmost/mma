@@ -7,8 +7,10 @@
 //
 // Every number on the row is the row's own. A field the order never recorded prints «مش متسجل» —
 // never a zero dressed as data. The paging, the tab filter and the search run in the database
-// (`orders_page`), so the total in the pager is the real total and not the length of what loaded.
+// (`orders_page_cursor`), and the pager carries a key — the last order read — not an offset: an order
+// created while the desk is reading must not shift a row onto the next page twice, or off it entirely.
 import { changeReport, changedFrom } from "@/lib/ui/change-report";
+import { cursorFromRow, decodeCursor, encodeCursor, type Cursor } from "@/lib/db/cursor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -113,12 +115,21 @@ function initial(name: string): string {
 
 function OrdersDesk() {
   const [rows, setRows] = useState<OrderRow[]>([]);
-  // `null` = مفيش عدّ: الشاشة في حالة خطأ أو في أول تحميل. الصفر عدّ حقيقي، والاتنين مش حاجة واحدة.
-  const [total, setTotal] = useState<number | null>(null);
   /** عدد الأوردرات المؤرشفة في نفس المتجر — بيتقال جنب العدّاد عشان «15 من 15» مايبقاش قص صامت. */
   const [archivedTotal, setArchivedTotal] = useState<number | null>(null);
   const [tab, setTab] = useState("all");
-  const [page, setPage] = useState(0);
+  // المفتاح بدل رقم الصفحة: `p_offset` كان بيقول للقاعدة «عدّي كل اللي قبله»، فأي أوردر جديد بيتعمل
+  // وسط الترقيم بيزحّ الصفحة — أوردر بيظهر مرتين وأوردر بيغيب، والتاجر بيبصّ على قايمة ناقصة وهو فاكرها
+  // كل أوردراته. المفتاح هو `(created_at, id)`: الصفحة الجاية بتبدأ من آخر أوردر اتقرا بالحرف.
+  const [cursor, setCursor] = useState<Cursor | null>(null);
+  // كل مفتاح مرّ عليه الديسك، عشان «الصفحة اللي فاتت» ترجع لنفس المكان بدل ما تحسب رقم.
+  const [trail, setTrail] = useState<Array<Cursor | null>>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<Cursor | null>(null);
+  const resetPaging = useCallback(() => {
+    setCursor(null);
+    setTrail([]);
+  }, []);
   // Newest first is what the desk opens on; the date column flips it, the way the reference's does.
   const [sort, setSort] = useState<"desc" | "asc">("desc");
   const [search, setSearch] = useState("");
@@ -182,18 +193,19 @@ function OrdersDesk() {
       if (!roleWorkspace) {
         setError("مفيش مساحة عمل مرتبطة بحسابك — اتأكد من العضوية وارجع.");
         setRows([]);
-        setTotal(null);
         return;
       }
       const { supabase } = await import("@/lib/supabase");
-      const { data, error: readError } = await supabase().rpc("orders_page", {
+      const { data, error: readError } = await supabase().rpc("orders_page_cursor", {
         // «المؤرشف» مش تاب في القاعدة: التاب في القاعدة بيصفّي بالحالة، و`archived` مش حالة —
         // فبعتُه كان بيرجّع صفر صفوف على حساب عنده مؤرشفين. المؤرشف بيتحدد بالبارامتر `p_archived`،
         // والتاب بيروح `all` عشان صفّاية الحالة ماتقتلش النتيجة.
         p_tab: tab === "archived" ? "all" : tab,
         p_search: search.trim(),
         p_limit: PAGE_SIZE,
-        p_offset: page * PAGE_SIZE,
+        // بدل `p_offset`: آخر أوردر اتقرا. أول صفحة = من غير مفتاح.
+        p_after_created_at: cursor ? cursor.key : null,
+        p_after_id: cursor ? cursor.id : null,
         p_sort: sort,
         p_status: filters.status || null,
         p_payment: filters.payment || null,
@@ -215,11 +227,10 @@ function OrdersDesk() {
         const detail = String(readError.message ?? "").trim();
         setError(`${humanError(readError)}${code ? ` (${code})` : ""}${detail ? ` — ${detail}` : ""}`);
         setRows([]);
-        setTotal(null);
         return;
       }
       if (mine !== loadSeq.current) return;
-      const body = (data ?? {}) as { total?: number; rows?: OrderRow[] };
+      const body = (data ?? {}) as { has_more?: boolean; rows?: OrderRow[] };
       // الأرشيف مش ضايع: تاب «المؤرشف» بيقراه، والعدّاد هنا بيقول كام واحد فيه. من غير الرقم ده، تاجر
       // شايف «15 من 15» وعنده 64 أوردر بيفتكر إن النظام ضيّع 49.
       if (tab !== "archived") {
@@ -232,7 +243,9 @@ function OrdersDesk() {
       setError("");
       const pageRows = body.rows ?? [];
       setRows(pageRows);
-      setTotal(typeof body.total === "number" ? body.total : null);
+      setHasMore(Boolean(body.has_more));
+      const lastRow = pageRows[pageRows.length - 1];
+      setNextCursor(body.has_more && lastRow ? cursorFromRow(lastRow as unknown as Record<string, unknown>, "created_at") : null);
       if (pageRows.length) {
         const readRefunds = await supabase().from("store_returns").select("order_id,amount,status").eq("status", "refunded").in("order_id", pageRows.map((row) => row.id));
         const map = new Map<string, number>();
@@ -253,7 +266,7 @@ function OrdersDesk() {
     } finally {
       if (mine === loadSeq.current) setLoading(false);
     }
-  }, [tab, search, page, sort, filters, roleWorkspace, wsReady]);
+  }, [tab, search, cursor, sort, filters, roleWorkspace, wsReady]);
 
   // The link is read before the first read of the list. Loading first and correcting after is two
   // requests where one will do, and the older one can land last — the table then shows every order under
@@ -281,8 +294,8 @@ function OrdersDesk() {
       setFilters(nextFilters);
       setDraft(nextFilters);
     }
-    const at = Number(p.get("page"));
-    if (Number.isFinite(at) && at > 0) setPage(Math.floor(at));
+    const after = decodeCursor(p.get("after"));
+    if (after) setCursor(after);
     setUrlRead(true);
   }, []);
 
@@ -296,10 +309,11 @@ function OrdersDesk() {
     if (filters.payment) p.set("payment", filters.payment);
     if (filters.from) p.set("from", filters.from);
     if (filters.to) p.set("to", filters.to);
-    if (page > 0) p.set("page", String(page));
+    const encoded = encodeCursor(cursor);
+    if (encoded) p.set("after", encoded);
     const next = p.toString();
     window.history.replaceState(null, "", next ? `/orders/?${next}` : "/orders/");
-  }, [tab, search, sort, filters, page, urlRead]);
+  }, [tab, search, sort, filters, cursor, urlRead]);
 
   // A desk taking a phone call types a number and expects the list to move. Waiting for Enter lost
   // those keystrokes: nothing happened, so the search looked broken. Now the box filters as it is
@@ -308,7 +322,7 @@ function OrdersDesk() {
     const typed = searchDraft.trim();
     const timer = setTimeout(() => {
       setSearch(typed);
-      setPage(0);
+      resetPaging();
     }, 350);
     return () => clearTimeout(timer);
   }, [searchDraft]);
@@ -316,11 +330,19 @@ function OrdersDesk() {
   // A row that leaves the page cannot stay ticked: the bulk bar acts on what is on screen.
   useEffect(() => {
     setPicked(new Set());
-  }, [tab, page, search, sort, filters]);
+  }, [tab, cursor, search, sort, filters]);
 
-  const pages = total === null ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const firstShown = total === null || total === 0 ? 0 : page * PAGE_SIZE + 1;
-  const lastShown = total === null ? 0 : Math.min(total, (page + 1) * PAGE_SIZE);
+  const goNext = () => {
+    if (!nextCursor) return;
+    setTrail((current) => [...current, cursor]);
+    setCursor(nextCursor);
+  };
+  const goPrev = () => {
+    if (!trail.length) return;
+    // `noUncheckedIndexedAccess`: العنصر ممكن يكون مش موجود، والمخزون بيحتفظ بالـ`null` كأول صفحة.
+    setCursor(trail[trail.length - 1] ?? null);
+    setTrail((current) => current.slice(0, -1));
+  };
   const allPicked = rows.length > 0 && rows.every((row) => picked.has(row.id));
   /* A column every row on this page leaves empty says nothing, so it goes: the desk gets a quieter
      table instead of two columns of the same word. */
@@ -614,7 +636,7 @@ function OrdersDesk() {
               className={`eo-tab${tab === item.id ? " is-on" : ""}`}
               onClick={() => {
                 setTab(item.id);
-                setPage(0);
+                resetPaging();
                 setMenu(null);
               }}
             >
@@ -644,7 +666,7 @@ function OrdersDesk() {
                     className={`eo-pop-item${tab === item.id ? " is-on" : ""}`}
                     onClick={() => {
                       setTab(item.id);
-                      setPage(0);
+                      resetPaging();
                       setMenu(null);
                     }}
                   >
@@ -677,7 +699,7 @@ function OrdersDesk() {
                     className={`eo-pop-item${tab === item.id ? " is-on" : ""}`}
                     onClick={() => {
                       setTab(item.id);
-                      setPage(0);
+                      resetPaging();
                       setMenu(null);
                     }}
                   >
@@ -706,7 +728,7 @@ function OrdersDesk() {
                 if (event.key === "Escape") {
                   setSearchDraft("");
                   setSearch("");
-                  setPage(0);
+                  resetPaging();
                 }
               }}
             />
@@ -718,7 +740,7 @@ function OrdersDesk() {
                 onClick={() => {
                   setSearchDraft("");
                   setSearch("");
-                  setPage(0);
+                  resetPaging();
                 }}
               >
                 ✕
@@ -814,7 +836,7 @@ function OrdersDesk() {
                       from: from ? formatDayInput(from) : "",
                       to: to ? formatDayInput(to) : "",
                     });
-                    setPage(0);
+                    resetPaging();
                     setMenu(null);
                   }}
                 >
@@ -828,7 +850,7 @@ function OrdersDesk() {
                     setDraft(empty);
                     setFilters(empty);
                     setBadDays({ message: "", field: "" });
-                    setPage(0);
+                    resetPaging();
                     setMenu(null);
                   }}
                 >
@@ -839,7 +861,7 @@ function OrdersDesk() {
           )}
 
           {search && (
-            <button type="button" className="eo-chip-on" onClick={() => { setSearch(""); setSearchDraft(""); setPage(0); }}>
+            <button type="button" className="eo-chip-on" onClick={() => { setSearch(""); setSearchDraft(""); resetPaging(); }}>
               «{search}» ✕
             </button>
           )}
@@ -847,7 +869,7 @@ function OrdersDesk() {
             <button
               type="button"
               className="eo-chip-on"
-              onClick={() => { const next = { ...filters, status: "" }; setFilters(next); setDraft(next); setPage(0); }}
+              onClick={() => { const next = { ...filters, status: "" }; setFilters(next); setDraft(next); resetPaging(); }}
             >
               {orderStateOf(filters.status).label} ✕
             </button>
@@ -856,7 +878,7 @@ function OrdersDesk() {
             <button
               type="button"
               className="eo-chip-on"
-              onClick={() => { const next = { ...filters, payment: "" }; setFilters(next); setDraft(next); setPage(0); }}
+              onClick={() => { const next = { ...filters, payment: "" }; setFilters(next); setDraft(next); resetPaging(); }}
             >
               {paymentStateOf(filters.payment).label} ✕
             </button>
@@ -865,7 +887,7 @@ function OrdersDesk() {
             <button
               type="button"
               className="eo-chip-on"
-              onClick={() => { const next = { ...filters, from: "", to: "" }; setFilters(next); setDraft(next); setPage(0); }}
+              onClick={() => { const next = { ...filters, from: "", to: "" }; setFilters(next); setDraft(next); resetPaging(); }}
             >
               {filters.from || "البداية"} ← {filters.to || "النهاية"} ✕
             </button>
@@ -994,7 +1016,7 @@ function OrdersDesk() {
                     className="eo-sort"
                     onClick={() => {
                       setSort(sort === "desc" ? "asc" : "desc");
-                      setPage(0);
+                      resetPaging();
                     }}
                     aria-label={sort === "desc" ? "رتّب من الأقدم للأحدث" : "رتّب من الأحدث للأقدم"}
                   >
@@ -1043,7 +1065,7 @@ function OrdersDesk() {
                               setFilters({ status: "", payment: "", from: "", to: "" });
                               setDraft({ status: "", payment: "", from: "", to: "" });
                               setTab("all");
-                              setPage(0);
+                              resetPaging();
                             }}
                           >
                             شيلي البحث والفلتر
@@ -1140,26 +1162,12 @@ function OrdersDesk() {
           <span className="eo-pager-text" data-pager-count>
             {/* وأنا بقرا، «0-0 من 0» مش حالة — دي قراية لسه ماتعملتش. الشاشة بتقول «بيحمّل» لحد ما
                 الرقم يوصل، بدل ما تقول للتاجر إن عنده صفر أوردر. */}
-            {loading ? "بيحمّل…" : total === null ? "العدّ مش متاح" : `${firstShown}-${lastShown} من ${total}`}
+            {loading ? "بيحمّل…" : `${rows.length} أوردر في الصفحة دي · ${hasMore ? "في الأقدم" : "آخر القايمة"}`}
             {!loading && tab !== "archived" && archivedTotal ? ` · ${archivedTotal.toLocaleString("en-US")} مؤرشف في تاب «المؤرشف»` : ""}
           </span>
           <div className="eo-pages">
-            <button type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>‹</button>
-            {pageWindow(page, pages).map((item, index) =>
-              item === null ? (
-                <span key={`gap-${index}`} className="eo-gap">…</span>
-              ) : (
-                <button
-                  key={item}
-                  type="button"
-                  className={item === page ? "is-on" : ""}
-                  onClick={() => setPage(item)}
-                >
-                  {item + 1}
-                </button>
-              ),
-            )}
-            <button type="button" aria-label="الصفحة التالية" title="الصفحة التالية" disabled={page >= pages - 1} onClick={() => setPage((value) => Math.min(pages - 1, value + 1))}>›</button>
+            <button type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={loading || !trail.length} onClick={goPrev}>‹</button>
+            <button type="button" aria-label="الصفحة التالية" title="الصفحة التالية" disabled={loading || !hasMore} onClick={goNext}>›</button>
           </div>
         </div>
       </section>
@@ -1205,19 +1213,7 @@ function tint(hex: string): string {
   return `rgba(${r}, ${g}, ${b}, 0.1)`;
 }
 
-/** Five page buttons around the current one, with the gaps the pager shows as an ellipsis. */
-function pageWindow(current: number, count: number): (number | null)[] {
-  if (count <= 7) return Array.from({ length: count }, (_, index) => index);
-  const out: (number | null)[] = [0];
-  const start = Math.max(1, current - 1);
-  const end = Math.min(count - 2, current + 1);
-  if (start > 1) out.push(null);
-  for (let index = start; index <= end; index += 1) out.push(index);
-  if (end < count - 2) out.push(null);
-  out.push(count - 1);
-  return out;
-}
-
+/** المسافة بين زراير التنقل — الشكل القديم لشريط الصفحات، من غير أرقام. */
 export default function Page() {
   return (
     <AuthGuard>
@@ -1392,7 +1388,6 @@ const EO_CSS = `
 .eo-pages button { min-width: 30px; height: 30px; border: 1px solid transparent; background: transparent; border-radius: 8px; font-size: 12.5px; color: #303030; cursor: pointer; }
 .eo-pages button.is-on { background: #F1F4F8; font-weight: 600; }
 .eo-pages button:disabled { opacity: .4; cursor: not-allowed; }
-.eo-gap { color: #98A2B3; }
 .eo-print { display: none; }
 @media print {
   .eo-head, .eo-tabcard, .eo-pager, .eo-bulk, .eo-tablewrap { display: none !important; }
