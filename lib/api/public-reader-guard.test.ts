@@ -31,6 +31,10 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "app/api/store/cart/route.ts": "public storefront cart: same rule",
   "app/api/store/review/route.ts": "public storefront review: same rule",
   "app/api/store/track/route.ts": "public order tracking: slug -> landing page row -> workspace",
+  // بواب كلمة سر المتجر: الزائر مجهول بطبيعته، والمساحة بتيجي من صف الصفحة اللي الـslug بيسميه. القراية
+  // بخدمة الـreader (عشان RLS على كلاينت أنون كانت بترد «المتجر مش موجود» لمتجر واقف)، والكتابة بتحصل
+  // بكلاينت صاحب الجلسة نفسه (`callerClient`) فالصلاحية هي اللي بتحكم، مش المفتاح.
+  "app/api/storefront/password/route.ts": "store password gate: slug -> page row -> workspace, visitor is anonymous by definition; writes go through the caller's own client",
   "app/api/store/catalog/route.ts": "public cart catalogue: slug -> page row -> workspace, display columns only, 60/min",
   "app/api/storefront/maintenance/preview/route.ts": "maintenance key link: slug -> page row -> cookie, no tenant data returned",
   "app/l/[id]/route.ts": "public landing page by id or slug; serves published HTML only",
@@ -133,7 +137,11 @@ describe("the service key stays behind the workspace guard", () => {
   });
 
   it("a file that imports the guard actually calls it", () => {
-    const imported = files.filter((file) => IMPORTS_GUARD.test(file.text) && USES_PUBLIC_READER.test(file.text));
+    // الملفات المعلنة «عامة بطبيعتها» مستثناة: بتستورد حارس المساحة لأدوات تانية (`callerOf`,
+    // `canEditWorkspace`) مش لـ`ownsWorkspace` — الزائر فيها مجهول بطبيعته، والمساحة بتيجي من الصف.
+    const imported = files.filter(
+      (file) => IMPORTS_GUARD.test(file.text) && USES_PUBLIC_READER.test(file.text) && !(file.rel in PUBLIC_BY_DESIGN),
+    );
     expect(imported.length).toBeGreaterThan(0);
     const notCalled = imported.filter((file) => !CALLS_OWNS_WORKSPACE.test(file.text)).map((file) => file.rel);
     expect(notCalled).toEqual([]);

@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "@/lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { publicReader } from "@/lib/landing/public-reader";
 import { rateLimit } from "@/lib/gateway/route-limit";
 import { callerOf, canEditWorkspace } from "@/lib/api/workspace-guard";
 import { GATE_COOKIE, GATE_DAYS, checkPassword, gateCookieValue, gateSecret, makeGate, passwordProblem, readGate } from "@/lib/storefront/password-gate";
@@ -24,8 +25,18 @@ function fail(status: number, code: string, message: string) {
   return NextResponse.json({ ok: false, code, message }, { status });
 }
 
+// The shop is read through the storefront's own reader: a plain anonymous client is filtered by the
+// page's row policy and answers «المتجر مش موجود» for a shop that is standing there in front of you.
 function publicClient() {
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  return publicReader() as unknown as ReturnType<typeof createClient>;
+}
+
+/** A client that acts as the caller: writes land under their own role, and the policy decides. */
+function callerClient(token: string) {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
 }
 
 async function storeRow(slug: string) {
@@ -91,7 +102,13 @@ export async function POST(request: Request) {
   }
   const gate = action === "set" ? await makeGate(password) : null;
 
-  const sb = publicClient();
+  const token = (request.headers.get("authorization") ?? "").toLowerCase().startsWith("bearer ")
+    ? (request.headers.get("authorization") ?? "").slice(7).trim()
+    : "";
+  if (!token) return fail(401, "not_authenticated", "محتاج تسجيل دخول.");
+  // The write is the caller's own: an anonymous client has no role, and the policy would answer «no rows»
+  // for a merchant who is allowed to do this.
+  const sb = callerClient(token);
   const currentBody = (row.body ?? {}) as Record<string, unknown>;
   const options = { ...((currentBody.options ?? {}) as Record<string, unknown>) };
   // Only a request that said «clear» may remove the key. Nothing here deletes a value that was not asked
