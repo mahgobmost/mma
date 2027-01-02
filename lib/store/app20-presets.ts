@@ -9,12 +9,15 @@ export const APP20_PRESET_OVERRIDES: Record<
   string,
   { radius?: number; gutter?: number; hero?: string; fontDisplay?: string; grid?: { ratio?: string; min?: number } }
 > = {
+  // التوزيع ده مقاس: كل واحد من الستة بيطلع **شكل هيرو مختلف** عن التاني. قبل كده `flash-sale` و
+  // `tadafuq` كانوا الاتنين `stacked`، و`folio-editorial` و`playroom` كانوا الاتنين `mosaic` بلا صورة —
+  // يعني تاجر بيختار ثيمين ويطلعوا نفس الشكل بالحرف.
   "flash-sale": { hero: "stacked", grid: { ratio: "4 / 5", min: 220 } },
-  "cod-direct": { fontDisplay: '"Rubik", "IBM Plex Sans Arabic", system-ui, sans-serif', grid: { ratio: "16 / 9", min: 240 } },
-  "tadafuq": { gutter: 28, hero: "stacked" },
-  "clinic-clear": { grid: { ratio: "3 / 4", min: 240 } },
-  "folio-editorial": { grid: { ratio: "4 / 3", min: 300 } },
-  "playroom": { grid: { ratio: "3 / 4", min: 200 } },
+  "cod-direct": { hero: "band", fontDisplay: '"Rubik", "IBM Plex Sans Arabic", system-ui, sans-serif', grid: { ratio: "16 / 9", min: 240 } },
+  "tadafuq": { gutter: 28, hero: "split" },
+  "clinic-clear": { hero: "reverse", grid: { ratio: "3 / 4", min: 240 } },
+  "folio-editorial": { hero: "mosaic", grid: { ratio: "4 / 3", min: 300 } },
+  "playroom": { hero: "collage", grid: { ratio: "3 / 4", min: 200 } },
 };
 
 type Preset = { id: string; radius: number; gutter: number; hero: string; fontDisplay: string; grid: { ratio: string; min: number } };

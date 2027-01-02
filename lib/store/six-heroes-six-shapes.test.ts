@@ -87,6 +87,25 @@ describe("ست تركيبات", () => {
     expect(seen.size).toBe(HEROES.length);
   });
 
+  // الشرط اللي القياس الحي كشفه: متجر بصورة منتج واحدة كان بيطلع أشكال بلا صورة. الشكل لازم يرسم
+  // الصورة لو موجودة، والحارس بيقيس التلات حالات (صفر · واحدة · اتنين) — مش حالة واحدة.
+  it("بصورة واحدة وباتنين: كل شكل بيرسم الصورة اللي عنده، والستة لسه مختلفين", () => {
+    const one = [{ id: "p1", name: "منتج ١", image_url: "https://example.com/1.jpg", currency: "EGP" }];
+    const two = [...one, { id: "p2", name: "منتج ٢", image_url: "https://example.com/2.jpg", currency: "EGP" }];
+    for (const products of [one, two]) {
+      const label = products.length === 1 ? "صورة واحدة" : "صورتين";
+      const seen = new Map<string, string>();
+      for (const hero of HEROES) {
+        const html = render(hero, products);
+        expect(html, `${hero} (${label}): مفيش صورة والمتجر عنده صورة`).toContain("<img");
+        const key = shapeNoPhoto(html);
+        expect(seen.has(key), `${hero} (${label}): نفس شكل ${seen.get(key)}`).toBe(false);
+        seen.set(key, hero);
+      }
+      expect(seen.size, label).toBe(HEROES.length);
+    }
+  });
+
   it("كل شكل بيقول اسمه في الـDOM — عشان يُقاس على الحي", () => {
     for (const hero of HEROES) {
       const withPhotos = render(hero);

@@ -16,13 +16,20 @@ describe("ضبط الستة في مكتبة العشرين", () => {
   it("كل واحد واخد القيمة اللي اتقررت", () => {
     expect(theme("flash-sale").hero).toBe("stacked");
     expect(theme("flash-sale").grid.ratio).toBe("4 / 5");
+    expect(theme("cod-direct").hero).toBe("band");
     expect(theme("cod-direct").fontDisplay).toContain("Rubik");
     expect(theme("cod-direct").grid.ratio).toBe("16 / 9");
     expect(theme("tadafuq").gutter).toBe(28);
-    expect(theme("tadafuq").hero).toBe("stacked");
+    expect(theme("tadafuq").hero).toBe("split");
+    expect(theme("clinic-clear").hero).toBe("reverse");
     expect(theme("clinic-clear").grid.ratio).toBe("3 / 4");
+    expect(theme("folio-editorial").hero).toBe("mosaic");
     expect(theme("folio-editorial").grid.ratio).toBe("4 / 3");
+    expect(theme("playroom").hero).toBe("collage");
     expect(theme("playroom").grid.ratio).toBe("3 / 4");
+    // الستة أشكال الستة مختلفة — مش اتنين stacked واتنين mosaic.
+    const heroes = ["flash-sale", "cod-direct", "tadafuq", "clinic-clear", "folio-editorial", "playroom"].map((id) => theme(id).hero);
+    expect(new Set(heroes).size).toBe(heroes.length);
   });
 
   it("الستة مختلفين عن بعض في الأبعاد الخمسة — مش في اللون بس", () => {
