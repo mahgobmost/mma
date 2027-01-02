@@ -55,6 +55,12 @@ export type AggregateContext = {
    */
   collectedUnmeasured?: number;
   /**
+   * `0359`: المبلغ اللي رجع فعلًا من الدالة. قراية الـroute (`store_returns` المفتوحة على نافذة الأوردر)
+   * مش نفس الحاجة: على `qa.scale.0101b` الدالة قالت 894 والـroute قال 0 — فالسطر كان بيقول «مردود 0»
+   * جنب صافي ناقص 894. رقم الدالة هو اللي بيتعرض.
+   */
+  refundedFromDb?: number | null;
+  /**
    * الصافي اللي الدالة حسبته بنفسها (`0359`). القاعدة بتخصم المردود المسجّل في `payment_status` كمان،
    * وصفوف `store_returns` المفتوحة — حاجات الـroute مايشوفهاش. رقمين لنفس الحقيقة = واحد منهم غلط،
    * فلما القاعدة تقول رقمها، رقمها هو اللي بيتعرض.
@@ -115,7 +121,12 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
       deliveredRevenue: collected,
       // نفس الحقل اللي المسار القديم بيرجّعه — الشاشة بتقرا واحد، ومش بتفرّق بين المسارين.
       deliveredUnmeasured: num(context.collectedUnmeasured),
-      refunded: context.refunds === null ? null : context.refunds.value,
+      refunded:
+        context.refundedFromDb !== undefined
+          ? context.refundedFromDb
+          : context.refunds === null
+            ? null
+            : context.refunds.value,
       refundUnmeasured: num(context.refunds?.unmeasured),
       // `netOfRefunds` بتاخد مردود رقمي؛ مردود مجهول (`null`) بيخلّي الصافي مجهول زي المسار القديم.
       // والقاعدة لما تقول صافيها (`0359`) هو اللي بيتعرض — مش حساب تاني من نفس الأرقام.

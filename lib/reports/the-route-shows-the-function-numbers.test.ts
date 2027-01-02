@@ -72,3 +72,24 @@ describe("رقم الدالة هو رقم الشاشة", () => {
     expect(report.totals.pendingRefunds).toEqual(pending);
   });
 });
+
+// المردود نفسه كمان من الدالة. على `qa.scale.0101b`: الدالة قالت `refundedAmount` 894، وقراية الـroute
+// رجّعت 0 — فالسطر على الشاشة كان «اتحصّل 23,151,851 − مردود 0» جنب صافي 23,150,957، حساب مايتجمعش.
+describe("المردود من الدالة مش من قراية تانية", () => {
+  it("رقم الدالة هو اللي بيتعرض، والصافي بيتجمع معاه", () => {
+    const report = reportFromAggregate(aggregate(23151851, 0, 100000, 109784145), {
+      ...context,
+      refunds: { value: 0, count: 0, unmeasured: 0 },
+      refundedFromDb: 894,
+      netCollectedFromDb: 23150957,
+    });
+    expect(report.totals.refunded).toBe(894);
+    expect(report.totals.netCollected).toBe(23150957);
+    expect(report.totals.deliveredRevenue).toBe(23151851);
+  });
+
+  it("والراوت بيمرّر `refundedAmount` لما الدالة محدّثة", () => {
+    const route = readFileSync(join(process.cwd(), "app/api/reports/sales/route.ts"), "utf8");
+    expect(route).toMatch(/refundedFromDb: dbTotals\.refundedAmount/);
+  });
+});

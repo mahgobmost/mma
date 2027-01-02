@@ -103,7 +103,30 @@ function bump(map: Map<string, Bucket>, key: string, label: string, revenue: num
   map.set(key, found);
 }
 
+/**
+ * قياس المراحل: الرقم اللي على الشاشة مابيتغيّرش، بس بنعرف كل ثانية منه فين.
+ *
+ * `Date.now()` مش `performance.now()` — الـWorker بيشغّل الكود ده على الحافة، والدالة متزامنة ورخيصة.
+ */
+function stopwatch() {
+  const start = Date.now();
+  const marks: Record<string, number> = {};
+  let last = start;
+  return {
+    /** milliseconds since the previous mark — the stage's own cost, not a running total. */
+    mark(name: string) {
+      const now = Date.now();
+      marks[name] = now - last;
+      last = now;
+    },
+    done() {
+      return { ...marks, total: Date.now() - start };
+    },
+  };
+}
+
 export async function GET(request: Request) {
+  const clock = stopwatch();
   if (!isConfigured) return fail(500, "supabase_not_configured", "Supabase مش متظبط في البيئة.");
 
   const auth = request.headers.get("authorization") ?? "";
@@ -151,17 +174,20 @@ export async function GET(request: Request) {
   // what exists, instead of failing the whole report on a missing column.
   const base = "id,order_no,name,phone,governorate,status,payment_status,total,shipping,cod_collected,created_at,campaign_source,source";
   const probe = await sb.from("landing_orders").select("product_id").limit(1);
+  clock.mark("columns");
   const orderColumns = probe.error ? base : `${base},product_id`;
 
   // المردودات: قراية واحدة وخريطة واحدة، في `lib/reports/sales-refunds.ts` — نفس اللي الملف بيقرا منه،
   // عشان التقرير والملف ما يطلعوش رقمين لنفس الأوردر.
   const refundRead = await loadSalesRefunds(sb as unknown as RefundReader, workspace.id, from, until);
+  clock.mark("refunds");
   const windowRefunds = refundRead.rows;
   const refundError = refundRead.error;
   // A failed read is not a refund of zero: the net becomes unknown and the reply says why.
   const refunds = refundError ? null : refundedSum(windowRefunds as RefundRow[]);
   // «مستني رد مبلغ»: مرتجع وصل ولسه الفلوس مااردّتش. مش متخصوم من المحصّل — الرقم بيقول اللي جاي.
   const pendingRead = await loadPendingRefunds(sb as unknown as RefundReader, workspace.id, from, until);
+  clock.mark("pending");
   const pendingRefunds = pendingRead.value;
   const refundedByOrder = refundRead.byOrder;
 
@@ -231,6 +257,7 @@ export async function GET(request: Request) {
     p_from: from.toISOString(),
     p_to: until.toISOString(),
   });
+  clock.mark("aggregate");
   if (!aggregate.error && aggregate.data) {
     // أسماء المنتجات للجدول: استعلام واحد صغير بعد التجميع، مش جزء من الحساب.
     const aggregateData = aggregate.data as AggregateReport;
@@ -296,8 +323,7 @@ export async function GET(request: Request) {
         for (const found of (read.data ?? []) as Array<{ id: string; name: string }>) names.set(found.id, found.name);
       }
     }
-    return NextResponse.json(
-      reportFromAggregate(aggregateData, {
+    const aggregateReport = reportFromAggregate(aggregateData, {
         workspace,
         workspaceSource,
         window: { fromDay: window.fromDay, toDay: window.toDay },
@@ -313,11 +339,14 @@ export async function GET(request: Request) {
         // حساب تاني في الـroute لنفس الحاجة كان هيطلع رقم مختلف (المردود المسجّل في `payment_status`
         // وصفوف `store_returns` المفتوحة مش في قراية الـroute).
         ...(upgraded ? { netCollectedFromDb: typeof dbTotals.netCollected === "number" ? dbTotals.netCollected : null } : {}),
+        // المردود من الدالة كمان: قراية الـroute بترجّع 0 على `qa.scale.0101b` والدالة بتقول 894،
+        // فالسطر كان بيطبع «مردود 0» جنب صافي ناقص 894 — حساب على الشاشة مايتجمعش.
+        ...(upgraded && typeof dbTotals.refundedAmount === "number" ? { refundedFromDb: dbTotals.refundedAmount } : {}),
         pendingRefunds: upgraded && dbTotals.pendingRefunds ? dbTotals.pendingRefunds : pendingRefunds,
-      }),
-    );
+    });
+    // القياس جزء من الرد: المراحل بالمللي، ومجموعها = الزمن الكلي. الرقم نفسه مش بيتغيّر.
+    return NextResponse.json({ ...aggregateReport, timing: clock.done() });
   }
-
   // الصفحات **متوازية**، مش واحدة ورا التانية: على ١٠٠ ألف أوردر خمس صفحات × ١٠٠٠ صف بالتسلسل كانت
   // بتاخد ٨–١٢ ثانية، والـWorker بيتقطع قبلها (503). أربع نداءات مع بعض بتقسّم الوقت على ٤.
   // keyset بدل offset — نفس السبب المقيس في المطابقة: offset ٩٩٠٠٠ = ٢,٦٧٧ مللي، والصفحة الجاية
@@ -340,6 +369,7 @@ export async function GET(request: Request) {
     { pageSize: PAGE, maxPages: MAX_PAGES },
   );
   if (ordersRead.error) return fail(400, "read_failed", humanError({ message: ordersRead.error }, "مقدرناش نكمّل الطلب — جرّب تاني."));
+  clock.mark("orders");
   const rows: Row[] = ordersRead.rows.map((row) => ({ ...row, collected: row.cod_collected ?? null }));
   const capped = !ordersRead.complete;
 
@@ -422,9 +452,12 @@ export async function GET(request: Request) {
     .gte("created_at", from.toISOString())
     .lt("created_at", until.toISOString());
   const dbOrders = countRead.error ? null : (countRead.count ?? null);
+  clock.mark("count");
 
   return NextResponse.json({
     ok: true,
+    // نفس القياس في المسارين: المراحل بالمللي، والمجموع = الزمن الكلي.
+    timing: clock.done(),
     // Which shop these numbers are: a report that does not say is a report about an unknown store.
     workspace: { id: workspace.id, source: workspaceSource },
     from: window.fromDay,
