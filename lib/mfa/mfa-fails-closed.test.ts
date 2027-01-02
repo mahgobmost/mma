@@ -20,12 +20,17 @@ describe("المصادقة الثانية بتفشل مغلقًا", () => {
     expect(gate.status).toBe(503);
   });
 
-  it("وغياب دالة الحالة مابيبقاش «مفيش مصادقة تانية»", () => {
-    // الأول: `functionMissing(error) ? stateFrom(null) : null` — يعني خطأ في القاعدة كان بيبقى سماحًا.
-    expect(server).not.toContain("functionMissing(error) ? stateFrom(null)");
-    expect(server).toContain("mfa: state_unavailable:");
-    // والخطأ بيرجّع `null`، واللي بيحوّله لقرار هو `gateForToken` (`stateUnavailableGate`).
-    expect(server).toContain("if (!state) return stateUnavailableGate();");
+  it("وغياب دالة الحالة بيرجّع رفض — بالنص، مش بغياب الاستثناء", () => {
+    // الشرط الإيجابي: فرع الخطأ في `readState` بيرجّع `null` (مش حالة)، ومفيش مسار بيرجّع حالة من خطأ.
+    expect(server).toMatch(/if \(error\) \{[\s\S]*?return null;/);
+    // ومفيش خطأ بيصنع حالة: `stateFrom(null)` مابقتش موجودة في مسار الخطأ خالص.
+    expect(server).not.toContain("stateFrom(null)");
+    // والحالة الغايبة مش «موثّقة» بأي قراية.
+    expect(stateFrom(null).verified).toBe(false);
+    expect(stateFrom(null).enrolled).toBe(false);
+    // و`gateForToken` بيحوّل الغياب لقرار ممنوع، مش لسماح.
+    expect(server).toMatch(/if \(!state\) return stateUnavailableGate\(\);/);
+    expect(stateUnavailableGate().allowed).toBe(false);
   });
 
   it("`sessionIsVerified` مابيقبلش حساب مش مفعّل", () => {

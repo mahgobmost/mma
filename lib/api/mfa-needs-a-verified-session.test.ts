@@ -23,7 +23,10 @@ describe("المصادقة الثانية: القرارات بتقف على ال
     // **القرار اتغيّر بأمر المراجعة:** «الدالة الغايبة = سماح» كان fail-open — أي خطأ في القاعدة كان
     // بيبقى بوابة مفتوحة. الغياب بقى `null` زي أي خطأ، والبوابة بتحوّله 503 بجملة تقول السبب.
     expect(server).toContain("PGRST202");
-    expect(server).not.toContain("functionMissing(error) ? stateFrom(null)");
+    // الشرط الإيجابي: الغياب بيرجّع `null` من فرع الخطأ — يعني رفض، مش «مفيش استثناء» وخلاص.
+    expect(server).toMatch(/if \(error\) \{[\s\S]*?return null;/);
+    // ومفيش خطأ بيصنع حالة: `stateFrom(null)` مابقتش موجودة في مسار الخطأ خالص.
+    expect(server).not.toContain("stateFrom(null)");
     // وأي خطأ تاني بيرجع null، والبوابة بتحوّله رفض 503 بدل ما تعدّي.
     expect(server).toContain("if (!state) return stateUnavailableGate();");
     const policy = read("lib/mfa/policy.ts");
