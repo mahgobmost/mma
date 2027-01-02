@@ -257,19 +257,16 @@ export async function GET(request: Request) {
       { pageSize: PAGE, maxPages: MAX_PAGES },
     );
     let returnedCollected: number | null = 0;
+    // أوردر حالته «دخل» ومفيش `cod_collected` مكتوب: بيتعدّ، ومش بيتحسب بإجماليه. الإجمالي مش دليل إن
+    // فلوس دخلت — أوردر 140 `refund_pending` من غير تحصيل كان بيضيف 140 على العمود (اتقاس على الحي).
+    let collectedUnmeasured = 0;
     if (returnedMoney.error || !returnedMoney.complete) {
       // قراية فشلت أو مقطوعة = الرقم مش كامل، ومش بنطبع رقم ناقص كأنه كامل.
       returnedCollected = null;
     } else {
       for (const row of returnedMoney.rows) {
-        const amount = typeof row.cod_collected === "number" && Number.isFinite(row.cod_collected)
-          ? row.cod_collected
-          : typeof row.total === "number" && Number.isFinite(row.total) ? row.total : null;
-        if (amount === null) {
-          returnedCollected = null;
-          break;
-        }
-        returnedCollected += amount;
+        if (typeof row.cod_collected === "number" && Number.isFinite(row.cod_collected)) returnedCollected += row.cod_collected;
+        else collectedUnmeasured += 1;
       }
     }
     const ids = (aggregateData.byProduct ?? []).map((bucket) => bucket.key).filter(Boolean).slice(0, 40);
@@ -292,6 +289,7 @@ export async function GET(request: Request) {
         productNames: names,
         // فلوس الأوردرات اللي اتحصّلت واتردت/مستنية رد: `null` = مش مقاسة.
         collectedAfterRefund: returnedCollected,
+        collectedUnmeasured,
         pendingRefunds,
       }),
     );

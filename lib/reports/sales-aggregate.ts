@@ -43,6 +43,11 @@ export type AggregateContext = {
    * (`0341`) مابيجمعهاش لأنه بيقف عند `paid`. `null` = مش مقاسة.
    */
   collectedAfterRefund?: number | null;
+  /**
+   * أوردرات حالتها «دخل» ومفيش `cod_collected` مكتوب: الرقم ناقص بعددهم. المسار القديم بيرجّعها في
+   * `deliveredUnmeasured`، والمسار ده لازم يقول نفس الحاجة — وإلا الشاشة بتطبع رقم كامل وهو مش كامل.
+   */
+  collectedUnmeasured?: number;
   /** سطر «مستني رد مبلغ» — نفس الرقم اللي المسار القديم بيرجّعه. */
   pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
 };
@@ -93,6 +98,8 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
       shippingOrders: num(t.shippingKnown),
       shippingMissing: num(t.counted) - num(t.shippingKnown),
       deliveredRevenue: collected,
+      // نفس الحقل اللي المسار القديم بيرجّعه — الشاشة بتقرا واحد، ومش بتفرّق بين المسارين.
+      deliveredUnmeasured: num(context.collectedUnmeasured),
       refunded: context.refunds === null ? null : context.refunds.value,
       refundUnmeasured: num(context.refunds?.unmeasured),
       // `netOfRefunds` بتاخد مردود رقمي؛ مردود مجهول (`null`) بيخلّي الصافي مجهول زي المسار القديم.
