@@ -69,11 +69,10 @@ jobs:
       # (regex من متغيّر، و`console.error` بنص قالب)، وبوابة بتصرخ على الحلال بتتعوّد الناس تتجاهلها.
       - name: Static analysis (semgrep OSS)
         run: |
-          # الـentrypoint في صورة semgrep هو `semgrep` نفسه — كتابة الكلمة تاني بتخلي الأمر
-          # `semgrep semgrep …` فبيرجع فشل بلا أي finding، وده اللي كان بيلوّن الـjob أحمر من غير سبب.
-          # الصورة متثبتة على نفس النسخة اللي البوابة المحلية بتستخدمها: `latest` بتغيّر القواعد
-          # من غير ما حد يلمس الريبو، فالأحمر بيبقى مش قابل لإعادة الإنتاج.
+          # الخطوة كانت بتفشل بـexit 2 وبلا أي finding: `docker run` ماوصلش لـsemgrep أصلاً (الـrunner
+          # مالوش صورة ولا docker)، فالملف طلع فاضي والحارس قال «مش قادر أقرا النتيجة». الحل: نفس
+          # النسخة اللي البوابة المحلية بتستخدمها، من pip — من غير صورة ولا docker.
           # `--json` بيتكتب في ملف والحارس بيطبعه: الأحمر بقى مقروء بالسطر والقاعدة، مش exit code وبس.
-          docker run --rm -v "$PWD:/src" -w /src returntocorp/semgrep:1.190.0 \
-            --config=p/typescript --config=p/owasp-top-ten --json > semgrep.json || true
+          python3 -m pip install --quiet "semgrep==1.190.0"
+          semgrep --config=p/typescript --config=p/owasp-top-ten --json > semgrep.json || true
           node scripts/semgrep-report.mjs semgrep.json
