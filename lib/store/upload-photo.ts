@@ -6,11 +6,11 @@
 //
 // والقرارات كلها من السيرفر: ٤١٣ و٤١٥ و٤٠٣ بترجع برسالة عربية جاهزة، والشاشة بتنقلها زي ما هي
 // بدل ما تخترع سبب من عندها.
-import { toWebp } from "./encode-image";
+import { toWebp, toWebpSmall } from "./encode-image";
 
 export type UploadStage = "converting" | "uploading";
 export type UploadProgress = { stage: UploadStage; percent: number };
-export type UploadedPhoto = { url: string; bytes: number; width: number | null; height: number | null; type: string };
+export type UploadedPhoto = { url: string; /** نسخة ٨٠٠px لو اترفعت — `null` يعني الأصل هو اللي بيتعرض. */ url800: string | null; bytes: number; width: number | null; height: number | null; type: string };
 
 /** اللي بيتقال تحت الحقل في كل خطوة. النسبة لاتينية زي باقي أرقام الشاشة. */
 export function progressLabel(progress: UploadProgress | null): string {
@@ -37,6 +37,7 @@ export class UploadRefused extends Error {
 type Reply = {
   ok?: boolean;
   url?: string;
+  url800?: string | null;
   bytes?: number;
   width?: number | null;
   height?: number | null;
@@ -60,9 +61,14 @@ export async function uploadPhoto(input: {
   const photo = await toWebp(file);
   onProgress?.({ stage: "uploading", percent: 0 });
 
+  // نسخة ٨٠٠px مع الأصل في نفس الرفع: الهيرو بيقراها في `srcset`، فشاشة الموبايل ماتنزّلش ١٦٠٠px.
+  // الصورة اللي أصلها أضيق من ٨٠٠ مالهاش نسخة — الأصل هو الأنسب.
+  const small = await toWebpSmall(file);
+
   const form = new FormData();
   form.append("file", photo);
   form.append("kind", "image");
+  if (small) form.append("file800", small);
   if (workspaceId) form.append("workspace", workspaceId);
 
   return await new Promise<UploadedPhoto>((resolve, reject) => {
@@ -85,6 +91,7 @@ export async function uploadPhoto(input: {
       if (request.status >= 200 && request.status < 300 && body.ok && body.url) {
         resolve({
           url: body.url,
+          url800: typeof body.url800 === "string" && body.url800 ? body.url800 : null,
           bytes: Number(body.bytes ?? 0),
           width: body.width ?? null,
           height: body.height ?? null,

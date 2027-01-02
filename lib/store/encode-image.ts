@@ -58,3 +58,38 @@ export async function toWebp(file: File, maxSide: number = MEDIA_MAX_SIDE, quali
     URL.revokeObjectURL(url);
   }
 }
+
+/** الصورة أصلاً أضيق من السقف؟ نسخة مطابقة للأصل مش نسخة مصغّرة، ورفعها بيكرّر البايتات. */
+export function smallCopyNeeded(width: number | null, maxSide: number = 800): boolean {
+  return typeof width === "number" && width > maxSide;
+}
+
+/** عرض الصورة بالبكسل، أو `null` لما المتصفح مش قادر يفكّها. */
+async function sourceWidth(file: File): Promise<number | null> {
+  if (!drawable()) return null;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement | null>((resolve) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => resolve(null);
+      element.src = url;
+    });
+    return image?.naturalWidth ? image.naturalWidth : null;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * نسخة ٨٠٠px للـ`srcset` (الهيرو على الموبايل). بترجّع `null` لما مفيش نسخة تختلف عن الأصل:
+ * صورة أصلها ٧٠٠px أو متصفح مالوش `canvas` — الأصل هو اللي بيتعرض، ومفيش ملف زيادة على التخزين.
+ */
+export async function toWebpSmall(file: File, maxSide: number = 800, quality: number = WEBP_QUALITY): Promise<File | null> {
+  const width = await sourceWidth(file);
+  if (!smallCopyNeeded(width, maxSide)) return null;
+  const small = await toWebp(file, maxSide, quality);
+  return small === file ? null : small;
+}

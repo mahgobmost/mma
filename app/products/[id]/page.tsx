@@ -25,6 +25,8 @@ type Row = {
   displayed_price: number | null;
   currency: string | null;
   image_url: string | null;
+  /** نسخة ٨٠٠px (ميجريشن `0356`) — العمود ممكن يكون لسه مش متطبق، فبيتقرا في قراية واسعة بس. */
+  image_800_url?: string | null;
   collection: string | null;
   description: string | null;
   images: unknown;
@@ -35,6 +37,8 @@ type Row = {
 };
 
 const FIELDS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,active,low_stock_at,stock,product_url";
+// نفس الأعمدة + نسخة ٨٠٠px. القراية الواسعة الأول؛ لو العمود لسه مش متطبق بترجع للضيقة.
+const WIDE_FIELDS = `${FIELDS},image_800_url`;
 
 const asForm = (row: Row): FormProduct => ({
   id: row.id,
@@ -43,6 +47,7 @@ const asForm = (row: Row): FormProduct => ({
   salePrice: row.sale_price,
   currency: row.currency,
   imageUrl: row.image_url,
+  image800Url: row.image_800_url ?? null,
   active: row.active,
   collection: row.collection,
   description: row.description,
@@ -90,8 +95,9 @@ function ProductPage() {
     }
     // القراية مابترميش: أي استثناء بقى جملة على الشاشة، مش هياكل فاضية للأبد.
     const read = await readProductRow(
-      () => supabase().from("store_products").select(FIELDS).eq("id", id).maybeSingle(),
+      () => supabase().from("store_products").select(WIDE_FIELDS).eq("id", id).maybeSingle(),
       (failure) => humanError(failure, "مقدرناش نقرا المنتج — جرّب تاني."),
+      () => supabase().from("store_products").select(FIELDS).eq("id", id).maybeSingle(),
     );
     if (read.state === "error") {
       setError(read.message);

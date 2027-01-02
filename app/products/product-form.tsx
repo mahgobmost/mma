@@ -25,6 +25,8 @@ export type FormProduct = {
   salePrice: number | null;
   currency: string | null;
   imageUrl: string | null;
+  /** نسخة ٨٠٠px اللي الهيرو بيقراها على الموبايل، لو الصورة اترفعت بعد `0356`. */
+  image800Url?: string | null;
   active: boolean;
   collection: string | null;
   description: string | null;
@@ -86,6 +88,8 @@ export default function ProductForm({
   const [price, setPrice] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  // نسخة ٨٠٠px بتمشي مع الصورة: بتترفع معاها، وبتتحفظ معاها، وبتتشال معاها. مصدر واحد للصورة.
+  const [image800Url, setImage800Url] = useState<string | null>(null);
   const [collection, setCollection] = useState("");
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -114,6 +118,7 @@ export default function ProductForm({
     setPrice(amount(product?.price));
     setSalePrice(amount(product?.salePrice));
     setImageUrl(product?.imageUrl ?? "");
+    setImage800Url(product?.image800Url ?? null);
     setCollection(product?.collection ?? "");
     setDescription(product?.description ?? "");
     setImages(product?.images ?? []);
@@ -142,6 +147,7 @@ export default function ProductForm({
       });
       // الرابط القديم بيفضل في مكانه لحد ما الصورة الجديدة توصل: رفض مابيمسحش صورة موجودة.
       setImageUrl(photo.url);
+      setImage800Url(photo.url800);
     } catch (failure) {
       setError(failure instanceof UploadRefused ? failure.message : humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
@@ -219,6 +225,7 @@ export default function ProductForm({
             price: numbers.price ?? null,
             salePrice: numbers.salePrice ?? null,
             imageUrl,
+            image800Url,
             collection,
             active: active === "1",
             // A currency is three Latin letters or it is nothing the database accepts
@@ -233,7 +240,7 @@ export default function ProductForm({
           },
         }),
       });
-      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean; nameClipped?: boolean };
+      const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; product?: SavedProduct; message?: string; stock_ignored?: boolean; nameClipped?: boolean; imageNote?: string };
       if (!reply.ok || !body.ok || !body.product) {
         setError(body.message ?? "الحفظ فشل.");
         return;
@@ -242,6 +249,8 @@ export default function ProductForm({
       // it knows, so this is the case where it did not know — and the merchant hears it instead of
       // reading a success over a number that was never written.
       // الاسم اتقص في السيرفر: الخانة بترجع لللي اتحفظ فعلًا، والتاجر بيقرا إنه قص.
+      // الصورة اتحفظت والنسخة المصغّرة لأ: المنتج محفوظ، والتاجر بيقرا اللي ناقص بدل ما يفتكره اتحفظ.
+      if (body.imageNote) setUploadNote(body.imageNote);
       if (body.nameClipped) {
         const clipped = clipName(name).value;
         setName(clipped);
@@ -349,7 +358,18 @@ export default function ProductForm({
             <Button kind="secondary" size="sm" loading={uploading} onClick={() => fileInput.current?.click()}>
               {imageUrl ? "غيّري الصورة" : "ارفعي صورة"}
             </Button>
-            {imageUrl ? <Button kind="tertiary" size="sm" onClick={() => setImageUrl("")}>شيلها</Button> : null}
+            {imageUrl ? (
+              <Button
+                kind="tertiary"
+                size="sm"
+                onClick={() => {
+                  setImageUrl("");
+                  setImage800Url(null);
+                }}
+              >
+                شيلها
+              </Button>
+            ) : null}
             {uploadNote ? <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>{uploadNote}</span> : null}
           </div>
         </Field>

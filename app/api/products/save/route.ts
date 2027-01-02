@@ -20,6 +20,7 @@ import { liveRows } from "@/lib/api/live-rows";
 import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
 import { currencyCode } from "./currency";
+import { missingColumn } from "@/lib/products/read-a-product";
 import { priceValue, sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
 import { cookieWorkspace, resolveWorkspace } from "./workspace";
@@ -135,6 +136,20 @@ function fail(status: number, message: string, field?: { name: string; value: un
  * alone is what made «إنشاء منتج» fail with no way to see why — the code and the constraint name are the
  * difference between a guess and a fix.
  */
+/**
+ * نسخة ٨٠٠px (`store_products.image_800_url`، ميجريشن `0356`).
+ *
+ * بتتكتب لوحدها بعد الحفظ الأساسي: منتج بيتحفظ مايفشلش عشان صورة مصغّرة، والعمود ممكن يكون لسه مش
+ * متطبق في القاعدة. اللي مبيتكتبش بيتقال في الرد (`imageNote`) — الحفظ بيكمل، والصمت ممنوع.
+ */
+async function writeSmallCopy(write: () => PromiseLike<{ error: unknown }>): Promise<string | null> {
+  const wrote = await write();
+  if (!wrote.error) return null;
+  return missingColumn(wrote.error)
+    ? "الصورة اتحفظت — نسخة ٨٠٠px ماتسجلتش لأن العمود لسه مش متاح في القاعدة، والهيرو هيستخدم الأصل."
+    : "الصورة اتحفظت — نسخة ٨٠٠px ماتسجلتش، والهيرو هيستخدم الأصل.";
+}
+
 function dbFail(status: number, error: unknown) {
   const refusal = dbRefusal(error);
   return NextResponse.json(
@@ -343,6 +358,8 @@ export async function POST(request: Request) {
   if (currency === "bad")
     return fail(400, `العملة: «${shown(input.currency)}» مش كود عملة — لازم 3 حروف زي EGP أو USD أو SAR.`, { name: "currency", value: input.currency, reason: "كود عملة من 3 حروف" });
   const imageUrl = text(input.imageUrl, URL_MAX);
+  // `undefined` = الشاشة مابعتتش النسخة المصغّرة (سيب العمود زي ما هو)، `null` = الصورة اتشالت.
+  const smallCopy = sentField(input, "image800Url") ? text(input.image800Url, URL_MAX) || null : undefined;
   const collection = text(input.collection, COLLECTION_MAX);
   const description = text(input.description, DESCRIPTION_MAX);
   // The gallery is a list of links the merchant already uploaded or pasted. Anything that is not a
@@ -393,6 +410,9 @@ export async function POST(request: Request) {
     if (inserted.error) return dbFail(400, inserted.error);
     if (!inserted.data) return fail(403, "مش من حقك تضيف منتج في المتجر ده.");
     const created = inserted.data as StoredRow;
+    const imageNote = smallCopy === undefined ? null : await writeSmallCopy(() =>
+      sb.from("store_products").update({ image_800_url: smallCopy }).eq("id", created.id).eq("workspace_id", workspaceId).select("id"),
+    );
 
     // The product's page is `/s/<slug>/p/<id>`: the link the merchant can copy without asking where
     // her store lives. No store page yet means no link, not an invented one.
@@ -405,7 +425,12 @@ export async function POST(request: Request) {
       // A link that did not stick is not worth failing the product over: the row is real either way.
       if (wrote.error) productUrl = "";
     }
-    return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, product: shape({ ...created, product_url: productUrl || created.product_url }) });
+    return NextResponse.json({
+      ok: true,
+      nameClipped: clippedName.clipped,
+      ...(imageNote ? { imageNote } : {}),
+      product: shape({ ...created, product_url: productUrl || created.product_url }),
+    });
   }
 
   // update
@@ -464,5 +489,8 @@ export async function POST(request: Request) {
   // field for a product sold in options — but a screen that did not know would otherwise read «اتعدّل»
   // over a count that was thrown away.
   const stockIgnored = hasOptions && stockCount !== null;
-  return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, product: shape(stored), stock_ignored: stockIgnored });
+  const imageNote = smallCopy === undefined ? null : await writeSmallCopy(() =>
+    sb.from("store_products").update({ image_800_url: smallCopy }).eq("id", id).eq("workspace_id", workspaceId).select("id"),
+  );
+  return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, ...(imageNote ? { imageNote } : {}), product: shape(stored), stock_ignored: stockIgnored });
 }
