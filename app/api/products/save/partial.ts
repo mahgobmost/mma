@@ -26,6 +26,8 @@ export type ParsedProduct = {
   active: boolean;
   lowStockAt: number | null;
   stock: number | null;
+  /** كود المنتج (SKU) — نص حر، وفاضي معناه «مفيش كود». اختياري عشان الشاشات اللي مابتبعتهوش. */
+  sku?: string;
 };
 
 export type CurrentProduct = {
@@ -97,6 +99,8 @@ export function updateProduct(parsed: ParsedProduct, sent: (key: string) => bool
   if (sent("active")) patch.active = parsed.active;
   if (sent("lowStockAt")) patch.low_stock_at = parsed.lowStockAt;
   if (sent("stock")) patch.stock = parsed.stock;
+  // الكود: بيتبعت صريح بيتكتب، ولو فاضي بيتخزن null — مسافات لوحدها مش كود.
+  if (sent("sku")) patch.sku = (parsed.sku ?? "").trim() || null;
 
   return {
     patch,

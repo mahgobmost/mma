@@ -44,6 +44,7 @@ type StoredRow = {
   currency: string | null;
   image_url: string | null;
   collection: string | null;
+  sku: string | null;
   active: boolean;
   product_url: string | null;
   description: string | null;
@@ -99,6 +100,7 @@ function shape(row: StoredRow) {
     currency: row.currency,
     imageUrl: row.image_url,
     collection: row.collection,
+    sku: row.sku,
     active: row.active,
     productUrl: row.product_url,
     description: row.description,
@@ -107,7 +109,7 @@ function shape(row: StoredRow) {
   };
 }
 
-const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at,stock";
+const SELECT = "id,name,price,sale_price,displayed_price,currency,image_url,collection,active,product_url,description,images,low_stock_at,stock,sku";
 // The same row plus the soft-delete marker: a product the merchant deleted is read so the answer can say
 // so, instead of being written to as if it were on the shelf.
 const SELECT_DELETED = `${SELECT},deleted_at`;
@@ -362,6 +364,8 @@ export async function POST(request: Request) {
   // `undefined` = الشاشة مابعتتش النسخة المصغّرة (سيب العمود زي ما هو)، `null` = الصورة اتشالت.
   const smallCopy = sentField(input, "image800Url") ? text(input.image800Url, URL_MAX) || null : undefined;
   const tinyCopy = sentField(input, "image390Url") ? text(input.image390Url, URL_MAX) || null : undefined;
+  // الكود: نص حر قصير. مفيش قيد تنسيق — التاجر بيكتب الكود اللي عنده، والفهرس الفريد هو الحارس.
+  const sku = text(input.sku, 64);
   const collection = text(input.collection, COLLECTION_MAX);
   const description = text(input.description, DESCRIPTION_MAX);
   // The gallery is a list of links the merchant already uploaded or pasted. Anything that is not a
@@ -397,6 +401,7 @@ export async function POST(request: Request) {
         currency,
         image_url: imageUrl || null,
         collection: collection || null,
+        sku: sku || null,
         active,
         description: description || null,
         images,
@@ -465,7 +470,7 @@ export async function POST(request: Request) {
   const hasOptions = (options.count ?? 0) > 0;
   const effectiveStock = hasOptions ? null : stockCount;
   const { patch, expected } = updateProduct(
-    { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: effectiveStock },
+    { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: effectiveStock, sku },
     (key) => sentField(input, key),
     { name: before.name, price: number(before.price), sale_price: number(before.sale_price), active: before.active, stock: number(before.stock), low_stock_at: number(before.low_stock_at) },
     new Date().toISOString(),

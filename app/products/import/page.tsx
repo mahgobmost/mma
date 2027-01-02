@@ -132,6 +132,9 @@ export default function ImportProductsPage() {
           stock: row.stock,
           collection: row.collection,
           description: row.description,
+          // الكود كان بيتقرا في المعاينة وبيسقط هنا: الشاشة بتبني كل صف للكتابة بنفسها، و`sku` مكانش
+          // في القايمة — فالعمود «اتعرف» ومااتخزنش، والتاجر فاكر إنه محفوظ.
+          sku: row.sku,
         }));
         const doneBefore = rejectedBase + run.current.windowRejected + run.current.cursor;
         const reply = await fetch("/api/products/import", {

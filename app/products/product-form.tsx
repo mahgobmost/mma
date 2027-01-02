@@ -33,6 +33,7 @@ export type FormProduct = {
   image390Url?: string | null;
   active: boolean;
   collection: string | null;
+  sku?: string | null;
   description: string | null;
   images: string[];
   lowStockAt: number | null;
@@ -98,6 +99,9 @@ export default function ProductForm({
   const [image800Url, setImage800Url] = useState<string | null>(null);
   const [image390Url, setImage390Url] = useState<string | null>(null);
   const [collection, setCollection] = useState("");
+  // كود المنتج: بيظهر في الشاشة والاستيراد، وبيتحفظ في `store_products.sku`. الحقل مكانش موجود أصلًا،
+  // فأي كود كان بيتكتب في CSV كان بيضيع.
+  const [sku, setSku] = useState("");
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [lowStockAt, setLowStockAt] = useState("");
@@ -134,6 +138,7 @@ export default function ProductForm({
     setImage800Url(product?.image800Url ?? null);
     setImage390Url(product?.image390Url ?? null);
     setCollection(product?.collection ?? "");
+    setSku(product?.sku ?? "");
     setDescription(product?.description ?? "");
     setImages(product?.images ?? []);
     setLowStockAt(amount(product?.lowStockAt));
@@ -246,6 +251,7 @@ export default function ProductForm({
             image800Url,
             image390Url,
             collection,
+            sku,
             active: active === "1",
             // A currency is three Latin letters or it is nothing the database accepts
             // (`store_products_currency_check`, `^[A-Z]{3}$`). The form sent `null` on a new product and
@@ -434,6 +440,8 @@ export default function ProductForm({
 
         <Field label="المجموعة" help="اسم مجموعة بسيط: «عروض»، «العناية بالبشرة». سيبيه فاضي لو مش في مجموعة.">
           <Input label="المجموعة" value={collection} onChange={setCollection} placeholder="عروض" />
+          {/* الكود اللي التاجر بيعرف بيه المنتج في مخزنه — بيستورده في CSV، فلازم يشوفه ويعدّله هنا. */}
+          <Input label="كود المنتج (SKU)" value={sku} onChange={setSku} placeholder="QA-IG-1" />
           {collections.length ? (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
               {collections.map((item) => (
