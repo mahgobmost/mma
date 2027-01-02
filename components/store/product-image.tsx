@@ -12,6 +12,26 @@
 // own title.
 import type { StoreTheme } from "@/lib/store/themes";
 
+/** عروض النسخ المعروفة: الكارت الصغير ٣٩٠، والمتوسط ٨٠٠، والأصل أقصى عرض بيرفعه الرفع. */
+const KNOWN_WIDTHS = { small: 390, medium: 800, full: 1600 } as const;
+
+/**
+ * `srcSet` من النسخ اللي موجودة فعلًا — مش من تخمين.
+ *
+ * العيب المقيس: كل صورة منتج بتنزل ١٢٥٤px وبتتعرض في سلوت ٥٦–١٩٠px. النسخ بتتولد في المتصفح وقت
+ * الرفع (٣٩٠ · ٨٠٠ · الأصل)، والدالة دي بتضم اللي موجود بس؛ النسخة الغايبة مابتدخلش القايمة عشان
+ * المتصفح مايطلبش رابط ٤٠٤.
+ */
+export function imageSrcSet(src: string | null | undefined, src390?: string | null, src800?: string | null): string | undefined {
+  const full = (src ?? "").trim();
+  if (!full) return undefined;
+  const entries: string[] = [];
+  if (src390) entries.push(`${src390} ${KNOWN_WIDTHS.small}w`);
+  if (src800) entries.push(`${src800} ${KNOWN_WIDTHS.medium}w`);
+  entries.push(`${full} ${KNOWN_WIDTHS.full}w`);
+  return entries.length > 1 ? entries.join(", ") : undefined;
+}
+
 export function ProductImage({
   src,
   name,
@@ -23,6 +43,8 @@ export function ProductImage({
   background,
   sizes = "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
   priority = false,
+  src390 = null,
+  src800 = null,
 }: {
   src: string | null | undefined;
   name: string;
@@ -46,6 +68,12 @@ export function ProductImage({
   background?: string;
   sizes?: string;
   priority?: boolean;
+  /**
+   * نسخ أصغر من نفس الصورة (٣٩٠ · ٨٠٠) لو الرفع خزّنها. الـ`srcSet` بيتبني منها، والمتصفح بينزّل
+   * اللي يكفي السلوت. النسخة الناقصة بتتشال من القايمة، فالصور القديمة بتفضل شغالة على الأصل.
+   */
+  src390?: string | null;
+  src800?: string | null;
 }) {
   const initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "؟").toUpperCase();
   return (
@@ -73,6 +101,7 @@ export function ProductImage({
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           sizes={sizes}
+          srcSet={imageSrcSet(src, src390, src800)}
           // المقاس الأصلي معلن قبل التحميل: النسبة محفوظة في الإطار، والقفزة بتبقى صفر.
           width={1000}
           height={1250}

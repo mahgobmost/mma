@@ -21,6 +21,9 @@ export type ShelfProduct = {
   displayed_price?: number | null;
   currency: string | Money | null;
   image_url: string | null;
+  /** نسخ أصغر من الرفع (٣٩٠ · ٨٠٠) — `null` يعني مفيش نسخة والـsrcset بيسقط على الأصل. */
+  image_390_url?: string | null;
+  image_800_url?: string | null;
   created_at?: string | null;
   /** The group the product sits in. It is the card's one quiet line, the way the reference shop prints a fit. */
   collection?: string | null;
@@ -107,7 +110,7 @@ export function Shelf({
               <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                 {/* إطار الكارت بياخد نفس نسبة الكارت اللي تحت الطلب: الكروس-سيل مربّع، والرف العادي سايبه على CSS بتاعه. */}
                 <div className="st-tile-media" style={ratio ? { aspectRatio: ratio } : undefined}>
-                  <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={ratio ?? theme.grid.ratio} radius="0" fit={ratio ? "contain" : "cover"} background={ratio ? "var(--st-paper)" : undefined} />
+                  <ProductImage src={product.image_url} src390={product.image_390_url ?? null} src800={product.image_800_url ?? null} name={product.name} theme={theme} ratio={ratio ?? theme.grid.ratio} radius="0" fit={ratio ? "contain" : "cover"} background={ratio ? "var(--st-paper)" : undefined} />
                   {fresh ? (
                     <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 12, fontWeight: 700, letterSpacing: 0.4, padding: "4px 9px", borderRadius: 6 }}>
                       جديد

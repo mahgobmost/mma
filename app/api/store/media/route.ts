@@ -119,10 +119,29 @@ export async function POST(request: Request) {
     }
   }
 
+  // نسخة ٣٩٠px (`file390`): سلوت الكارت الصغير. نفس الفحص ونفس القيود — ملف تالت، مش استثناء.
+  const tiny = form.get("file390");
+  let url390: string | null = null;
+  if (tiny instanceof File) {
+    const tinyBytes = new Uint8Array(await tiny.arrayBuffer());
+    const badTiny = refusalFor(tinyBytes);
+    const tinyKind = badTiny ? null : sniffImage(tinyBytes);
+    if (!badTiny && tinyKind) {
+      const tinyName = name.replace(/(\.[a-z0-9]+)$/i, "-390$1");
+      const putTiny = await sb.storage.from(BUCKET).upload(tinyName, tiny, {
+        contentType: tinyKind.mime,
+        cacheControl: CACHE_SECONDS,
+        upsert: false,
+      });
+      if (!putTiny.error) url390 = sb.storage.from(BUCKET).getPublicUrl(tinyName).data.publicUrl;
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     url: pub.data.publicUrl,
     url800,
+    url390,
     path: name,
     bytes: bytes.length,
     width: size?.width ?? null,

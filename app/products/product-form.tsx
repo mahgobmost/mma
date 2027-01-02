@@ -30,6 +30,7 @@ export type FormProduct = {
   imageUrl: string | null;
   /** نسخة ٨٠٠px اللي الهيرو بيقراها على الموبايل، لو الصورة اترفعت بعد `0356`. */
   image800Url?: string | null;
+  image390Url?: string | null;
   active: boolean;
   collection: string | null;
   description: string | null;
@@ -95,6 +96,7 @@ export default function ProductForm({
   const [imageUrl, setImageUrl] = useState("");
   // نسخة ٨٠٠px بتمشي مع الصورة: بتترفع معاها، وبتتحفظ معاها، وبتتشال معاها. مصدر واحد للصورة.
   const [image800Url, setImage800Url] = useState<string | null>(null);
+  const [image390Url, setImage390Url] = useState<string | null>(null);
   const [collection, setCollection] = useState("");
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -130,6 +132,7 @@ export default function ProductForm({
     setSalePrice(fields.list);
     setImageUrl(product?.imageUrl ?? "");
     setImage800Url(product?.image800Url ?? null);
+    setImage390Url(product?.image390Url ?? null);
     setCollection(product?.collection ?? "");
     setDescription(product?.description ?? "");
     setImages(product?.images ?? []);
@@ -161,6 +164,7 @@ export default function ProductForm({
       // الرابط القديم بيفضل في مكانه لحد ما الصورة الجديدة توصل: رفض مابيمسحش صورة موجودة.
       setImageUrl(photo.url);
       setImage800Url(photo.url800);
+      setImage390Url(photo.url390);
     } catch (failure) {
       setError(failure instanceof UploadRefused ? failure.message : humanWriteError(failure, "الصورة مااترفعتش — جرّب ترفعها تاني."));
     } finally {
@@ -240,6 +244,7 @@ export default function ProductForm({
             ...priceColumns({ selling: numbers.price ?? null, list: numbers.salePrice ?? null }),
             imageUrl,
             image800Url,
+            image390Url,
             collection,
             active: active === "1",
             // A currency is three Latin letters or it is nothing the database accepts
@@ -379,6 +384,7 @@ export default function ProductForm({
                 onClick={() => {
                   setImageUrl("");
                   setImage800Url(null);
+                  setImage390Url(null);
                 }}
               >
                 شيلها

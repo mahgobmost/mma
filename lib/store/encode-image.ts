@@ -87,6 +87,11 @@ async function sourceWidth(file: File): Promise<number | null> {
  * نسخة ٨٠٠px للـ`srcset` (الهيرو على الموبايل). بترجّع `null` لما مفيش نسخة تختلف عن الأصل:
  * صورة أصلها ٧٠٠px أو متصفح مالوش `canvas` — الأصل هو اللي بيتعرض، ومفيش ملف زيادة على التخزين.
  */
+/** سلوت الكارت الصغير على الموبايل: ٣٩٠px كفاية لضعف كثافة البكسل. */
+export async function toWebp390(file: File, quality: number = WEBP_QUALITY): Promise<File | null> {
+  return toWebpSmall(file, 390, quality);
+}
+
 export async function toWebpSmall(file: File, maxSide: number = 800, quality: number = WEBP_QUALITY): Promise<File | null> {
   const width = await sourceWidth(file);
   if (!smallCopyNeeded(width, maxSide)) return null;

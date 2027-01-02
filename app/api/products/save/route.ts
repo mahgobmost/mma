@@ -361,6 +361,7 @@ export async function POST(request: Request) {
   const imageUrl = text(input.imageUrl, URL_MAX);
   // `undefined` = الشاشة مابعتتش النسخة المصغّرة (سيب العمود زي ما هو)، `null` = الصورة اتشالت.
   const smallCopy = sentField(input, "image800Url") ? text(input.image800Url, URL_MAX) || null : undefined;
+  const tinyCopy = sentField(input, "image390Url") ? text(input.image390Url, URL_MAX) || null : undefined;
   const collection = text(input.collection, COLLECTION_MAX);
   const description = text(input.description, DESCRIPTION_MAX);
   // The gallery is a list of links the merchant already uploaded or pasted. Anything that is not a
@@ -414,6 +415,12 @@ export async function POST(request: Request) {
     const imageNote = smallCopy === undefined ? null : await writeSmallCopy(() =>
       sb.from("store_products").update({ image_800_url: smallCopy }).eq("id", created.id).eq("workspace_id", workspaceId).select("id"),
     );
+    // نسخة ٣٩٠px لسلوت الكارت الصغير: نفس النمط — لو العمود لسه مش متاح، الحفظ بيكمل والملاحظة بتقول.
+    if (tinyCopy !== undefined) {
+      await writeSmallCopy(() =>
+        sb.from("store_products").update({ image_390_url: tinyCopy }).eq("id", created.id).eq("workspace_id", workspaceId).select("id"),
+      );
+    }
 
     // The product's page is `/s/<slug>/p/<id>`: the link the merchant can copy without asking where
     // her store lives. No store page yet means no link, not an invented one.
@@ -506,5 +513,10 @@ export async function POST(request: Request) {
   const imageNote = smallCopy === undefined ? null : await writeSmallCopy(() =>
     sb.from("store_products").update({ image_800_url: smallCopy }).eq("id", id).eq("workspace_id", workspaceId).select("id"),
   );
+  if (tinyCopy !== undefined) {
+    await writeSmallCopy(() =>
+      sb.from("store_products").update({ image_390_url: tinyCopy }).eq("id", id).eq("workspace_id", workspaceId).select("id"),
+    );
+  }
   return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, ...(imageNote ? { imageNote } : {}), product: shape(stored), stock_ignored: stockIgnored, price_logged: priceLogged });
 }

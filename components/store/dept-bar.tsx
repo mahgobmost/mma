@@ -27,14 +27,26 @@ export function DeptBar({ slug, depts, theme }: { slug: string; depts: Dept[]; t
           .st-deptbar-in{gap:8px;padding:8px var(--st-gutter)}
           .st-deptbar a{min-height:44px;padding:0 14px;border:1px solid var(--st-line);border-radius:999px;background:var(--st-paper);font-size:12.5px}
           /* إشارة إن فيه المزيد: الشريط بيسحب أفقيًا، ومن غير تدرّج على الحافة آخر شريحة بتبان مقطوعة
-             كأنها آخر حاجة. الـmask بيخفّف آخر ٢٤px — الشريحة نفسها بتفضل موجودة ومقروءة، وبيبان
-             إن فيه كمان. الاتجاه من اليمين لأن الصفحة RTL: الحافة اللي بيخرج منها المحتوى هي الشمال. */
-          .st-deptbar-in{
+             كأنها آخر حاجة. التدرّج بيتفعّل **بس** لما يكون فيه محتوى مخفي (كلاس has-more من سكربت
+             صغير تحت) — mask دايم كان بيخفّف آخر شريحة حتى بعد ما العميل يوصل لآخر الشريط.
+             الاتجاه من الشمال لأن الصفحة RTL: الحافة اللي بيخرج منها المحتوى هي الشمال. */
+          .st-deptbar-in.has-more{
             mask-image:linear-gradient(to left, #000 calc(100% - 24px), transparent 100%);
             -webkit-mask-image:linear-gradient(to left, #000 calc(100% - 24px), transparent 100%);
           }
         }
       `}</style>
+      {/* ست سطور: الشريط بيسحب، والكلاس بيتشال لما ميبقاش فيه حاجة مخفية — إشارة صادقة مش زينة دايمة. */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html:
+            "(function(){var bars=document.querySelectorAll('.st-deptbar-in');" +
+            "for(var i=0;i<bars.length;i++){(function(el){" +
+            "var upd=function(){var max=el.scrollWidth-el.clientWidth;" +
+            "el.classList.toggle('has-more', max>4 && Math.abs(el.scrollLeft)<max-4);};" +
+            "el.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);upd();})(bars[i]);}})();",
+        }}
+      />
       <div className="st-deptbar-in">
         {shown.map((dept) => (
           <Link key={dept.name} href={storePath(slug, `collection/${encodeURIComponent(dept.name)}`)}>
