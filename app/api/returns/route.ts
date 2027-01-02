@@ -246,23 +246,6 @@ export async function POST(request: Request) {
     // been created without an amount. Measured: return created with 399 refunded fine, return created with
     // null failed 400 twice, and the order stayed «تم الدفع» with the goods already back on the shelf.
     let previousAmount: number | null = null;
-    // حقيقة «الأوردر رجع» ليها كاتب واحد: `order_mark_returned`. الموديول ده كان بيمشي الحالة على
-    // `store_returns` وبس، والأوردر فضل `delivered` و`returned_at` فاضي — يعني البضاعة رجعت للمخزن
-    // والطلب لسه محسوب مسلَّم في التقارير. النداء هنا، والكتابة هناك.
-    if (next === "received" || next === "refunded") {
-      const own = await sb.from("store_returns").select("order_id").eq("id", id).maybeSingle();
-      const orderId = (own.data as { order_id?: string | null } | null)?.order_id ?? null;
-      if (!orderId) {
-        console.error("returns: the return names no order — the order cannot be marked returned", { return: id, status: next });
-      } else {
-        const marked = await sb.rpc("order_mark_returned", { p_order: orderId });
-        // الدالة لسه مش على القاعدة (أو رفضت): بنسجل بصوت عالي ومابنكدبش على الشاشة. الحالة اتغيّرت
-        // فعلًا، واللي بيصلّح بيلاقي السبب في اللوج بدل ما يفتكر إن الأوردر اتعلّم مرتجع.
-        if (marked.error) {
-          console.error("returns: order_mark_returned failed — the order does not know it came back", marked.error.message, { order: orderId, status: next });
-        }
-      }
-    }
     if (next === "refunded" && refund !== null) {
       const before = await sb.from("store_returns").select("amount").eq("id", id).maybeSingle();
       if (before.error) {
@@ -311,6 +294,17 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
+    }
+    // **بعد** ما الحالة اتغيّرت: `order_mark_returned` بتقرا حالة المرتجع بنفسها وبتحسب الاكتمال بعد
+    // التغيير. النداء قبل التغيير كان بيعدّ المرتجعات بحالتها القديمة، فالأوردر مايتعلّمش أبدًا.
+    // وإعادة المخزون حصلت جوه `store_return_set_status` فوق — في نفس المعاملة.
+    if (next === "received" || next === "refunded") {
+      const marked = await sb.rpc("order_mark_returned", { p_return: id });
+      // الدالة لسه مش على القاعدة (أو رفضت): بنسجل بصوت عالي ومابنكدبش على الشاشة. الحالة اتغيّرت
+      // فعلًا، واللي بيصلّح بيلاقي السبب في اللوج بدل ما يفتكر إن الأوردر اتعلّم مرتجع.
+      if (marked.error) {
+        console.error("returns: order_mark_returned failed — the order does not know it came back", marked.error.message, { return: id, status: next });
+      }
     }
     if (next === "refunded" && refund !== null) {
       // Read back rather than write again: the number is on the row, and «اتسجل» has to be the database's
