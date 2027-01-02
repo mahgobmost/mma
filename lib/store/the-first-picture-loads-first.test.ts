@@ -30,7 +30,10 @@ describe("أول صورة في الصفحة", () => {
   it("الباقي بيستنى: الصور التانية lazy", () => {
     // الصور اللي تحت أول شاشة مش بتزاحم اللي فوقها على نفس الشبكة.
     expect(hero).toContain('loading={priority ? "eager" : "lazy"}');
-    expect(read("components/store/product-image.tsx")).toContain('loading="lazy"');
+    // كروت المنتجات lazy افتراضيًا، وأول صورة في الصفحة بس هي اللي بتاخد `eager` + أولوية عالية.
+    const card = read("components/store/product-image.tsx");
+    expect(card).toContain('loading={priority ? "eager" : "lazy"}');
+    expect(card).toContain('fetchPriority={priority ? "high" : "auto"}');
   });
 
   it("الاتصال بأصل الصور بيتفتح من الهيدر (أصل تاني = DNS + TLS)", () => {

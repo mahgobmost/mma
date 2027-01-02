@@ -80,13 +80,14 @@ describe("العدّادات", () => {
   });
 });
 
-describe("حاسبة الشحن", () => {
-  it("بتقرا نفس جدول الفورم، والمحافظة اللي ملهاش سعر بتقول كده", () => {
-    const calc = read("components/store/shipping-calc.tsx");
-    expect(calc).toContain("rates[place]");
-    expect(calc).toContain("مفيش سعر شحن مسجّل لمحافظة");
-    expect(calc).toContain("data-shipping-quote");
-    expect(pdp).toContain("<ShippingCalc");
+describe("سطر الشحن على صفحة المنتج", () => {
+  // الحاسبة كانت select تاني للمحافظة جنب اللي في الفورم — قرارين لنفس الحاجة. بقت سطر واحد بيقول
+  // الحقيقة من نفس جدول الأسعار، والفورم هو اللي بيحسب الرقم النهائي.
+  it("بيقرا نفس جدول الفورم، ومابيوعدش بسعر مش موجود", () => {
+    expect(pdp).not.toContain("<ShippingCalc");
+    expect(pdp).toContain("data-shipping-line");
+    expect(pdp).toContain("const rateValues = Object.values(rates ?? {})");
+    expect(pdp).toContain("الشحن بيتحدد من إعدادات المتجر");
   });
 });
 

@@ -386,7 +386,7 @@ export default function BuyForm({
       ) : null}
       {field("الاسم", (
         <div style={{ display: "grid", gap: 4 }}>
-          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); setRefused(null); }} required aria-invalid={refused === "name"} style={refused === "name" ? { ...input, borderColor: "#b42318" } : input} data-buy-name aria-describedby={refused === "name" ? "err-name" : undefined} />
+          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); setRefused(null); }} required aria-invalid={refused === "name"} style={refused === "name" ? { ...input, borderColor: "#b42318" } : input} data-buy-name autoComplete="name" maxLength={80} aria-describedby={refused === "name" ? "err-name" : undefined} />
           {refused === "name" ? <span id="err-name" role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.name}</span> : null}
         </div>
       ))}
@@ -397,6 +397,10 @@ export default function BuyForm({
             value={phone}
             onChange={(e) => { setPhone(e.target.value); setRefused(null); if (isEgyptMobile(normalizePhone(e.target.value))) saveCart(slug, [{ productId, qty: quantity, ...(variantId ? { variantId } : {}) }], normalizePhone(e.target.value)); }}
             inputMode="tel"
+            type="tel"
+            autoComplete="tel"
+            placeholder="01xxxxxxxxx"
+            maxLength={20}
             required
             aria-invalid={refused === "phone" || Boolean(phone && !phoneOk)}
             style={{ ...input, direction: "ltr", ...(refused === "phone" || (phone && !phoneOk) ? { borderColor: "#b42318" } : {}) }}
@@ -425,7 +429,7 @@ export default function BuyForm({
       )}
       {field("العنوان", (
         <div style={{ display: "grid", gap: 4 }}>
-          <textarea ref={addressRef} value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} required aria-invalid={refused === "address"} style={{ ...input, minHeight: 70, padding: 10, ...(refused === "address" ? { borderColor: "#b42318" } : {}) }} data-buy-address aria-describedby={refused === "address" ? "err-address" : undefined} />
+          <textarea ref={addressRef} value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} required aria-invalid={refused === "address"} style={{ ...input, minHeight: 70, padding: 10, ...(refused === "address" ? { borderColor: "#b42318" } : {}) }} data-buy-address autoComplete="street-address" maxLength={300} placeholder="الشارع ورقم العمارة والعلامة اللي جنبك" aria-describedby={refused === "address" ? "err-address" : undefined} />
           {refused === "address" ? <span id="err-address" role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.address}</span> : null}
         </div>
       ))}

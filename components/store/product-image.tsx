@@ -21,6 +21,8 @@ export function ProductImage({
   alt,
   fit = "cover",
   background,
+  sizes = "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
+  priority = false,
 }: {
   src: string | null | undefined;
   name: string;
@@ -42,6 +44,8 @@ export function ProductImage({
    * بيضا بتاخد ورق المتجر نفسه عشان الحواف ماتبانش كإطار ملوّن حوالين المنتج.
    */
   background?: string;
+  sizes?: string;
+  priority?: boolean;
 }) {
   const initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "؟").toUpperCase();
   return (
@@ -65,8 +69,13 @@ export function ProductImage({
           data-fit={fit}
           src={src}
           alt={alt ?? ""}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
+          sizes={sizes}
+          // المقاس الأصلي معلن قبل التحميل: النسبة محفوظة في الإطار، والقفزة بتبقى صفر.
+          width={1000}
+          height={1250}
           // `absolute` مقصود: الإطار بيحدد المربع، والصورة بتتمدد جواه بالظبط. من غير كده `height:100%`
           // بيتحسب على نسبة الصورة الأصلية، فالصورة تطلع أطول من الإطار وتتقص من فوق وتحت — والقص مرفوض.
           style={

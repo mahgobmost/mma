@@ -24,7 +24,6 @@ import { ProductGallery } from "../../../../../components/store/product-gallery"
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import { PriceCard } from "../../../../../components/store/price-card";
 import { ProductDetails } from "../../../../../components/store/pdp-details";
-import { ShippingCalc } from "../../../../../components/store/shipping-calc";
 import { OrderCountdown } from "../../../../../components/store/order-countdown";
 // الدوال من موديول مش كلاينت: السيرفر بيناديها وقت الرندر.
 import { cutoffHourFrom } from "../../../../../components/store/order-countdown-data";
@@ -187,7 +186,16 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   // عملة الفلوس: كود المتجر/المنتج — البيكسل وبيانات جوجل بيقولوا اللي بيتدفع فعلاً (جنيه).
   const baseCurrency = row.currency ?? "EGP";
   // عملة العرض: اللي الزائر اختارها بسعر الصرف اللي التاجر كتبه. الأرقام اللي على الشاشة بتتحوّل بيها.
-  const currency = shopMoney;
+  const currency = shopMoney;  // سطر واحد بدل حاسبة: لو كل المحافظات بنفس السعر، الرقم بيتقال؛ ولو مختلفة، السطر بيقول إنه بيتحدد
+  // بالمحافظة اللي في الفورم (والفورم هو اللي بيحسبه بالظبط من السيرفر).
+  const rateValues = Object.values(rates ?? {}).filter((value): value is number => typeof value === "number");
+  const oneRate = rateValues.length > 0 && rateValues.every((value) => value === rateValues[0]) ? rateValues[0] : null;
+  const shippingLineText = rateValues.length === 0
+    ? "الشحن بيتحدد من إعدادات المتجر — والفورم هيقولك الرقم قبل ما تأكد."
+    : oneRate !== null
+      ? `الشحن ${egp(oneRate, currency)} لكل المحافظات — والإجمالي بيظهر في الفورم قبل التأكيد.`
+      : "الشحن بيختلف من محافظة لمحافظة — اختار محافظتك في الفورم والإجمالي بيظهر قبل التأكيد.";
+
   // The shop's own numbers: it sells at the displayed price and crosses out the list price. Reading only
   // the list price put 1,300 on a product the shop sells for 699.
   const price = shownPrice(row);
@@ -399,9 +407,12 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
               <OrderCountdown theme={theme} cutoffHour={cutoffHour} />
               {/* شريط الوعود اتشال من هنا: نفس الشرائح التلاتة (الدفع عند الاستلام · الشحن · الاسترجاع)
                   كانت بتترسم مرتين على نفس الصفحة — مرة فوق بالسطر ومرة تحت الزرار — والعميل بيقراها مرتين. */}
-              <div style={{ marginTop: 14 }}>
-                <ShippingCalc theme={theme} governorates={GOVERNORATES} rates={rates} currency={currency} />
-              </div>
+              {/* حاسبة الشحن كانت select تاني للمحافظة فوق الفورم اللي فيه select للمحافظة — قرارين لنفس
+                  الحاجة في اللحظة اللي العميل المفروض يكتب فيها ويأكد. بقت سطر واحد بيقول الحقيقة:
+                  سعر واحد لكل المحافظات → السعر، وأسعار مختلفة → إنه بيتحدد بالمحافظة اللي في الفورم. */}
+              <p style={{ margin: "14px 0 0", fontSize: 13, color: theme.muted }} data-shipping-line>
+                {shippingLineText}
+              </p>
               <BuyForm
                 slug={slug}
                 productId={row.id}
