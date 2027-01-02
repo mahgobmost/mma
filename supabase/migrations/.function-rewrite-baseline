@@ -198,3 +198,6 @@
 # 0361: حارس التينانت جوه orders_page + سياسة قراءة landing_orders لأي عضو مساحة (اتطبّق على الحي).
 0361_orders_page_tenant_guard.sql:orders_page
 0361_orders_page_tenant_guard.sql:orders_page_risk
+# 0362 + 0363: refundedUnknown/pendingRefunds على أساس تاريخ الأوردر (اتطبقوا على الحي قبل ما ينزلوا الريبو).
+0362_sales_report_refunded_unknown.sql:sales_report
+0363_sales_report_refunded_unknown_on_order_date.sql:sales_report
