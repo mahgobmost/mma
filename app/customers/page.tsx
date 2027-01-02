@@ -219,7 +219,7 @@ function CustomersPage() {
     return [...map.values()].sort((a, b) => (a.lastAt < b.lastAt ? 1 : -1));
   }, [orders]);
   // الدور على نفس المساحة اللي فوق: مشاهد = قراية مسموحة، غير عضو = «مش من حقك».
-  const { status: roleStatus, role } = useTeamRole(workspaceId);
+  const { status: roleStatus, role, canEdit, loading: roleLoading } = useTeamRole(workspaceId);
   const empty = emptyAnswer({ status: roleStatus, role, count: customers.length, noun: "عملاء" });
 
   // Blocking is about the number, so the route is handed the customer's newest order and it resolves
@@ -390,14 +390,20 @@ function CustomersPage() {
                   <div className="cust-money">{money(row.spent)}</div>
                   <div className="cust-actions">
                     <a className="cust-wa" href={`https://wa.me/2${row.phone.replace(/^0/, "")}`} target="_blank" rel="noreferrer">واتساب</a>
-                    <Button
-                      size="sm"
-                      kind={isBlocked ? "secondary" : "destructive"}
-                      loading={busy === row.phone}
-                      onClick={() => ask(row)}
-                    >
-                      {isBlocked ? "إلغاء الحظر" : "حظر"}
-                    </Button>
+                    {/* الحظر كتابة. المشاهد بيقرا كل حاجة ومايكتبش — زرار بيدوس عليه وبيرجع مرفوض
+                        أسوأ من زرار مش موجود: بيقول له «جرّب» وهو مش من حقه. */}
+                    {roleLoading ? null : canEdit ? (
+                      <Button
+                        size="sm"
+                        kind={isBlocked ? "secondary" : "destructive"}
+                        loading={busy === row.phone}
+                        onClick={() => ask(row)}
+                      >
+                        {isBlocked ? "إلغاء الحظر" : "حظر"}
+                      </Button>
+                    ) : (
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>قراءة بس</span>
+                    )}
                   </div>
                 </li>
               );

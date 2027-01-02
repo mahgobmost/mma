@@ -416,7 +416,12 @@ export default function DashboardPage() {
             ))}
             <Button kind="secondary" size="sm" disabled={!orders?.length} onClick={() => void exportSheet()}>تصدير Sheets</Button>
             <Button kind="secondary" size="sm" disabled={!orders?.length} onClick={exportCsv}>تصدير CSV</Button>
-            {!orders?.length ? (
+            {/* «مفيش» قبل ما الرد يوصل كدب ولو لثانية: `orders === null` معناها لسه بنقرا، مش فاضي. */}
+            {orders === null ? (
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }} data-why>
+                بيقرا…
+              </span>
+            ) : !orders.length ? (
               <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", alignSelf: "center" }} data-why>
                 مفيش أوردرات في الفترة دي — التصدير بيفتح أول ما يبقى فيه صف.
               </span>
@@ -573,7 +578,14 @@ export default function DashboardPage() {
                   { key: "revenue", label: "قيمة الأوردرات", align: "end", render: (row) => (row.revenue ? money(row.revenue) : DASH) },
                 ]}
                 rows={stats ? stats.byLanding.map(([landing, row]) => ({ id: landing, count: row.count, revenue: row.revenue })) : []}
-                empty={<EmptyState title="مفيش أوردرات في الفترة دي" description="الأرقام هتظهر أول ما يوصل أول أوردر حقيقي." />}
+                empty={
+                  // نفس القاعدة على الجدول: «لسه بنقرا» ≠ «مفيش».
+                  orders === null ? (
+                    <EmptyState title="بيقرا…" description="بنجيب أوردرات الفترة من متجرك." />
+                  ) : (
+                    <EmptyState title="مفيش أوردرات في الفترة دي" description="الأرقام هتظهر أول ما يوصل أول أوردر حقيقي." />
+                  )
+                }
               />
               {stats && stats.noLanding.count > 0 ? (
                 <p style={{ margin: "10px 0 0", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>

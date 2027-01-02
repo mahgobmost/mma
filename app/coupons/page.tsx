@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { couponCode } from "@/lib/coupons/code";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { useTeamRole } from "@/lib/auth/role";
 
 type Kind = "percent" | "fixed" | "free_shipping";
 
@@ -54,6 +55,10 @@ export default function CouponsPage() {
   /** عدد الكوبونات في القاعدة (مش الصفوف اللي وصلت). `null` = مش معروف. */
   const [total, setTotal] = useState<number | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  // الكوبونات كتابة: المشاهد بيقرا القايمة ومايشوفش زرار بيعدّل. السيرفر بيرفض أصلًا، بس الزرار
+  // اللي بيرجع مرفوض بيقول للتاجر «جرّب» وهو مش من حقه.
+  const { canEdit, loading: roleLoading } = useTeamRole(workspaceId);
+  const readOnly = !roleLoading && !canEdit;
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -242,8 +247,14 @@ export default function CouponsPage() {
               </Field>
             </div>
             <div>
-              <Button loading={busy} onClick={() => void save()}>{editing ? "احفظي التعديل" : "أضيفي الكوبون"}</Button>
-              {editing ? <Button kind="secondary" onClick={() => { setEditing(null); setCode(""); }}>إلغاء التعديل</Button> : null}
+              {readOnly ? (
+                <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>قراءة بس — الكوبونات بتتعدّل بصلاحية تعديل.</span>
+              ) : (
+                <>
+                  <Button loading={busy} onClick={() => void save()}>{editing ? "احفظي التعديل" : "أضيفي الكوبون"}</Button>
+                  {editing ? <Button kind="secondary" onClick={() => { setEditing(null); setCode(""); }}>إلغاء التعديل</Button> : null}
+                </>
+              )}
             </div>
           </div>
         </Card>
@@ -283,8 +294,12 @@ export default function CouponsPage() {
                   >
                     تعديل
                   </Button>
-                  <Button kind="secondary" size="sm" onClick={() => void toggle(row)}>{row.active ? "وقّفيه" : "فعّليه"}</Button>
-                  <Button kind="secondary" size="sm" onClick={() => setRemoving(row)}>حذف</Button>
+                  {readOnly ? null : (
+                    <>
+                      <Button kind="secondary" size="sm" onClick={() => void toggle(row)}>{row.active ? "وقّفيه" : "فعّليه"}</Button>
+                      <Button kind="secondary" size="sm" onClick={() => setRemoving(row)}>حذف</Button>
+                    </>
+                  )}
                 </span>
               </li>
             ))}
