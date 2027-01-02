@@ -3,7 +3,8 @@
 الميجريشن: `supabase/migrations/webhook_delivery.sql` (**بلا رقم** — الباني بيخصصه)
 الرجوع: `supabase/rollbacks/destructive/webhook_delivery_rollback.sql`
 الاختبارات: `lib/webhooks/*.test.ts` (٣٤) · `lib/db/webhook-delivery.test.ts` (١٢)
-القياس على Postgres حقيقي: ١٦/١٦ (السطور تحت)
+اختبار القبول على قاعدة حقيقية: `SUPABASE_DB_URL=… node scripts/qa-webhooks.mjs` (١٤ فحص، معاملة واحدة و`rollback`)
+القياس على Postgres حقيقي: ١٦/١٦ محليًا · ١٤/١٤ لسكربت القبول (نفس السطور تحت)
 السر المطلوب على القاعدة: `app.webhook_key` (`docs/ops/settings.md`)
 
 ## المسار
