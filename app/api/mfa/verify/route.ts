@@ -82,7 +82,16 @@ export async function POST(request: Request) {
   }
 
   const marked = await mfaClient().rpc("mfa_mark_session", { p_session: key, p_hours: SESSION_HOURS });
-  if (marked.error) return refusal("verify_failed", "مقدرناش نسجل التحقق — جرّب تاني.", 500);
+  if (marked.error) {
+    // توكن بلا `session_id` بيبني مفتاح `t:<hash>`، ودالة `mfa_mark_session` بترفضه بـ`session_required`.
+    // الرد كان 500 «مقدرناش نسجل التحقق» — جملة بتقول للمستخدم إن الخادم واقع، والمطلوب منه حاجة واحدة:
+    // خروج ودخول تاني. الحالة دي ليها كود وجملة بتقولها.
+    const text = `${marked.error.code ?? ""} ${marked.error.message ?? ""}`;
+    if (/session_required|p_session|invalid.*session/i.test(text)) {
+      return refusal("session_unknown", "الجلسة دي مش معروفة للقاعدة — سجّل خروج وادخل تاني، وبعدها اكتب الرمز.", 409);
+    }
+    return refusal("verify_failed", "مقدرناش نسجل التحقق — جرّب تاني.", 500);
+  }
 
   const after = (await readState(who.client, key)) ?? state;
   return NextResponse.json(

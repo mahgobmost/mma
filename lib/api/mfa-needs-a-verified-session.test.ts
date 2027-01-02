@@ -19,10 +19,11 @@ describe("المصادقة الثانية: القرارات بتقف على ال
     }
   });
 
-  it("حالة مش مقروءة = رفض، والدالة الغايبة وحدها استثناء", () => {
-    // الدالة الغايبة (ميجريشن لسه ما نزلش) = الميزة مش موجودة، والسماح هو الصح.
+  it("حالة مش مقروءة = رفض، والدالة الغايبة مش استثناء", () => {
+    // **القرار اتغيّر بأمر المراجعة:** «الدالة الغايبة = سماح» كان fail-open — أي خطأ في القاعدة كان
+    // بيبقى بوابة مفتوحة. الغياب بقى `null` زي أي خطأ، والبوابة بتحوّله 503 بجملة تقول السبب.
     expect(server).toContain("PGRST202");
-    expect(server).toContain("functionMissing(error) ? stateFrom(null) : null");
+    expect(server).not.toContain("functionMissing(error) ? stateFrom(null)");
     // وأي خطأ تاني بيرجع null، والبوابة بتحوّله رفض 503 بدل ما تعدّي.
     expect(server).toContain("if (!state) return stateUnavailableGate();");
     const policy = read("lib/mfa/policy.ts");

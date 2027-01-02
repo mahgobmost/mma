@@ -93,8 +93,13 @@ function functionMissing(error: { code?: string; message?: string } | null): boo
 /** حالة المصادقة الثانية للحساب ده، ومعاها هل الجلسة دي عدّت. `null` = مقدرناش نقرا. */
 export async function readState(client: SupabaseClient, key: string): Promise<MfaState | null> {
   const { data, error } = await mfaClient().rpc("mfa_state", { p_session: key });
-  // الدالة مش موجودة (ميجريشن لسه ما اتطبّقش) = «مفيش مصادقة تانية»، والنظام بيكمل زي الأول.
-  if (error) return functionMissing(error) ? stateFrom(null) : null;
+  // الدالة مش موجودة = الميزة مش منزّلة، **مش** «مفيش مصادقة تانية». الأول كانت الغيبة دي بترجّع حالة
+  // فاضية، يعني البوابة بتفتح لكل حد لما الدالة تغيب (fail-open) — خطأ في القاعدة كان بيبقى سماحًا.
+  // دلوقتي أي خطأ بيرجّع `null` = «مش عارف»، والبوابة بتقف بجملة تقول السبب (`stateUnavailableGate`).
+  if (error) {
+    console.error(`mfa: state_unavailable: ${functionMissing(error) ? "function_missing" : error.message}`);
+    return null;
+  }
   return stateFrom(data);
 }
 
@@ -117,7 +122,10 @@ export async function gateForToken(token: string, client: SupabaseClient): Promi
 export async function sessionIsVerified(token: string, client: SupabaseClient): Promise<boolean> {
   const state = await readState(client, await sessionKey(token));
   if (!state) return false;
-  return !state.enrolled || state.verified;
+  // **يفشل مغلقًا:** «الحساب مش مفعّل» مش إذن. كان `!state.enrolled ||` بيرجّع `true` لحساب لسه مافعلّاش
+  // المصادقة الثانية — يعني كلمة سر مسروقة على حساب غير مفعّل كانت تشيل/تولّد من غير أي عامل تاني.
+  // اللي عايز يفعّل بيفعّل من مسار التفعيل، واللي عايز يشيل لازم جلسته تكون عدّت التحقق.
+  return state.verified;
 }
 
 export type PasswordCheck = { ok: boolean; reason: "right" | "wrong" | "not_configured" };
