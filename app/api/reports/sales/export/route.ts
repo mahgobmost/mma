@@ -186,7 +186,7 @@ export async function GET(request: Request) {
       rows: payload.rows_done ?? 0,
       total: payload.total ?? null,
       last_progress_at: job.updated_at ?? null,
-      message: exportProgressMessage(payload, job.updated_at ?? null),
+      message: exportProgressMessage(payload, job.updated_at ?? job.created_at ?? null, new Date(), String(job.status ?? "running")),
     });
   }
 

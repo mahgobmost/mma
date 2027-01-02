@@ -10,10 +10,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SALES_EXPORT_KIND } from "./sales-job";
 
-/** الحد اللي بعده المهمة بتتعتب ميتة. أطول من أطول تصدير مقيس بمسافة. */
+/** الحد اللي بعده المهمة الشغالة بتتعتب ميتة. أطول من أطول تصدير مقيس بمسافة. */
 export const REAP_AFTER_MS = 10 * 60 * 1000;
 
-export type ReapVerdict = { due: false } | { due: true; minutes: number };
+/**
+ * الحد اللي بعده مهمة **في الطابور** بتتعتب ضايعة.
+ *
+ * ده مش نفس حد التشغيل: المهمة اللي مستنية الـcron مش «واقفة» — هي مستنية دورها، والـcron بياخد
+ * الوظايف كل ما يلف. على الحي وظيفة قعدت `queued` ٢٩ دقيقة قبل ما تتاخد، والكنّاس قتلها بعد ١٠
+ * دقايق برسالة «عدّى 10 دقايق بلا تقدّم» — **وظيفة اتقتلت قبل ما تبتدي**. ٤٥ دقيقة أطول من أطول
+ * انتظار مقيس بمسافة، وبرضه مش للأبد.
+ */
+export const QUEUE_WAIT_MS = 45 * 60 * 1000;
+
+export type ReapVerdict = { due: false } | { due: true; minutes: number; waiting: boolean };
 
 /**
  * الحكم على مهمة واحدة. المرجع بالترتيب: `updated_at` ثم `started_at` ثم `created_at` — صف قديم بلا
@@ -21,14 +31,24 @@ export type ReapVerdict = { due: false } | { due: true; minutes: number };
  */
 export function reapDue(input: { status: string; lastProgressAt: string | null; now?: Date }): ReapVerdict {
   if (input.status !== "queued" && input.status !== "running") return { due: false };
-  const fallback = Math.round(REAP_AFTER_MS / 60000);
-  if (!input.lastProgressAt) return { due: true, minutes: fallback };
+  // المستنية دورها ليها مهلة أطول: الـcron هو اللي بياخدها، ومش ذنبها إنه لف بعد ٢٩ دقيقة.
+  const waiting = input.status === "queued";
+  const limitMs = waiting ? QUEUE_WAIT_MS : REAP_AFTER_MS;
+  const fallback = Math.round(limitMs / 60000);
+  if (!input.lastProgressAt) return { due: true, minutes: fallback, waiting };
   const now = input.now ?? new Date();
   const at = new Date(input.lastProgressAt).getTime();
-  if (!Number.isFinite(at)) return { due: true, minutes: fallback };
+  if (!Number.isFinite(at)) return { due: true, minutes: fallback, waiting };
   const idleMs = now.getTime() - at;
-  if (idleMs < REAP_AFTER_MS) return { due: false };
-  return { due: true, minutes: Math.floor(idleMs / 60000) };
+  if (idleMs < limitMs) return { due: false };
+  return { due: true, minutes: Math.floor(idleMs / 60000), waiting };
+}
+
+/** رسالة الفشل بتفرّق بين «محدش خدها من الطابور» و«ابتدي ووقفت» — التاجر بيعمل حاجة مختلفة في الحالتين. */
+export function reapMessage(verdict: { waiting: boolean; minutes: number }): string {
+  return verdict.waiting
+    ? `timeout: الوظيفة قعدت ${verdict.minutes} دقيقة في الطابور ومحدش خدها — اتقفلت. جرّب تصدير تاني.`
+    : `timeout: التصدير عدّى ${verdict.minutes} دقيقة بلا تقدّم — اتقفل. جرّب تصدير تاني، ولو اتكرر قسّم الفترة على شهور.`;
 }
 
 export type ReapResult = { reaped: string[]; chunksCleared: number };
@@ -53,26 +73,31 @@ export async function reapStalledExports(
   if (read.error) throw new Error(`reap_read_failed: ${read.error.message}`);
 
   const rows = (read.data ?? []) as Array<{ id: string; status: string; updated_at?: string | null; started_at?: string | null; created_at?: string | null }>;
-  const stale: Array<{ id: string; minutes: number }> = [];
+  const stale: Array<{ id: string; minutes: number; waiting: boolean }> = [];
   for (const row of rows) {
     const verdict = reapDue({ status: row.status, lastProgressAt: row.updated_at ?? row.started_at ?? row.created_at ?? null, now });
-    if (verdict.due) stale.push({ id: row.id, minutes: verdict.minutes });
+    if (verdict.due) stale.push({ id: row.id, minutes: verdict.minutes, waiting: verdict.waiting });
   }
   if (!stale.length) return { reaped: [], chunksCleared: 0 };
 
-  const ids = stale.map((entry) => entry.id);
-  const closed = await sb
-    .from("jobs")
-    .update({
-      status: "failed",
-      finished_at: now.toISOString(),
-      last_error: "timeout: التصدير عدّى 10 دقايق بلا تقدّم — اتقفل. جرّب تصدير تاني، ولو اتكرر قسّم الفترة على شهور.",
-    })
-    .in("id", ids)
-    .in("status", ["queued", "running"])
-    .select("id");
-  if (closed.error) throw new Error(`reap_close_failed: ${closed.error.message}`);
-  const reaped = ((closed.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+  // مجموعتين، رسالتين: اللي محدش خدها من الطابور مش زي اللي ابتدت ووقفت. **نداء لكل مجموعة، مش لكل
+  // مهمة** — الرسالة مختلفة، والقفل لسه قراية واحدة وكتابة واحدة لكل نوع.
+  const queued = stale.filter((entry) => entry.waiting);
+  const running = stale.filter((entry) => !entry.waiting);
+  const close = async (entries: typeof stale) => {
+    if (!entries.length) return [] as string[];
+    const message = reapMessage({ waiting: entries[0]?.waiting ?? false, minutes: Math.max(...entries.map((entry) => entry.minutes)) });
+    const closed = await sb
+      .from("jobs")
+      .update({ status: "failed", finished_at: now.toISOString(), last_error: message })
+      .in("id", entries.map((entry) => entry.id))
+      .in("status", ["queued", "running"])
+      .select("id");
+    if (closed.error) throw new Error(`reap_close_failed: ${closed.error.message}`);
+    return ((closed.data ?? []) as Array<{ id: string }>).map((row) => row.id);
+  };
+  const reaped = [...(await close(queued)), ...(await close(running))];
+  if (!reaped.length) return { reaped: [], chunksCleared: 0 };
 
   // الدفعات بتتمسح مع المهمة: الملف الناقص مش ملف، وسيبه بيتنزّل أسوأ من إنه مايتنزّلش.
   const cleared = await sb.from("export_file_chunks").delete().in("job_id", reaped).select("seq");

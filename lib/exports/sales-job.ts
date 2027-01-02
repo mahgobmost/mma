@@ -107,10 +107,20 @@ export function exportFileName(payload: SalesExportPayload): string {
  *
  * «بيتجهّز» من غير رقم ولا وقت كانت بتتقال على مهمة ميتة من ١١ دقيقة — والشاشة كانت بتكدب على التاجر.
  */
-export function exportProgressMessage(payload: SalesExportPayload, lastProgressAt?: string | null, now: Date = new Date()): string {
+export function exportProgressMessage(
+  payload: SalesExportPayload,
+  lastProgressAt?: string | null,
+  now: Date = new Date(),
+  status: string = "running",
+): string {
   const done = typeof payload.rows_done === "number" ? payload.rows_done : 0;
   const age = lastProgressAt ? Math.max(0, Math.floor((now.getTime() - new Date(lastProgressAt).getTime()) / 1000)) : null;
   const when = age === null ? "" : age < 60 ? ` · آخر تقدّم من ${age} ثانية` : ` · آخر تقدّم من ${Math.floor(age / 60)} دقيقة`;
+  // «في الطابور» مش «بيتجهّز»: المهمة المستنية دورها محدش لمسها، و«آخر تقدّم من ٤ دقيقة» على وظيفة
+  // مابدأتش تطمين كداب — التاجر بيسيب متجره ويستنى تصدير واقف.
+  if (status === "queued") {
+    return age === null ? "في الطابور — مستنية دورها، مابدأتش لسه" : `في الطابور — مستنية دورها من ${Math.floor(age / 60)} دقيقة، مابدأتش لسه`;
+  }
   if (typeof payload.total !== "number") return `بيتجهّز — بنعدّ أوردرات الفترة${when}`;
   return `بيتجهّز — ${done} من ${payload.total} صف${when}`;
 }

@@ -56,11 +56,25 @@ describe("الكنس متوصل بالدورة", () => {
     expect(tick).toContain("jobs/tick: reap_failed");
   });
 
-  it("القفل والمسح نداء واحد لكل واحد — مش لف بنداء لكل مهمة", () => {
-    expect(reap).toContain('.in("id", ids)');
+  it("القفل والمسح بعدد الحالات مش بعدد المهام — والرسالة بتفرّق بين الطابور والتشغيل", () => {
+    // الحارس بيقيس المعنى: القفل بيتنده مرة لكل **حالة** (طابور/تشغيل)، مش مرة لكل مهمة، ومسح الدفعات
+    // نداء واحد. اللي بيمنع اللف على المهام هو الشرط التاني — مش اسم متغيّر.
+    const closes = reap.match(/\.from\("jobs"\)\s*\n?\s*\.update\(/g) ?? [];
+    expect(closes.length).toBeGreaterThan(0);
+    expect(closes.length).toBeLessThanOrEqual(2);
     expect(reap).toContain('.delete().in("job_id", reaped)');
     expect(reap).toContain("timeout:");
+    expect(reap).toContain("reapMessage");
     expect(reap).not.toMatch(/for \([^)]*\)[^{]*\{[^}]*await sb/);
+  });
+
+  it("المهمة اللي في الطابور مابتتقفلش بمهلة التشغيل", () => {
+    // ٢٩ دقيقة في الطابور اتقاست على الحي قبل ما تتاخد — الكنس قتلها بعد ١٠. المهلة أطول من كده.
+    const queued = reapDue({ status: "queued", lastProgressAt: ago(10 * 60 * 1000), now });
+    expect(queued.due).toBe(false);
+    const stillWaiting = reapDue({ status: "queued", lastProgressAt: ago(60 * 60 * 1000), now });
+    expect(stillWaiting.due).toBe(true);
+    expect(stillWaiting.due && stillWaiting.waiting).toBe(true);
   });
 });
 
