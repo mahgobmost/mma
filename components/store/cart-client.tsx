@@ -193,6 +193,8 @@ export default function CartClient({
   // What has already been asked for. A product that really left the shop comes back missing, and asking
   // for it again on every render would be a request per keystroke for an answer that will not change.
   const asked = useRef<Set<string>>(new Set());
+  // مفتاح التكرار بتاع محاولة الشراء الحالية: ثابت عبر إعادة المحاولة، جديد بعد نجاح.
+  const idempotencyKey = useRef<string | null>(null);
   // Two reads can fail: the page's read of the catalogue, and the read by id for the lines it missed.
   // Either one leaves the bag unreadable, and the card says so instead of guessing what is in it.
   const loadFailed = catalogueFailed || readFailed;
@@ -571,9 +573,12 @@ export default function CartClient({
           // Storage refused; the confirmation still works for this visit.
         }
       }
+      // المفتاح بيتولد مرة واحدة للمحاولة (مش للنداء): الضغط التاني بعد فشل شبكة بيبعت نفس المفتاح
+      // فالطلب مايتكررش. والمعاينة مابتبعتش مفتاح لأنها مش بتعمل أوردر.
+      if (!preview && !idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
       const response = await fetch("/api/store/cart-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(preview || !idempotencyKey.current ? {} : { "x-idempotency-key": idempotencyKey.current }) },
         body: JSON.stringify({ slug, items: priced, governorate, coupon, name, phone: normalizePhone(phone), address, preview }),
       });
       const data = (await response.json()) as Record<string, unknown>;

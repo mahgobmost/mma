@@ -106,6 +106,8 @@ export default function BuyForm({
   const phoneRef = useRef<HTMLInputElement | null>(null);
   const govRef = useRef<HTMLSelectElement | null>(null);
   const addressRef = useRef<HTMLTextAreaElement | null>(null);
+  // مفتاح التكرار بتاع محاولة الشراء الحالية (يتصفّر بعد نجاح، فالشراء الجاي مفتاح جديد).
+  const idempotencyKey = useRef<string | null>(null);
   // الإجمالي راجع من السيرفر؛ لو مارجعش، التأكيد بيقول «—» بدل «٠» — العميل مايتقالهوش إن أوردره ببلاش.
   const [done, setDone] = useState<{ number: string; total: number | null } | null>(null);
 
@@ -205,10 +207,13 @@ export default function BuyForm({
     placing.current = true;
     setBusy(true);
     setNote(null);
+    // مفتاح واحد للمحاولة الواحدة: الضغط التاني بعد فشل الشبكة بيبعت نفس المفتاح فالطلب مايتكررش،
+    // والشراء الجديد بعد نجاح بياخد مفتاح جديد.
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
     try {
       const res = await fetch("/api/store/order", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-idempotency-key": idempotencyKey.current },
         body: JSON.stringify({ slug, productId, name, phone: normalizePhone(phone), governorate, address, quantity, coupon, variantId: variantId || null, termsAccepted: accepted }),
       });
       const out = (await res.json()) as { ok?: boolean; orderId?: string | null; number?: string; total?: number; discount?: number; message?: string; code?: string };

@@ -19,6 +19,7 @@ import { lineTotal, shippingRules } from "@/lib/store/slice";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
+import { idempotencyGate } from "../../../../lib/orders/idempotency-gate";
 import { termsProblem, termsRequired } from "@/lib/store/terms";
 import { qtyLimitsFrom, qtyProblem } from "@/lib/store/qty-limits";
 
@@ -252,6 +253,20 @@ export async function POST(request: Request) {
   // الكتابة بمفتاح عام: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة الإدارية في الفرع
   // غير المخصوص بس. بمفتاح الخدمة الحمايات دي كلها بتتخطى (سعر 1 على منتج بـ250 اتقبل في تجربة).
   // القرايات اللي فوق لسه على `publicReader()` — القراية محتاجة المفتاح، الكتابة لأ.
+  // مفتاح التكرار: نفس الطلب اتبعت مرتين = أوردر واحد، في اللاندنج زي المتجر.
+  const gate = await idempotencyGate({
+    header: request.headers.get("x-idempotency-key"),
+    workspaceId: String(workspaceId ?? ""),
+    fields: { productId: (row as { product_id?: string | null } | null)?.product_id ?? null, variantId: null, quantity: Math.floor(quantity), phone: phone ?? "", total, governorate, coupon: coupon?.code ?? null },
+    lookup: (ws, key) => sb.rpc("order_by_idempotency", { p_workspace: ws, p_key: key }),
+    readOrderNo: (id) => sb.from("landing_orders").select("order_no").eq("id", id).maybeSingle(),
+  });
+  if (gate.kind === "reused") {
+    return NextResponse.json({ ok: false, code: "idempotency_key_reused", message: "الطلب ده اتبعت بمفتاح مستخدم قبل كده لطلب تاني — حدّث الصفحة وجرّب تاني." }, { status: 422 });
+  }
+  if (gate.kind === "duplicate") {
+    return NextResponse.json({ ok: true, duplicate: true, orderId: gate.orderId, number: gate.orderNo, total, discount, quantity: Math.floor(quantity) });
+  }
   const placed = await callOrderPlace({
     ip,
     row: {
@@ -287,6 +302,8 @@ export async function POST(request: Request) {
       first_seen_at: new Date().toISOString(),
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.
+      // مفتاح التكرار وبصمته وحالته — من البوابة.
+      ...gate.columns,
       status: "new",
       payment_status: "unpaid",
     },

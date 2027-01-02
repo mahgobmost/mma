@@ -24,6 +24,7 @@ import { humanWriteError } from "@/lib/ui/error-text";
 import { closedStoreRefusal, cookieValue } from "../../../../lib/storefront/maintenance";
 import { STORE_KEY_COOKIE } from "../../../../lib/storefront/maintenance-cookie";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
+import { idempotencyGate } from "../../../../lib/orders/idempotency-gate";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 
@@ -382,6 +383,29 @@ export async function POST(request: Request) {
   // `callOrderPlace` بينادي بمفتاح الخدمة ومعاه `p_visitor => true`: مفتاح الخدمة محتاجينه لأن `0321`
   // منعت `anon`، و`p_visitor` بيرجّع كل حمايات الزائر (السعر من `store_products`، الملكية، الحدود،
   // تصفير الأعمدة الإدارية) — من غيرها أي حد يبعت سعر 1 ويتقبل.
+  // مفتاح التكرار للسلة: البصمة على السلة كلها (منتجات مرتّبة + عدد القطع + الرقم + الإجمالي + المحافظة
+  // + الكوبون)، فإعادة إرسال نفس السلة بتضرب نفس البصمة.
+  const gate = await idempotencyGate({
+    header: request.headers.get("x-idempotency-key"),
+    workspaceId: store.workspace_id,
+    fields: {
+      productId: ordered.map((line) => String(line.productId ?? "")).join("+"),
+      variantId: null,
+      quantity: ordered.reduce((sum, line) => sum + Math.floor(line.qty), 0),
+      phone,
+      total: pricing.total,
+      governorate,
+      coupon: coupon?.code ?? null,
+    },
+    lookup: (ws, key) => sb.rpc("order_by_idempotency", { p_workspace: ws, p_key: key }),
+    readOrderNo: (id) => sb.from("landing_orders").select("order_no").eq("id", id).maybeSingle(),
+  });
+  if (gate.kind === "reused") return fail(422, "idempotency_key_reused", "الطلب ده اتبعت بمفتاح مستخدم قبل كده لطلب تاني — حدّث الصفحة وجرّب تاني.");
+  if (gate.kind === "duplicate") {
+    return NextResponse.json({ ok: true, duplicate: true, orderId: gate.orderId, number: gate.orderNo, total: pricing.total, discount });
+  }
+  Object.assign(order, gate.columns);
+
   const ip = header("cf-connecting-ip") || null;
   const place = async (row: Record<string, unknown>) => callOrderPlace({ row, lines: orderLines, ip });
 

@@ -135,7 +135,11 @@ describe("an order that was written but never confirmed", () => {
     expect(placeAt).toBeGreaterThan(recoverAt);
     const block = route.slice(recoverAt, placeAt);
     expect(block).not.toContain(".insert(");
-    expect(block).not.toContain(".rpc(");
+    // «هل ده نفس الأوردر؟» قراره في `order_place` وحدها. الاستثناء الوحيد المسموح: السؤال عن **مفتاح
+    // التكرار** (`order_by_idempotency`) — ده سؤال تاني: «الطلب ده اتبعت قبل كده؟» مش «الأوردر ده موجود؟»،
+    // والإجابة عليه قبل الكتابة هي اللي بتمنع أوردر تاني بنفس المفتاح لو نافذة التكرار في الدالة عدّت.
+    const rpcCalls = [...block.matchAll(/\.rpc\(\s*"([^"]+)"/g)].map((match) => match[1]);
+    expect(rpcCalls.filter((name) => name !== "order_by_idempotency"), "قرار تاني للتكرار جنب order_place").toEqual([]);
   });
 
   it("the route writes nothing itself: the order and its lines go through order_place", () => {

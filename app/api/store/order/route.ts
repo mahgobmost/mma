@@ -23,6 +23,7 @@ import { rateRefusal } from "../../../../lib/store/no-rate-is-two-different-thin
 import { liveRatesWithSource, liveShippingRules } from "../../../../lib/orders/shipping";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { callOrderPlace } from "../../../../lib/orders/place-call";
+import { idempotencyGate } from "../../../../lib/orders/idempotency-gate";
 import { placeFailure, placedNumber, type PlaceAnswer } from "../../../../lib/orders/place";
 import { isEgyptMobile, normalizePhone } from "@/lib/orders/phone";
 import { closedStoreRefusal, cookieValue } from "../../../../lib/storefront/maintenance";
@@ -246,6 +247,21 @@ export async function POST(request: Request) {
   // الكتابة بمفتاح عام: `order_place` بتتحقق من السعر والإجمالي وتصفّر الأعمدة الإدارية في الفرع
   // غير المخصوص بس. بمفتاح الخدمة الحمايات دي كلها بتتخطى (سعر 1 على منتج بـ250 اتقبل في تجربة).
   // القرايات اللي فوق لسه على `publicReader()` — القراية محتاجة المفتاح، الكتابة لأ.
+  // مفتاح التكرار قبل الكتابة: نفس الطلب اتبعت مرتين = أوردر واحد (البوابة مشتركة مع المسارين التانيين).
+  const gate = await idempotencyGate({
+    header: request.headers.get("x-idempotency-key"),
+    workspaceId: store.workspace_id,
+    fields: { productId: row.id, variantId: chosen?.id ?? null, quantity: Math.floor(quantity), phone, total, governorate, coupon: coupon?.code ?? null },
+    lookup: (ws, key) => sb.rpc("order_by_idempotency", { p_workspace: ws, p_key: key }),
+    readOrderNo: (orderId) => sb.from("landing_orders").select("order_no").eq("id", orderId).maybeSingle(),
+  });
+  if (gate.kind === "reused") {
+    return fail(422, "idempotency_key_reused", "الطلب ده اتبعت بمفتاح مستخدم قبل كده لطلب تاني — حدّث الصفحة وجرّب تاني.");
+  }
+  // إعادة إرسال: نفس الأوردر اللي موجود، ومفيش كتابة تانية (ولا استهلاك كوبون تاني ولا تنبيه تاني).
+  if (gate.kind === "duplicate") {
+    return NextResponse.json({ ok: true, duplicate: true, orderId: gate.orderId, number: gate.orderNo, total, discount, quantity: Math.floor(quantity), product: row.name, variant: chosen?.label ?? null });
+  }
   const placed = await callOrderPlace({
     ip,
     row: {
@@ -283,6 +299,8 @@ export async function POST(request: Request) {
       fee: money.fee,
       quantity: Math.floor(quantity),
       unit_price: roundMoney(money.unit),
+      // مفتاح التكرار وبصمته وحالته — من البوابة، مش محسوبين هنا.
+      ...gate.columns,
       status: "new",
       // Sent, not left to the table's default: the function refuses a row without it, and a default
       // that changes under the production path is an outage nobody edited a line for.
