@@ -26,6 +26,13 @@ export function DeptBar({ slug, depts, theme }: { slug: string; depts: Dept[]; t
           /* الموبايل: شرائح بتنسحب، بنفس منطق الرفوف — مفيش هامش سالب ومفيش سكرول للصفحة. */
           .st-deptbar-in{gap:8px;padding:8px var(--st-gutter)}
           .st-deptbar a{min-height:44px;padding:0 14px;border:1px solid var(--st-line);border-radius:999px;background:var(--st-paper);font-size:12.5px}
+          /* إشارة إن فيه المزيد: الشريط بيسحب أفقيًا، ومن غير تدرّج على الحافة آخر شريحة بتبان مقطوعة
+             كأنها آخر حاجة. الـmask بيخفّف آخر ٢٤px — الشريحة نفسها بتفضل موجودة ومقروءة، وبيبان
+             إن فيه كمان. الاتجاه من اليمين لأن الصفحة RTL: الحافة اللي بيخرج منها المحتوى هي الشمال. */
+          .st-deptbar-in{
+            mask-image:linear-gradient(to left, #000 calc(100% - 24px), transparent 100%);
+            -webkit-mask-image:linear-gradient(to left, #000 calc(100% - 24px), transparent 100%);
+          }
         }
       `}</style>
       <div className="st-deptbar-in">
