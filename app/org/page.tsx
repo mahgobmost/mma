@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth-guard";
 import { Shell } from "@/components/shell";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { KNOWN_MODELS, allowanceNotInstalled, budgetState, generateKey, hashKey, keyPrefix, keyUsable, settingsProblems, type ApiKey, type OrgSettings } from "@/lib/org/settings";
 import { Badge, Banner, Button, Card, EmptyState, Input, PageHeader, Select, Table } from "@/components/ui/kit";
 import { StatTile } from "@/components/stat-tile";
@@ -32,7 +33,28 @@ function OrgPage() {
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const orgs = await sb.from("organizations").select("id,name").order("created_at", { ascending: true }).limit(1).maybeSingle();
+    // منظمة **المساحة المختارة**، مش أول منظمة في القاعدة: حساب في أكتر من منظمة كان بيفتح شاشة
+    // منظمة تانية، واسمها في الهيدر بيبان كأنه منظمته. المصدر نفسه اللي كل الشاشات بتقرا منه.
+    const active = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    if (active.error) {
+      setError(active.error);
+      return;
+    }
+    if (!active.id) {
+      setError("مفيش مساحة عمل على الحساب ده.");
+      return;
+    }
+    const linked = await sb.from("workspaces").select("organization_id").eq("id", active.id).maybeSingle();
+    if (linked.error) {
+      setError(humanError(linked.error));
+      return;
+    }
+    const organizationId = (linked.data as { organization_id?: string | null } | null)?.organization_id ?? null;
+    if (!organizationId) {
+      setError("المساحة اللي مفتوحة مش مربوطة بمنظمة لسه — افتح متجر من /themes وبعدها ارجع.");
+      return;
+    }
+    const orgs = await sb.from("organizations").select("id,name").eq("id", organizationId).maybeSingle();
     if (orgs.error) {
       setError(humanError(orgs.error));
       return;

@@ -10,13 +10,15 @@
 // remembered in the cookie every screen and every route already reads.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { chooseWorkspace, chosenWorkspace, listMyWorkspaces, pickActive, type MyWorkspace } from "@/lib/workspaces/active";
+import { chooseWorkspace, chosenWorkspace, listMyWorkspaces, pickerChoice, type MyWorkspace } from "@/lib/workspaces/active";
 
 const ROLE_LABEL: Record<string, string> = { owner: "مالك", editor: "محرر", viewer: "مشاهد — قراءة بس" };
 
 export function WorkspaceSwitcher() {
   const [rows, setRows] = useState<MyWorkspace[]>([]);
   const [active, setActive] = useState<string>("");
+  // الكوكي بتشاور على مساحة مش على الحساب؟ الشاشة تقولها بدل ما تعرض مساحة تانية وتفضل ساكتة.
+  const [known, setKnown] = useState(true);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,12 +36,31 @@ export function WorkspaceSwitcher() {
           return;
         }
         setRows(list);
-        setActive(pickActive(list.map((row) => ({ id: row.id })), chosenWorkspace()) ?? "");
+        const picked = pickerChoice(list, chosenWorkspace());
+        setActive(picked.id ?? "");
+        setKnown(picked.known);
       } catch {
         setNote("قايمة المساحات ماجاتش — جرّب تحديث الصفحة.");
       }
     })();
   }, []);
+
+  // تاب تاني غيّر الكوكي؟ الليبل لازم يتبعها. `storage` مش بيتبعت للكوكي، فبنقراها عند الرجوع للتاب.
+  useEffect(() => {
+    const sync = () => {
+      const chosen = chosenWorkspace();
+      if (!chosen || chosen === active) return;
+      const picked = pickerChoice(rows, chosen);
+      setActive(picked.id ?? "");
+      setKnown(picked.known);
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [rows, active]);
 
   if (note) return <p style={{ margin: 0, fontSize: 11.5, color: "rgba(255,255,255,.86)" }}>{note}</p>;
   if (rows.length < 2) return null;
@@ -60,6 +81,12 @@ export function WorkspaceSwitcher() {
         }}
         style={{ background: "rgba(255,255,255,.12)", color: "#fff", border: "1px solid rgba(255,255,255,.28)", borderRadius: 8, padding: "4px 8px" }}
       >
+        {known ? null : (
+          // مش خيار: بيقول الحقيقة بس. الكوكي بتشاور على مساحة مش على الحساب، والطلبات رايحة عليها.
+          <option value="" disabled>
+            المساحة المختارة مش على الحساب — اختار مساحة
+          </option>
+        )}
         {rows.map((row) => (
           <option key={row.id} value={row.id} style={{ color: "#111827" }}>
             {`${row.name} — ${ROLE_LABEL[row.role] ?? row.role}`}

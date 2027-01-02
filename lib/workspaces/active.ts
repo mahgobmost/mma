@@ -71,6 +71,22 @@ export function pickActive(rows: WorkspaceRow[] | null | undefined, chosen?: str
   return sorted[0]?.id ?? null;
 }
 
+/**
+ * اللي الـpicker بيعرضه — و**هو نفسه** اللي بيتبعت في `?workspace=` و`x-workspace-id`.
+ *
+ * العطل المقيس (لفة التجارب): الـsidebar كان بيعرض «qa.r6.1231 — مالك» والطلبات رايحة على
+ * `qa.scale.0101b`، لأن الشاشة كانت بتعرض أقدم مساحة لما الكوكي بتشاور على مساحة مش على قايمتها —
+ * فالاسم بيقول حاجة والفلترة على حاجة تانية. دلوقتي: الكوكي هي المصدر، ولو بتشاور على مساحة مش على
+ * الحساب الشاشة **بتقولها** (`known: false`) بدل ما تحط مساحة تانية مكانها.
+ */
+export function pickerChoice(rows: MyWorkspace[], chosen: string | null): { id: string | null; known: boolean } {
+  const ids = rows.map((row) => row.id);
+  if (chosen && ids.includes(chosen)) return { id: chosen, known: true };
+  // مفيش اختيار = أقدم مساحة إجابة صحيحة. اختيار مش على الحساب = مش إجابة، والشاشة تقولها.
+  // `created_at` بيمشي مع الصف: من غيره الترتيب بيبقى على المعرّف، فـ«أقدم مساحة» تبقى مساحة عشوائية.
+  return { id: pickActive(rows.map((row) => ({ id: row.id, created_at: row.created_at })), chosen), known: !chosen };
+}
+
 /** Every workspace the caller belongs to, oldest first — what the switcher lists. */
 export async function listWorkspaces(sb: Reader): Promise<{ rows: WorkspaceRow[]; error: string | null }> {
   const read = await sb.from("workspaces").select("id,name,created_at,organization_id").order("created_at", { ascending: true }).limit(50);
