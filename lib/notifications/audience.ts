@@ -6,6 +6,14 @@
 // عام لكل الفريق. القاعدة هنا واحدة، وكل قارئ بينداها — عشان قارئ تالت مايفوّتهاش.
 export function personalOrWorkspace(userId: string | null | undefined): string {
   const uid = (userId ?? "").trim();
-  // من غير المعرّف مفيش `eq` فاضية: `user_id.eq.` فاضية ممكن تتقري كـ«أي حد» — وده أسوأ من مساحة بس.
-  return uid ? `user_id.is.null,user_id.eq.${uid}` : "user_id.is.null";
+  // **الشكل الأول قبل الحقن:** المعرّف بيتحط في نص `.or()`، والنص ده لغة فلتر عند PostgREST — فاصلة أو
+  // قوس في القيمة بيضيف شرط. المستدعيان الحاليان بيجيبوا المعرّف من الجلسة (UUID)، بس الدالة دي هتتنادى
+  // من قارئ تالت بعد بكره، والقاعدة هنا هي اللي بتحمي.
+  if (!isUuid(uid)) return "user_id.is.null";
+  return `user_id.is.null,user_id.eq.${uid}`;
+}
+
+/** UUID بشكل صارم: 8-4-4-4-12 سداسي عشري. أي حاجة تانية مش معرّف. */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
 }

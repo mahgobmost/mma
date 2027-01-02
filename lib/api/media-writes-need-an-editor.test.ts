@@ -16,6 +16,15 @@ describe("وسائط المتجر: الكتابة للمحرّر، والقرا�
     expect(existsSync("supabase/migrations/0423_storage_media_writes_need_an_editor.rollback.sql")).toBe(true);
   });
 
+  it("والتعديل كمان بدور، مش الرفع والحذف بس", () => {
+    // `0423` غطّت `insert`/`delete`؛ `update` على كائن قائم كان لسه بالعضوية (`0425`).
+    const upd = readFileSync("supabase/migrations/0425_landing_media_update_needs_an_editor.sql", "utf8");
+    expect(upd).toContain("as restrictive");
+    expect(upd).toContain("for update");
+    expect(upd).toContain("m.role in ('owner', 'editor')");
+    expect(existsSync("supabase/migrations/0425_landing_media_update_needs_an_editor.rollback.sql")).toBe(true);
+  });
+
   it("والبَكِت العام قرار مكتوب، مش سهو", () => {
     expect(sql).toContain("public = true");
     expect(sql).toContain("قرار مش سهو");

@@ -5,7 +5,7 @@
 // الحارس ده بيقيس القاعدة نفسها (دالة الفلتر) + إن كل قارئ بينداها.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { personalOrWorkspace } from "./audience";
+import { isUuid, personalOrWorkspace } from "./audience";
 
 const uid = "7c1f4d2a-0000-4000-8000-000000000001";
 const api = readFileSync("app/api/notifications/route.ts", "utf8");
@@ -15,6 +15,15 @@ const push = readFileSync("lib/push/dispatch.ts", "utf8");
 describe("مين يشوف إشعار إيه", () => {
   it("الفلتر بيقرا إشعارات المساحة + إشعاراتي أنا", () => {
     expect(personalOrWorkspace(uid)).toBe(`user_id.is.null,user_id.eq.${uid}`);
+  });
+
+  it("ومعرّف مش UUID مايتحطش في نص الفلتر", () => {
+    // الحقن: `.or()` نص فلتر عند PostgREST، فقيمة فيها فاصلة بتضيف شرط. القيمة هنا معرّف من الجلسة،
+    // بس القاعدة في الدالة هي اللي بتحمي القارئ الجاي.
+    expect(personalOrWorkspace("abc,user_id.neq.null")).toBe("user_id.is.null");
+    expect(personalOrWorkspace("7c1f4d2a-0000-4000-8000-000000000001)")).toBe("user_id.is.null");
+    expect(isUuid("7c1f4d2a-0000-4000-8000-000000000001")).toBe(true);
+    expect(isUuid("7c1f4d2a-0000-4000-8000")).toBe(false);
   });
 
   it("ومن غير معرّف بيقرا إشعارات المساحة بس (مش الكل)", () => {
