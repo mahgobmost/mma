@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: withBrand(collection || null, meta.brand), description: storeDescription(meta, collection || null) };
 }
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection: string | null; created_at?: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; image_390_url?: string | null; image_800_url?: string | null; collection: string | null; created_at?: string | null };
 
 const SORTS: Array<{ key: string; label: string }> = [
   { key: "name", label: "الاسم" },
@@ -60,7 +60,7 @@ export default async function CollectionPage({
 
   const read = await sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at").is("deleted_at", null)
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,collection,created_at").is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true)
     .eq("collection", collection)
@@ -190,7 +190,7 @@ export default async function CollectionPage({
               );
             })()}
 
-            <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
+            <ProductImage src={product.image_url} src390={product.image_390_url ?? null} src800={product.image_800_url ?? null} name={product.name} theme={theme} ratio={theme.grid.ratio} />
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
               <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), money)}</span>

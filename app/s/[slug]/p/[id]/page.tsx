@@ -247,11 +247,11 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   // «محتاج معاه حاجة؟»: منتجات تانية من نفس المجموعة اللي المنتج ده فيها. مفيش مجموعة = مفيش صف،
   // ومفيش «مقترحات» من عندنا. نفس القراية اللي الرئيسية بتعملها، بنفس شروط النشر.
   const sameGroup = (row.collection ?? "").trim();
-  type CrossRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection?: string | null; created_at?: string | null };
+  type CrossRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; image_390_url?: string | null; image_800_url?: string | null; collection?: string | null; created_at?: string | null };
   const crossRead = sameGroup
     ? await publicReader()
         .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at")
+        .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,collection,created_at")
         .eq("workspace_id", store.workspace_id)
         .eq("active", true)
         .eq("collection", sameGroup)

@@ -41,6 +41,8 @@ type ProductRow = {
   displayed_price?: number | null;
   currency: string | null;
   image_url: string | null;
+  image_390_url?: string | null;
+  image_800_url?: string | null;
   stock?: number | null;
   created_at?: string | null;
 };
@@ -96,7 +98,7 @@ export default async function ProductsPage({
   // المكتوب فوق مايبقاش محسوب من غير فلتر والصفوف بفلتر.
   let builder = sb
     .from("store_products")
-    .select("id,name,price,sale_price,displayed_price,currency,image_url,stock,created_at", { count: "exact" })
+    .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,stock,created_at", { count: "exact" })
     .is("deleted_at", null)
     .eq("workspace_id", store.workspace_id)
     .eq("active", true);
@@ -204,7 +206,7 @@ export default async function ProductsPage({
                 <span style={{ position: "absolute", top: 10, insetInlineStart: 10, zIndex: 2, background: theme.ink, color: theme.paper, fontSize: 10, fontWeight: 700, letterSpacing: 1.4, padding: "4px 8px", borderRadius: theme.radius, textTransform: "uppercase" }}>جديد</span>
               );
             })()}
-            <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
+            <ProductImage src={product.image_url} src390={product.image_390_url ?? null} src800={product.image_800_url ?? null} name={product.name} theme={theme} ratio={theme.grid.ratio} />
             <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
               <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), money)}</span>

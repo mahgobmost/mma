@@ -36,7 +36,9 @@ describe("the shop shows the price it charges", () => {
         .filter(Boolean);
       // A column list is identifiers and commas. Anything else — prose, JSX, a template with `${}` — is
       // not a select, and counting it would fail on correct code.
-      const isColumnList = (text: string) => /^[a-z_*]+(\s*,\s*[a-z_*]+)+$/.test(text.trim());
+      // الأعمدة هنا فيها أرقام (`image_390_url`, `image_800_url`)، فالمعرّف لازم يقبل رقم في النص —
+      // وإلا القايمة الصح بتتقري «مش قايمة أعمدة» والتيست بيفشل على كود سليم. النص والـJSX لسه مرفوضين.
+      const isColumnList = (text: string) => /^[a-z_*][a-z0-9_]*?(\s*,\s*[a-z_*][a-z0-9_]*)+$/.test(text.trim());
       const named = [...calls, ...literals].filter(isColumnList).filter((text) => text.includes("name") && text.includes("price"));
       expect(named.length, `${file} should read products`).toBeGreaterThan(0);
       for (const text of named) {

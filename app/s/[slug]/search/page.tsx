@@ -20,7 +20,7 @@ import { StoreFrame, StorePageTitle } from "../../../../components/store/frame";
 
 export const dynamic = "force-dynamic";
 
-type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection: string | null };
+type ProductRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; image_390_url?: string | null; image_800_url?: string | null; collection: string | null };
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -46,7 +46,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   const read = term
     ? await sb
         .from("store_products")
-        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection").is("deleted_at", null)
+        .select("id,name,price,sale_price,displayed_price,currency,image_url,image_800_url,image_390_url,collection").is("deleted_at", null)
         .eq("workspace_id", store.workspace_id)
         .eq("active", true)
         .ilike("name", likeContains(term))
@@ -114,7 +114,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
               href={storePath(slug, `p/${product.id}`)}
               style={{ textDecoration: "none", color: theme.ink, border: 0, overflow: "hidden", background: "transparent", display: "grid" }}
             >
-              <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} />
+              <ProductImage src={product.image_url} src390={product.image_390_url ?? null} src800={product.image_800_url ?? null} name={product.name} theme={theme} ratio={theme.grid.ratio} />
               <span style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
                 <strong style={{ fontSize: 14, fontWeight: 700 }}>{product.name}</strong>
                 <span style={{ fontSize: 13, color: theme.muted }}>{shownPrice(product) === null ? "السعر على الصفحة" : egp(shownPrice(product), money)}</span>

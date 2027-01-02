@@ -15,6 +15,10 @@ export type DealProduct = {
   displayed_price?: number | null;
   currency: string | null;
   image_url: string | null;
+  // النسختين الصغيرتين اللي المنتج بيتخزن بيهم. من غيرهم «صفقة اليوم» بتنزّل الأصل الكبير في
+  // مربع صغير — نفس العيب اللي كان في الشريط والكروت.
+  image_390_url?: string | null;
+  image_800_url?: string | null;
 };
 
 /** أكبر خصم حقيقي في المتجر، أو `null` لما مفيش ولا منتج عليه خصم مسجّل. */

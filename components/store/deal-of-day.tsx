@@ -68,7 +68,7 @@ export function DealOfDay({
       <div className="st-deal-card">
         {/* `div` مش `span`: الصورة مكوّن بيرسم `div`، و`div` جوه `span` بيكسر التخطيط في بعض المتصفحات. */}
         <div className="st-deal-media">
-          <ProductImage src={deal.product.image_url} name={deal.product.name} theme={theme} ratio="1 / 1" radius="0" />
+          <ProductImage src={deal.product.image_url} src390={deal.product.image_390_url ?? null} src800={deal.product.image_800_url ?? null} name={deal.product.name} theme={theme} ratio="1 / 1" radius="0" />
         </div>
         <div className="st-deal-body">
           <span className="st-deal-tag">{`خصم ${deal.percent}٪`}</span>
