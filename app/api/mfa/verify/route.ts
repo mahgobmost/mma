@@ -3,7 +3,7 @@
 // ثلاث حواجز قبل أي قبول: عدّاد محاولات مشترك في القاعدة (لكل حساب ولكل IP)، وقفل بعد 8 فشل ورا
 // بعض، و`mfa_accept_step` اللي بيمنع نفس الرمز يتقبل مرتين — حتى لو طلبين وصلوا في نفس الثانية.
 import { NextResponse } from "next/server";
-import { askerOf, refusal, readState, sessionKey, takeBucket } from "@/lib/mfa/server";
+import { askerOf, refusal, readState, sessionKey, takeBucket, mfaClient } from "@/lib/mfa/server";
 import { masterKey, openSecret, hashBackupCode } from "@/lib/mfa/crypto";
 import { checkTotp } from "@/lib/mfa/totp";
 import { looksLikeBackupCode, normalizeBackupCode } from "@/lib/mfa/backup-codes";
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
   // المسار الأول: رمز تطبيق المصادقة.
   if (code) {
-    const { data: sealed, error } = await who.client.rpc("mfa_secret");
+    const { data: sealed, error } = await mfaClient().rpc("mfa_secret");
     if (error || typeof sealed !== "string" || !sealed) return refusal("not_enrolled", "مفيش سر متسجل للحساب ده.", 409);
     let secret = "";
     try {
@@ -53,13 +53,13 @@ export async function POST(request: Request) {
     }
     const checked = await checkTotp(secret, code, { atMs: Date.now() });
     if (!checked.ok) {
-      const until = await who.client.rpc("mfa_fail", { p_limit: MAX_FAILURES, p_lock_minutes: LOCK_MINUTES });
+      const until = await mfaClient().rpc("mfa_fail", { p_limit: MAX_FAILURES, p_lock_minutes: LOCK_MINUTES });
       const locked = typeof until.data === "string" ? until.data : null;
       if (checked.reason === "shape") return refusal("code_shape", "الرمز 6 أرقام من تطبيق المصادقة.");
       if (locked) return refusal("mfa_locked", lockedMessage(locked), 429);
       return refusal("code_wrong", "الرمز غلط — جرّب الرمز اللي ظاهر دلوقتي في التطبيق.");
     }
-    const accepted = await who.client.rpc("mfa_accept_step", { p_step: checked.step });
+    const accepted = await mfaClient().rpc("mfa_accept_step", { p_step: checked.step });
     if (accepted.error) return refusal("verify_failed", "مقدرناش نسجل التحقق — جرّب تاني.", 500);
     if (accepted.data !== true) {
       // نفس الرمز اتقبل قبل كده: ده إما ضغطة مكررة، أو حد شاف الرمز وبيستخدمه.
@@ -71,17 +71,17 @@ export async function POST(request: Request) {
   if (backup) {
     if (!looksLikeBackupCode(backup)) return refusal("backup_shape", "الرمز الاحتياطي 10 حروف (زي ABCDE-FGHJK).");
     const hash = await hashBackupCode(normalizeBackupCode(backup), master.secret);
-    const used = await who.client.rpc("mfa_use_backup_code", { p_hash: hash });
+    const used = await mfaClient().rpc("mfa_use_backup_code", { p_hash: hash });
     if (used.error) return refusal("verify_failed", "مقدرناش نسجل التحقق — جرّب تاني.", 500);
     if (used.data !== true) {
-      const until = await who.client.rpc("mfa_fail", { p_limit: MAX_FAILURES, p_lock_minutes: LOCK_MINUTES });
+      const until = await mfaClient().rpc("mfa_fail", { p_limit: MAX_FAILURES, p_lock_minutes: LOCK_MINUTES });
       const locked = typeof until.data === "string" ? until.data : null;
       if (locked) return refusal("mfa_locked", lockedMessage(locked), 429);
       return refusal("backup_wrong", "الرمز الاحتياطي غلط أو اتستخدم قبل كده.");
     }
   }
 
-  const marked = await who.client.rpc("mfa_mark_session", { p_session: key, p_hours: SESSION_HOURS });
+  const marked = await mfaClient().rpc("mfa_mark_session", { p_session: key, p_hours: SESSION_HOURS });
   if (marked.error) return refusal("verify_failed", "مقدرناش نسجل التحقق — جرّب تاني.", 500);
 
   const after = (await readState(who.client, key)) ?? state;

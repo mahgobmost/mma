@@ -2,7 +2,7 @@
 //
 // الرموز الجديدة بتظهر مرة واحدة بس، ومفيش طريقة تقراها بعد كده: اللي في القاعدة بصمة، مش الرمز.
 import { NextResponse } from "next/server";
-import { askerOf, sessionIsVerified, passwordIsRight, readState, refusal, sessionKey, takeBucket } from "@/lib/mfa/server";
+import { askerOf, sessionIsVerified, passwordIsRight, readState, refusal, sessionKey, takeBucket, mfaClient } from "@/lib/mfa/server";
 import { hashBackupCode, masterKey } from "@/lib/mfa/crypto";
 import { newBackupCodes } from "@/lib/mfa/backup-codes";
 import { VERIFY_RULE } from "@/lib/mfa/policy";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
   const codes = newBackupCodes();
   const hashes = await Promise.all(codes.map((plain) => hashBackupCode(plain.replace(/-/g, ""), master.secret)));
-  const { error } = await who.client.rpc("mfa_set_backup_codes", { p_hashes: hashes });
+  const { error } = await mfaClient().rpc("mfa_set_backup_codes", { p_hashes: hashes });
   if (error) return refusal("codes_failed", "مقدرناش نحفظ الرموز الجديدة — جرّب تاني.", 500);
 
   return NextResponse.json({ ok: true, codes, message: "دي الرموز الجديدة — القديمة اتلغت، والرموز دي بتظهر مرة واحدة." }, { headers: { "cache-control": "no-store" } });

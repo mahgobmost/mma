@@ -2,7 +2,7 @@
 //
 // التعطيل بيمسح السر والرموز والجلسات المفتوحة، فالحساب بيرجع لكلمة السر لوحده في نفس اللحظة.
 import { NextResponse } from "next/server";
-import { askerOf, passwordIsRight, refusal, sessionIsVerified, takeBucket } from "@/lib/mfa/server";
+import { askerOf, passwordIsRight, refusal, sessionIsVerified, takeBucket, mfaClient } from "@/lib/mfa/server";
 import { VERIFY_RULE } from "@/lib/mfa/policy";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { error } = await who.client.rpc("mfa_disable");
+  const { error } = await mfaClient().rpc("mfa_disable");
   if (error) return refusal("disable_failed", "مقدرناش نعطّلها — جرّب تاني.", 400);
 
   return NextResponse.json({ ok: true, message: "المصادقة الثانية اتشالت من الحساب." }, { headers: { "cache-control": "no-store" } });

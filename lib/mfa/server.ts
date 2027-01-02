@@ -25,6 +25,20 @@ export function clientFor(token: string): SupabaseClient {
   });
 }
 
+
+/**
+ * عميل الخدمة لنداءات الـMFA.
+ *
+ * كل دوال الـMFA بقت `service_role` بس (ميجريشن `0418`): أي توكن مسروق كان بيقدر يعلّم جلسته موثّقة
+ * ثم يلغي المصادقة الثانية. النداءات بتحصل هنا بعد ما الراوت يتحقق من الجلسة بنفسه (`askerOf`)، ومن
+ * كلمة السر أو العامل الثاني حيث يلزم — فالمفتاح مايتعرضش للمتصفح، والقرار في الراوت.
+ */
+export function mfaClient(): SupabaseClient {
+  const key = (process.env.SUPABASE_SERVICE_KEY ?? "").trim();
+  if (!key) throw new Error("service_key_missing: SUPABASE_SERVICE_KEY مش متضبط — نداءات المصادقة الثانية مش هتشتغل.");
+  return createClient(SUPABASE_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 /** مين اللي بيسأل. الرد بالرفض جاهز لو مفيش توكن أو التوكن مش سليم. */
 export async function askerOf(request: Request): Promise<Asker> {
   const token = bearer(request);
@@ -78,7 +92,7 @@ function functionMissing(error: { code?: string; message?: string } | null): boo
 
 /** حالة المصادقة الثانية للحساب ده، ومعاها هل الجلسة دي عدّت. `null` = مقدرناش نقرا. */
 export async function readState(client: SupabaseClient, key: string): Promise<MfaState | null> {
-  const { data, error } = await client.rpc("mfa_state", { p_session: key });
+  const { data, error } = await mfaClient().rpc("mfa_state", { p_session: key });
   // الدالة مش موجودة (ميجريشن لسه ما اتطبّقش) = «مفيش مصادقة تانية»، والنظام بيكمل زي الأول.
   if (error) return functionMissing(error) ? stateFrom(null) : null;
   return stateFrom(data);

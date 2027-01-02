@@ -3,7 +3,7 @@
 // ليه كلمة السر هنا: الجلسة لوحدها مش إثبات كفاية. حد لاقى جهاز مفتوح أو سرق توكن مش المفروض يقدر
 // يربط تطبيق مصادقة بحساب صاحبه ويقفل عليه الباب.
 import { NextResponse } from "next/server";
-import { askerOf, passwordIsRight, refusal, otpauthUri, qrDataUrl, readState, sessionKey, takeBucket } from "@/lib/mfa/server";
+import { askerOf, passwordIsRight, refusal, otpauthUri, qrDataUrl, readState, sessionKey, takeBucket, mfaClient } from "@/lib/mfa/server";
 import { masterKey, sealSecret } from "@/lib/mfa/crypto";
 import { newSecret } from "@/lib/mfa/totp";
 import { VERIFY_RULE } from "@/lib/mfa/policy";
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
   const secret = newSecret();
   const sealed = await sealSecret(secret, master.secret);
-  const { error } = await who.client.rpc("mfa_begin", { p_secret_ciphertext: sealed });
+  const { error } = await mfaClient().rpc("mfa_begin", { p_secret_ciphertext: sealed });
   if (error) {
     return refusal("enroll_failed", error.message.includes("mfa_locked") ? "التحقق مقفول مؤقتًا — استنى شوية." : "مقدرناش نبدأ التفعيل — جرّب تاني.", 400);
   }

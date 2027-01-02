@@ -1,7 +1,7 @@
 // تأكيد التفعيل: أول رمز صح من تطبيق المصادقة هو اللي بيخلي المصادقة الثانية شغّالة، ومعه بتطلع
 // الرموز الاحتياطية الثمانية — مرة واحدة، مش بتتقرا تاني بعد كده.
 import { NextResponse } from "next/server";
-import { askerOf, refusal, readState, sessionKey, takeBucket } from "@/lib/mfa/server";
+import { askerOf, refusal, readState, sessionKey, takeBucket, mfaClient } from "@/lib/mfa/server";
 import { masterKey, openSecret, hashBackupCode } from "@/lib/mfa/crypto";
 import { checkTotp } from "@/lib/mfa/totp";
 import { newBackupCodes } from "@/lib/mfa/backup-codes";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const master = masterKey();
   if (!master.ok) return refusal("mfa_key_missing", "التفعيل مش متاح دلوقتي: مفتاح تشفير السر مش متظبط على الخادم.", 503);
 
-  const { data: sealed, error: readError } = await who.client.rpc("mfa_secret");
+  const { data: sealed, error: readError } = await mfaClient().rpc("mfa_secret");
   if (readError || typeof sealed !== "string" || !sealed) return refusal("not_started", "مفيش سر متسجل — ابدأ التفعيل تاني.", 409);
 
   let secret = "";
@@ -43,22 +43,22 @@ export async function POST(request: Request) {
 
   const checked = await checkTotp(secret, code, { atMs: Date.now() });
   if (!checked.ok) {
-    await who.client.rpc("mfa_fail", { p_limit: 8, p_lock_minutes: 15 });
+    await mfaClient().rpc("mfa_fail", { p_limit: 8, p_lock_minutes: 15 });
     return refusal("code_wrong", checked.reason === "shape" ? "الرمز 6 أرقام من تطبيق المصادقة." : "الرمز غلط — جرّب الرمز اللي ظاهر دلوقتي.");
   }
 
-  const { error: confirmError } = await who.client.rpc("mfa_confirm", { p_step: checked.step });
+  const { error: confirmError } = await mfaClient().rpc("mfa_confirm", { p_step: checked.step });
   if (confirmError) return refusal("confirm_failed", "مقدرناش نقفل التفعيل — جرّب تاني.", 400);
 
   const codes = newBackupCodes();
   const hashes = await Promise.all(codes.map((plain) => hashBackupCode(plain.replace(/-/g, ""), master.secret)));
-  const { error: codesError } = await who.client.rpc("mfa_set_backup_codes", { p_hashes: hashes });
+  const { error: codesError } = await mfaClient().rpc("mfa_set_backup_codes", { p_hashes: hashes });
   if (codesError) {
     return refusal("codes_failed", "التفعيل تم، بس الرموز الاحتياطية ماتحفظتش — عطّل التفعيل وابدأ تاني.", 500);
   }
 
   // الجلسة اللي فعّلت هي نفسها عدّت التحقق — مش منطقي نطلب منها رمز تاني في نفس اللحظة.
-  await who.client.rpc("mfa_mark_session", { p_session: key, p_hours: SESSION_HOURS });
+  await mfaClient().rpc("mfa_mark_session", { p_session: key, p_hours: SESSION_HOURS });
 
   return NextResponse.json(
     {
