@@ -7,21 +7,28 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALL_THEMES, THEMES, THEME_ORDER } from "./themes";
 import { NEW_THEMES } from "./themes-new";
-import { BM_LIBRARY } from "./themes-library";
-import { LIBRARY_DROPPED, LIBRARY_THEMES } from "./themes-library-adapter";
+import { BM_LIBRARY as LIBRARY_63 } from "@/lib/theme/library";
+// `BM_LIBRARY` هنا = المكتبة الكاملة اللي المتجر بيقراها، مش نسخة الـ١٩ المدمجة.
+import { BM_LIBRARY_ALL as BM_LIBRARY, BM_LIBRARY_IDS } from "./themes-library";
+import { LIBRARY_DROPPED, LIBRARY_THEMES, LIBRARY_THEME_IDS } from "./themes-library-adapter";
 
 const resolver = readFileSync(join(process.cwd(), "components/store/header-client.tsx"), "utf8");
 
 describe("مكتبة الثيمات في المتجر", () => {
   it("كلها موجودة بالترتيب، وأسماؤها `bm-`", () => {
-    expect(BM_LIBRARY.length).toBe(19);
+    // الرقم من المكتبة نفسها مش مثبّت هنا: الحارس بيمنع السقوط الصامت لثيم، مش التوسّع.
+    expect(BM_LIBRARY.length).toBe(LIBRARY_63.length);
+    expect(BM_LIBRARY_IDS.length).toBe(LIBRARY_63.length);
+    expect(LIBRARY_THEME_IDS.length).toBe(LIBRARY_63.length);
+    expect(new Set(BM_LIBRARY_IDS).size).toBe(LIBRARY_63.length);
     for (const theme of BM_LIBRARY) {
       expect(theme.id.startsWith("bm-")).toBe(true);
       expect(ALL_THEMES[theme.id]).toBeDefined();
       expect(THEME_ORDER).toContain(theme.id);
     }
-    // ٢٠ اللي قبلها + ١٩ = ٣٩ في المنتقي.
-    expect(THEME_ORDER.length).toBe(39);
+    // ٨٣ = ٢٠ مبنيين + ٦٣ مكتبة. الحارس هنا يمنع السقوط الصامت، مش يمنع التوسّع.
+    expect(new Set(THEME_ORDER).size).toBe(THEME_ORDER.length);
+    expect(THEME_ORDER.length).toBeGreaterThanOrEqual(LIBRARY_63.length);
   });
 
   it("الثيمات القديمة مالمسها الجسر", () => {

@@ -6,7 +6,9 @@
 // جديد في المكتبة مش متحوّل ومش معلن.
 import type { StoreTheme } from "./themes";
 import { SECTION_SPACE_KEYS } from "./section-space";
-import { BM_LIBRARY, type BmTheme } from "./themes-library";
+// المكتبة الكاملة (١٩ نسخة المكتبة + ٤٤ جديدة = ٦٣). قايمة الـ١٩ في `themes-library.ts` هي أصل
+// الحكاية مش قارئها: أي حد بيقرا منها بيرمي ٤٤ ثيم من غير ما يقول.
+import { BM_LIBRARY_ALL as BM_LIBRARY, type BmTheme } from "./themes-library";
 
 /** حقول في المكتبة مالها قارئ في المتجر لسه. مسجّلة، مش مسكوت عنها. */
 export const LIBRARY_DROPPED = {

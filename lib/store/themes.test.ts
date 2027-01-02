@@ -7,9 +7,10 @@ import { ALL_THEMES, DEFAULT_THEME, OVERRIDE_FIELDS, THEMES, THEME_ORDER, applyO
 
 describe("store themes", () => {
   it("offers the originals and the library looks, Prestige first", () => {
-    // ٥ أصليين + ١٥ من المكتبة الأولى + ١٩ من مكتبة `bm-*` = ٣٩. الرقم بيتغيّر لما مكتبة تنزل،
-    // والحارس اللي تحت بيمنع أي ثيمين يتشابهوا، فالمكتبة مابتزيدش تكرار.
-    expect(THEME_ORDER).toHaveLength(39);
+    // ٨٣ = ٢٠ مبنيين + ٦٣ من مكتبة `bm-*`. الحارس ده ليه سبب واحد: مايسيبش ثيم يسقط من المنتقي
+    // بصمت — مش يمنع المكتبة تكبر. اللي بيمنع التكرار هو الحارسين اللي تحت (الشكل والأكسنت).
+    expect(new Set(THEME_ORDER).size).toBe(THEME_ORDER.length);
+    expect(THEME_ORDER.length).toBe(Object.keys(ALL_THEMES).length);
     expect(THEME_ORDER[0]).toBe("prestige");
     expect(THEME_ORDER.map((id) => ALL_THEMES[id]?.id)).toEqual([...THEME_ORDER]);
   });
