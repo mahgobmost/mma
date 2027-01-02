@@ -66,12 +66,18 @@ export async function POST(request: Request) {
   const me = await sb.auth.getUser();
   if (me.error || !me.data.user) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
-  const written = await sb.from("error_events").insert(event).select("id");
+  // `RETURNING` بيتحكم بسياسة **SELECT** مش INSERT: صف `workspace_id = null` مش مرئي للعضو، فالإدراج
+  // كان بينجح والرد بيرجع `42501` — يعني كل خطأ قبل ما المستخدم يبقى عضو في مساحة (الدخول/أول تسجيل)
+  // كان بيتبلّع. من غير مساحة مفيش `select()`، والرد بيرجّع `id: null` بصدق.
+  const hasWorkspace = Boolean(event.workspace_id);
+  const written = hasWorkspace
+    ? await sb.from("error_events").insert(event).select("id")
+    : await sb.from("error_events").insert(event);
   // السجل مش سبب فشل الطلب الأصلي: لو الكتابة نفسها فشلت، بنقولها في الرد بس.
   if (written.error) {
     return NextResponse.json({ ok: false, code: "error_log_unavailable", message: humanWriteError(written.error, "السجل مش متاح دلوقتي — الخطأ نفسه ماتسجلش.") }, { status: 202 });
   }
-  return NextResponse.json({ ok: true, id: (written.data as { id: string }[] | null)?.[0]?.id ?? null });
+  return NextResponse.json({ ok: true, id: hasWorkspace ? (written.data as { id: string }[] | null)?.[0]?.id ?? null : null });
 }
 
 export async function GET(request: Request) {
