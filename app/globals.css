@@ -1134,3 +1134,28 @@ html, body { overflow-x: clip; }
   background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
   background-attachment: local, local, scroll, scroll;
 }
+
+/* ---- لمسة الموبايل (التطبيق edge-to-edge) ----
+ * في التطبيق المحتوى بيمتدّ تحت شريط الحالة وزرار التنقل. الحشو هنا بيخلي الحاجة الأولى والأخيرة
+ * بعيدة عنهم؛ في المتصفح القيم دي = صفر فمفيش أي تغيير في الشكل.
+ */
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  /* سحب-للتحديث بتاع المتصفح جوه التطبيق بيعمل ريلود بيضيع نص مكتوب. */
+  overscroll-behavior-y: contain;
+}
+/* الأزرار والتاب بار مش نص بيتقرا: تحديد حروفها بالغلط بيسيب علامة زرقا على الزرار. النصوص نفسها
+ * (والأرقام والمبالغ) بتفضل قابلة للتحديد والنسخ زي ما هي. */
+button,
+[role="button"],
+.tabbar,
+.st-icon,
+.st-tile-add,
+a.btn {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
