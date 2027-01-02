@@ -136,7 +136,8 @@ export const THEMES: Record<string, StoreTheme> = {
     card: CARD,
     soft: SOFT,
     accent: "#d97706",
-    accentInk: "#ffffff",
+    // الأكسنت الكهرماني فاتح: الأبيض عليه تباينه 3.19 — أقل من 4.5. حبر الثيم هو اللي بيتقري عليه.
+    accentInk: "#1b1a16",
     radius: 2,
     gutter: 36,
     maxWidth: 1920,

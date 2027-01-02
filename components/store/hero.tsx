@@ -104,7 +104,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow, fro
     const photo = withPhoto[0];
     const shot = heroSources(photo, "100vw");
     return (
-      <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: "#fff", isolation: "isolate" }}>
+      <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: theme.accentInk, isolation: "isolate" }}>
         {/* The picture breathes: a slow drift from 1.0 to 1.08 and back, ten seconds each way. It is
             the same motion on every theme and it stops for anyone who asked their system for less. */}
         <style>{`
@@ -172,9 +172,9 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.88 }}>{eyebrow ?? "موسم جديد"}</span>
           {/* An English headline inside an Arabic page must take its own direction, or the full stop
               jumps to the front of the line. */}
-          <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size), color: "#fff", maxWidth: titleWidth }}>{title}</h1>
+          <h1 data-bidi="auto" className="st-hero-h1" style={{ ...h1(theme.h1.size, theme.h1.size), color: theme.accentInk, maxWidth: titleWidth }}>{title}</h1>
           {priceLine}
-          {line ? <p data-bidi="auto" style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: "#fff", opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
+          {line ? <p data-bidi="auto" style={{ margin: 0, fontSize: theme.body.size, lineHeight: theme.body.line, color: theme.accentInk, opacity: 0.95, maxWidth: 520 }}>{line}</p> : null}
           <a
             href="#products"
             style={{
