@@ -76,7 +76,10 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
   const paidCollected = t.collected === null || t.collected === undefined ? null : Number(t.collected);
   // المحصّل = اللي القاعدة جمعته (مدفوع) + فلوس اللي اتحصّل واترد. رقم ناقص في أي ناحية = مجهول، مش أقل.
   const afterRefund = context.collectedAfterRefund === undefined ? 0 : context.collectedAfterRefund;
-  const collected = paidCollected === null && afterRefund === null ? null : paidCollected === null ? afterRefund : afterRefund === null ? null : Math.round((paidCollected + afterRefund) * 100) / 100;
+  // ناحية مجهولة = المجموع مجهول. الكود كان بيرجّع الناحية التانية لوحدها لما `paidCollected` مجهول —
+  // يعني «رقم ناقص» بيتطبع كأنه كامل، عكس اللي التعليق بيقوله. والقاعدة: مجموع مفيش = `null` مش صفر.
+  const collected =
+    paidCollected === null || afterRefund === null ? null : Math.round((paidCollected + afterRefund) * 100) / 100;
   const shipping = t.shipping === null || t.shipping === undefined ? null : Number(t.shipping);
   const priced = orders - lost - num(t.unpriced);
 
