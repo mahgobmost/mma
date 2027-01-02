@@ -31,7 +31,9 @@ import { StoreMarquee } from "../../../components/store/marquee";
 import { OfferCards } from "../../../components/store/offer-cards";
 import { CategoryCircles } from "../../../components/store/category-circles";
 import { DeptBar } from "../../../components/store/dept-bar";
-import { DealOfDay, bestDeal } from "../../../components/store/deal-of-day";
+import { DealOfDay } from "../../../components/store/deal-of-day";
+// الدالة من موديول مش كلاينت: السيرفر بيناديها وقت الرندر.
+import { bestDeal } from "../../../components/store/deal-of-day-data";
 import { StoreBottomBar } from "../../../components/store/bottom-bar";
 import { Shelf } from "../../../components/store/shelf";
 

@@ -26,7 +26,9 @@ import { StoreSellingPoints } from "../../../../../components/store/frame";
 import { PriceCard } from "../../../../../components/store/price-card";
 import { ProductDetails } from "../../../../../components/store/pdp-details";
 import { ShippingCalc } from "../../../../../components/store/shipping-calc";
-import { OrderCountdown, cutoffHourFrom } from "../../../../../components/store/order-countdown";
+import { OrderCountdown } from "../../../../../components/store/order-countdown";
+// الدوال من موديول مش كلاينت: السيرفر بيناديها وقت الرندر.
+import { cutoffHourFrom } from "../../../../../components/store/order-countdown-data";
 import { discountPercent } from "../../../../../components/store/offer-cards";
 import { storeFaqs } from "../../../../../lib/store/sections";
 import { Shelf } from "../../../../../components/store/shelf";
