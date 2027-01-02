@@ -18,6 +18,8 @@ import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/compone
 import { supabase } from "@/lib/supabase";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { UploadRefused, progressLabel, uploadPhoto, type UploadProgress } from "@/lib/store/upload-photo";
+import { useTeamRole } from "@/lib/auth/role";
+import { ProductTags } from "./product-tags";
 
 export type FormProduct = {
   id: string;
@@ -35,6 +37,8 @@ export type FormProduct = {
   lowStockAt: number | null;
   /** What the shop has counted, or null when it does not count this product. */
   stock: number | null;
+  /** تصنيفات التاجر نفسه على المنتج — مش بتظهر للعميل، وبتتفلتر بيها شاشة المنتجات. */
+  tags?: string[] | null;
 };
 
 export type SavedProduct = {
@@ -100,6 +104,10 @@ export default function ProductForm({
   const [tracked, setTracked] = useState(true);
   const [stock, setStock] = useState("");
   const [active, setActive] = useState("1");
+  // الوسوم ليها حفظ لوحدها (نفس مكوّن كارت الليستة)، فالفورم بيمسك آخر لستة محفوظة وبس.
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagNote, setTagNote] = useState("");
+  const { canEdit, loading: roleLoading } = useTeamRole(workspaceId ?? null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   // «بتحوّل…» ثم «بترفع… 40%» ثم رسالة الرفض — سطر واحد تحت الحقل، ومابيفضلش معلّق.
@@ -131,6 +139,8 @@ export default function ProductForm({
     setTracked(hasOptions ? false : product ? product.stock !== null : true);
     setStock(amount(product?.stock));
     setActive(product && !product.active ? "0" : "1");
+    setTags(Array.isArray(product?.tags) ? product.tags : []);
+    setTagNote("");
     setError(null);
   }, [open, product]);
 
@@ -431,7 +441,36 @@ export default function ProductForm({
 
         {/* The quantity the shop has counted. Without it a product is «غير متتبَّع» and the inventory
             screen can only say «حدد كمية من صفحة المنتج» — which had no field to point at. */}
-        <Field label="الكمية" error={fieldError.stock ?? null} help={hasOptions ? "المنتج ده بيتحرك من خياراته — عدّلي كمية كل خيار من جدول الخيارات تحت. رقم المنتج هنا مجموع للعرض بس." : "اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر."}>
+                <Field
+          label="الوسوم"
+          help={
+            product
+              ? "وسم = تصنيف بتاعك إنت: «صيف»، «هدايا». مابيظهرش للعميل، وبيتفلتر بيه في شاشة المنتجات. لحد 12 وسم للمنتج."
+              : "الوسوم بتتضاف بعد ما المنتج يتسجل — احفظي المنتج الأول، وبعدها الوسوم بتظهر هنا."
+          }
+        >
+          {product ? (
+            <div>
+              <ProductTags
+                productId={product.id}
+                tags={tags}
+                canEdit={!roleLoading && canEdit}
+                onSaved={(next, message) => {
+                  setTagNote(message);
+                  if (next) setTags(next);
+                }}
+              />
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
+                الوسم بيتحفظ لوحده أول ما تضيفيه — مش مستني زرار الحفظ تحت.
+              </span>
+              {tagNote ? <p style={{ margin: "6px 0 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)" }}>{tagNote}</p> : null}
+            </div>
+          ) : (
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>مفيش وسوم لسه — المنتج لسه مش متسجل.</span>
+          )}
+        </Field>
+
+<Field label="الكمية" error={fieldError.stock ?? null} help={hasOptions ? "المنتج ده بيتحرك من خياراته — عدّلي كمية كل خيار من جدول الخيارات تحت. رقم المنتج هنا مجموع للعرض بس." : "اللي عدّيته في المخزن. سيبها فاضية لو المنتج مش متتبَّع — مش صفر."}>
           {hasOptions ? (
             <p style={{ margin: 0, fontSize: "var(--text-13)", color: "var(--text-secondary)" }}>
               الكمية بتتظبط من الخيارات — مش من هنا.

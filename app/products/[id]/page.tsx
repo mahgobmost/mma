@@ -35,9 +35,10 @@ type Row = {
   low_stock_at: number | null;
   stock: number | null;
   product_url: string | null;
+  tags: string[] | null;
 };
 
-const FIELDS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,active,low_stock_at,stock,product_url";
+const FIELDS = "id,name,price,sale_price,displayed_price,currency,image_url,collection,description,images,active,low_stock_at,stock,product_url,tags";
 // نفس الأعمدة + نسخة ٨٠٠px. القراية الواسعة الأول؛ لو العمود لسه مش متطبق بترجع للضيقة.
 const WIDE_FIELDS = `${FIELDS},image_800_url`;
 
@@ -55,6 +56,7 @@ const asForm = (row: Row): FormProduct => ({
   images: Array.isArray(row.images) ? (row.images as string[]) : [],
   lowStockAt: row.low_stock_at,
   stock: row.stock ?? null,
+  tags: Array.isArray(row.tags) ? row.tags : [],
 });
 
 function ProductPage() {
