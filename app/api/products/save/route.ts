@@ -21,6 +21,7 @@ import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
 import { currencyCode } from "./currency";
 import { logPriceChanges } from "@/lib/products/price-log";
+import { imagesForSave, normalizeImages } from "@/lib/products/images";
 import { missingColumn } from "@/lib/products/read-a-product";
 import { priceValue, sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
@@ -104,7 +105,7 @@ function shape(row: StoredRow) {
     active: row.active,
     productUrl: row.product_url,
     description: row.description,
-    images: Array.isArray(row.images) ? (row.images as string[]) : [],
+    images: normalizeImages(row.images),
     lowStockAt: number(row.low_stock_at),
   };
 }
@@ -368,12 +369,9 @@ export async function POST(request: Request) {
   const sku = text(input.sku, 64);
   const collection = text(input.collection, COLLECTION_MAX);
   const description = text(input.description, DESCRIPTION_MAX);
-  // The gallery is a list of links the merchant already uploaded or pasted. Anything that is not a
-  // string is dropped instead of stored as «[object Object]» on her product page.
-  const images = (Array.isArray(input.images) ? input.images : [])
-    .map((item) => text(item, URL_MAX))
-    .filter(Boolean)
-    .slice(0, IMAGES_MAX);
+  // معرض التاجر: كل صورة `{url, alt, decorative}`. النص القديم (رابط لوحده) بيتقري صورة **من غير وصف** —
+  // مش وصف مخترع من اسم المنتج. والصورة اللي مالهاش رابط بتسقط بدل ما تتحفظ كـ«[object Object]».
+  const images = imagesForSave(input.images, IMAGES_MAX);
   const active = input.active !== false;
   // «نبّهيني لما يفضل 5» — a whole number, or nothing at all. A threshold of zero would mean «alert only
   // when it is already gone», which is a real choice and is kept as typed.
@@ -470,7 +468,9 @@ export async function POST(request: Request) {
   const hasOptions = (options.count ?? 0) > 0;
   const effectiveStock = hasOptions ? null : stockCount;
   const { patch, expected } = updateProduct(
-    { name, price, salePrice, currency, imageUrl, collection, description, images, active, lowStockAt, stock: effectiveStock, sku },
+    // العمود بيخزّن **روابط**: وصف الصورة بيخزن في عمود `image_alt` (الميجريشن `0441`)، مش جوه المصفوفة.
+    // كتابة كائنات في `images` كانت هتخلي القارئ القديم يعرض `[object Object]` في مكان الصورة.
+    { name, price, salePrice, currency, imageUrl, collection, description, images: images.map((image) => image.url), active, lowStockAt, stock: effectiveStock, sku },
     (key) => sentField(input, key),
     { name: before.name, price: number(before.price), sale_price: number(before.sale_price), active: before.active, stock: number(before.stock), low_stock_at: number(before.low_stock_at) },
     new Date().toISOString(),

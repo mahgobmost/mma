@@ -53,6 +53,12 @@ describe("الشاشة والمتجر بيقراوا نفس الترتيب", () 
 
   it("صفحة المنتج بترسم الأساسية الأول وبعدها الصور بترتيبها المحفوظ", () => {
     const page = read("app/s/[slug]/p/[id]/page.tsx");
-    expect(page).toContain("const images = [row.image_url, ...own, ...gallery]");
+    // الشكل اتغيّر لما الصور بقت تحمل وصفها: الصفحة بتبني `shots` (الأساسية الأول، بعدها صور المتجر
+    // بترتيبها المحفوظ، بعدها المعرض)، والروابط بتطلع منه. الترتيب نفسه هو اللي بيتأكد هنا.
+    const shots = page.slice(page.indexOf("const shots = ["), page.indexOf("const alts ="));
+    expect(shots).toContain("...(row.image_url ?");
+    expect(shots.indexOf("...(row.image_url ?")).toBeLessThan(shots.indexOf("...own"));
+    expect(shots.indexOf("...own")).toBeLessThan(shots.indexOf("...gallery.map"));
+    expect(page).toContain("const images = shots.map((shot) => shot.url);");
   });
 });

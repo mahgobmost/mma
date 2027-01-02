@@ -21,6 +21,7 @@ import { resolveTheme } from "../../../../../lib/theme/tokens";
 import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
 import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductGallery } from "../../../../../components/store/product-gallery";
+import { altText, normalizeImages } from "../../../../../lib/products/images";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import { PriceCard } from "../../../../../components/store/price-card";
 import { ProductDetails } from "../../../../../components/store/pdp-details";
@@ -228,11 +229,18 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   const fromPrice = knownPrices.length ? Math.min(...knownPrices) : price;
   // The merchant's own gallery comes first: she wrote it for this product, and a page's images are only
   // ever about the product the page was written for.
-  const own = Array.isArray(row.images) ? (row.images as unknown[]).filter((url): url is string => typeof url === "string" && Boolean(url.trim())) : [];
-  const images = [row.image_url, ...own, ...gallery]
-    .filter((url): url is string => typeof url === "string" && Boolean(url))
-    .filter((url, index, all) => all.indexOf(url) === index)
+  // معرض التاجر: الشكل الجديد `{url, alt, decorative}` والقديم نص — نفس القارئ. الوصف بيمشي مع الصورة،
+  // والزخرفية بتوصل `alt=""` عن قصد مش بالسهو.
+  const own = normalizeImages(row.images);
+  const shots = [
+    ...(row.image_url ? [{ url: row.image_url, alt: "", decorative: false }] : []),
+    ...own,
+    ...gallery.map((url) => ({ url, alt: "", decorative: false })),
+  ]
+    .filter((shot, index, all) => all.findIndex((other) => other.url === shot.url) === index)
     .slice(0, 5);
+  const alts = shots.map(altText);
+  const images = shots.map((shot) => shot.url);
   const description = (row.description ?? "").trim();
   const brand = (store.body?.facts as { brandName?: string } | undefined)?.brandName?.trim() || "المتجر";
   const theme = applyOverrides(themeById(previewTheme ?? store.body?.theme), store.body?.themeOverrides);
@@ -353,7 +361,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
           <div style={{ position: "sticky", top: 84, alignSelf: "start" }}>
             {/* المصغّرات كانت `li` ثابتة والصورة الكبيرة مش بتتكبّر: المعرض بقى مكوّن بيتفاعل (ضغط ·
                 سوايب · lightbox) وأول صورة بترسم على السيرفر زي ما كانت. */}
-            <ProductGallery images={images} name={row.name} theme={theme} src390={row.image_390_url ?? null} src800={row.image_800_url ?? null} />
+            <ProductGallery images={images} alts={alts} name={row.name} theme={theme} src390={row.image_390_url ?? null} src800={row.image_800_url ?? null} />
           </div>
 
           {/* بوكس الشراء: حدود كحلية رقيقة (لون الخط) وradius 20 وظل خفيف — زي المرجع. */}

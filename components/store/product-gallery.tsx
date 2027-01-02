@@ -14,12 +14,15 @@ import { imageSrcSet } from "./product-image";
 
 export function ProductGallery({
   images,
+  alts = [],
   name,
   theme,
   src390 = null,
   src800 = null,
 }: {
   images: string[];
+  /** وصف كل صورة بنفس ترتيبها — الزخرفية فاضية عن قصد، والناقصة فاضية وبتتحسب في التقرير. */
+  alts?: string[];
   name: string;
   theme: StoreTheme;
   /** نسختا الصورة الأولى (٣٩٠ · ٨٠٠) لو الرفع خزّنهم — بقية المعرض على الأصل. */
@@ -73,7 +76,7 @@ export function ProductGallery({
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        <img src={url} alt={alts[at] || ""} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
       </button>
     </li>
   );
@@ -107,7 +110,7 @@ export function ProductGallery({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={current}
-              alt={name}
+              alt={alts[index] || name}
               // الصورة الكبيرة على صفحة المنتج بتاخد نص عرض الشاشة على الموبايل — فالنسخة ٣٩٠ هي اللي
               // بتنزل هناك، والأصل لما الشاشة تكبر.
               srcSet={index === 0 ? imageSrcSet(current, src390, src800) : undefined}
@@ -147,7 +150,7 @@ export function ProductGallery({
           style={{ position: "fixed", inset: 0, zIndex: 95, background: "rgba(12,10,12,.92)", display: "grid", placeItems: "center", padding: 16, cursor: "zoom-out" }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={current} alt={name} style={{ maxWidth: "96vw", maxHeight: "92vh", objectFit: "contain", display: "block" }} />
+          <img src={current} alt={alts[index] || name} style={{ maxWidth: "96vw", maxHeight: "92vh", objectFit: "contain", display: "block" }} />
           <button
             type="button"
             onClick={() => setZoom(false)}
