@@ -195,3 +195,6 @@
 0359_sales_report_pending_refunds.sql:sales_report
 # 0360: مرور واحد لـsales_report — نص الدالة الحي، أرقامها مطابقة على ٥ مساحات.
 0360_sales_report_single_pass.sql:sales_report
+# 0361: حارس التينانت جوه orders_page + سياسة قراءة landing_orders لأي عضو مساحة (اتطبّق على الحي).
+0361_orders_page_tenant_guard.sql:orders_page
+0361_orders_page_tenant_guard.sql:orders_page_risk
