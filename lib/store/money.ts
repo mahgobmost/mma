@@ -39,6 +39,17 @@ export function egp(value: number | null | undefined, currency: string | Money |
   return `${shown.toLocaleString("en-US", { maximumFractionDigits: 2 })}${NBSP}${label}`;
 }
 
+/**
+ * المبلغ اللي الزائر بيقراه **كرقم** بعد التحويل — للبيكسل، اللي بياخد رقم وكود مش نص منسّق.
+ *
+ * التحويل لسه في مكان واحد (`convertFromEgp` هنا وبس): البيكسل بيبلّغ الرقم اللي العميل شافه، وده
+ * عرض مش حساب — الأوردر بيتسعّر ويُخزّن بالجنيه من صف المنتج.
+ */
+export function shownAmount(value: number | null | undefined, currency: string | Money | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return isMoney(currency) ? convertFromEgp(value, currency) : value;
+}
+
 /** A product row's two prices: what the shop sells it for, and what it crossed out. */
 export type PriceRow = { price?: number | null; sale_price?: number | null; displayed_price?: number | null };
 

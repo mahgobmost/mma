@@ -43,8 +43,10 @@ describe("الزرار بيستخدم الجسم ده، ومفيش صفر مخت
   it("add-to-cart مابيقولش `unit ?? 0`", () => {
     const source = read("components/store/add-to-cart.tsx");
     expect(source).not.toContain("unit ?? 0");
-    // الحدث بياخد كود العملة اللي الفلوس بتتدفع بيها، مش عملة العرض اللي الزائر بدّل لها.
-    expect(source).toContain("addToCartData({ productId, unit, currency: moneyCode(currency) })");
+    // العملة بتوصل زي ما هي (كود أو كود بسعر)، والتحويل والكود بيتعملوا في `addToCartData` مرة واحدة.
+    // الشكل القديم (`currency: moneyCode(currency)`) كان بيبعت مبلغ الجنيه تحت كود الدولار.
+    expect(source).toContain("addToCartData({ productId, unit, currency })");
+    expect(source, "الكود بيتحوّل قبل الدالة — المبلغ والعملة بيتفرّقوا").not.toContain("currency: moneyCode(currency)");
   });
 
   it("نفس الجسم بيروح لـMeta ولـTikTok — مش جسمين", () => {
@@ -56,5 +58,26 @@ describe("الزرار بيستخدم الجسم ده، ومفيش صفر مخت
   it("باقي المتجر على نفس القاعدة (السلة والشراء)", () => {
     expect(read("components/store/cart-client.tsx")).toContain("منتج مش متسعّر مش صفر");
     expect(read("components/store/purchase-once.tsx")).toContain("is not a zero sale");
+  });
+});
+
+describe("قيمة البيكسل والعملة من نفس المصدر", () => {
+  it("متجر بيعرض بالدولار: المبلغ بيتحوّل من الجنيه قبل ما يتبعت", () => {
+    // ٥٠٠ جنيه بسعر ٥٠ = ١٠ دولار. اللي كان بيحصل: `value: 500` مع `currency: "USD"` — حملة بتتحسّن
+    // على ٥٠٠ دولار لسلة بـ١٠.
+    const data = addToCartData({ productId: "p1", unit: 500, currency: { code: "USD", rate: 50 } });
+    expect(data.currency).toBe("USD");
+    expect(data.value).toBe(10);
+  });
+
+  it("متجر بالجنيه: نفس الرقم، مفيش تحويل", () => {
+    const data = addToCartData({ productId: "p1", unit: 500, currency: { code: "EGP", rate: 1 } });
+    expect(data).toEqual({ content_ids: ["p1"], content_type: "product", currency: "EGP", num_items: 1, value: 500 });
+  });
+
+  it("بلا سعر: مفيش `value`، والعملة لسه صح", () => {
+    const data = addToCartData({ productId: "p1", unit: null, currency: { code: "USD", rate: 50 } });
+    expect(data.value).toBeUndefined();
+    expect(data.currency).toBe("USD");
   });
 });

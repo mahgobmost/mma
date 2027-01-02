@@ -76,7 +76,7 @@ export default function AddToCart({ slug, productId, theme, variants = [], baseP
     // No price recorded means no `value` at all: `value: 0` is a claim that the shop sells for nothing,
     // and the campaign is optimised on it. The rest of the store already did this; this button was the
     // one place that did not.
-    trackPixel("AddToCart", addToCartData({ productId, unit, currency: moneyCode(currency) }));
+    trackPixel("AddToCart", addToCartData({ productId, unit, currency }));
     // نفس اللي «أضف بسرعة» بيعمله: الدرج بيفتح على الإضافة، فالزائر بيشوف الإجمالي على طول.
     window.dispatchEvent(new Event("mma-open-cart"));
   };
