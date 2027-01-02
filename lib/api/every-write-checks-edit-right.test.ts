@@ -31,6 +31,8 @@ const NOT_A_WORKSPACE_WRITE = [
   "app/api/store/cart/",
   "app/api/store/review/",
   "app/api/store/track/",
+  // `landing/route` بيرسم HTML ويرجّعه، مابيكتبش صف ولا بيعدّل متجر (مفيش `.from(` في الملف).
+  "app/api/landing/route.ts",
   // مهام داخلية بتاعة النظام: بتحرسها `CRON_SECRET` (`lib/gateway/cron-auth.ts`)، مش عضوية مساحة.
   "app/api/jobs/",
   "app/api/schedules/",
@@ -65,6 +67,24 @@ const VIA_FUNCTION: Record<string, string> = {
   "app/api/inventory/adjust/route.ts": "stock_adjust",
 };
 
+/**
+ * راوتس اللي فحص التعديل بتاعها في **هيلبر مشترك** بيتنادى بوضع الكتابة. الدليل: الراوت بينادي الهيلبر
+ * بـ`true` (وضع الكتابة)، والهيلبر نفسه بيفحص `canEditWorkspace`.
+ */
+const DELEGATED: Record<string, { helper: string; call: RegExp; proof: RegExp }> = {
+  "app/api/webhooks/route.ts": { helper: "lib/webhooks/route-helpers.ts", call: /pickWorkspace\([\s\S]{0,200}?,\s*true\s*\)/, proof: /canEditWorkspace\(/ },
+  "app/api/webhooks/[id]/route.ts": { helper: "lib/webhooks/route-helpers.ts", call: /pickWorkspace\([\s\S]{0,200}?,\s*true\s*\)/, proof: /canEditWorkspace\(/ },
+  "app/api/webhooks/[id]/test/route.ts": { helper: "lib/webhooks/route-helpers.ts", call: /pickWorkspace\([\s\S]{0,200}?,\s*true\s*\)/, proof: /canEditWorkspace\(/ },
+};
+
+function delegatedChecksEditor(path: string): boolean {
+  const rule = DELEGATED[path];
+  if (!rule) return false;
+  const route = readFileSync(join(root, path), "utf8");
+  const helper = readFileSync(join(root, rule.helper), "utf8");
+  return rule.call.test(route) && rule.proof.test(helper);
+}
+
 function functionChecksEditor(name: string): boolean {
   const dir = join(root, "supabase/migrations");
   const definition = new RegExp(`function\\s+(public\\.)?${name}\\s*\\(`, "i");
@@ -95,6 +115,7 @@ function offenders(): string[] {
       if (!WRITE.test(source)) return false;
       const viaFunction = VIA_FUNCTION[path];
       if (viaFunction) return !functionChecksEditor(viaFunction);
+      if (DELEGATED[path]) return !delegatedChecksEditor(path);
       if (EDIT_CHECK.test(source)) return false;
       // الاتنين في نفس الملف: الحل + إثبات فحص الدور.
       return !(RESOLVE_WITH_ROLE.test(source) && ROLE_PROOF.test(source));
@@ -112,6 +133,13 @@ describe("كل راوت كتابة بيفحص حق التعديل", () => {
     expect(functionChecksEditor("stock_adjust")).toBe(true);
     // دالة مش موجودة = أحمر، مش «افتراض إنها بتفحص».
     expect(functionChecksEditor("no_such_function_xyz")).toBe(false);
+  });
+
+  it("والهيلبر المشترك بيتأكد بنفسه، مش بالكومنت", () => {
+    // `pickWorkspace` بوضع الكتابة بيفحص `canEditWorkspace` — والدليل في الملف نفسه.
+    expect(delegatedChecksEditor("app/api/webhooks/route.ts")).toBe(true);
+    // راوت مش في الجدول = مفيش دليل.
+    expect(delegatedChecksEditor("app/api/agents/route.ts")).toBe(false);
   });
 
   it("والـbaseline بيسقط بس: مفيش سطر لدين اتصلح خلاص", () => {

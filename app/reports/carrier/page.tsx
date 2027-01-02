@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
 import { chosenWorkspace } from "@/lib/workspaces/active";
+import { PrintOnlyLine, PrintReportButton } from "../print-report";
 
 type Line = {
   order_id: string;
@@ -125,10 +126,18 @@ function CarrierView() {
           eyebrow="التقارير"
           title="كشف شركة الشحن"
           description="كل شحنة شالتها الشركة، الكاش اللي حصّلته، أجرتها وعمولتها، والصافي اللي المفروض يوصلك. المجموع = مجموع الصفوف."
-          actions={<Badge tone="neutral">{readDay(from)} — {readDay(to)}</Badge>}
+          actions={
+            <div data-report-no-print style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <Badge tone="neutral">{readDay(from)} — {readDay(to)}</Badge>
+              {/* الكشف بيتطبع زي ما هو على الشاشة: نفس الصفوف ونفس المجاميع، من غير حساب تاني. */}
+              <PrintReportButton disabled={state !== "ready"} why={state !== "ready" ? "الطباعة بتفتح بعد ما التقرير يتحمّل — استنى الرقم يظهر." : undefined} />
+            </div>
+          }
         />
 
-        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        <PrintOnlyLine period={`${readDay(from)} — ${readDay(to)}`} />
+
+        <div data-report-print style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="الكشف ماجاش">{error}</Banner> : null}
 
           {state === "loading" ? (

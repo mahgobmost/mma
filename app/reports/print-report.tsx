@@ -26,7 +26,7 @@ export function PrintOnlyLine({ period }: { period: string }) {
   );
 }
 
-export function PrintReportButton({ disabled }: { disabled?: boolean }) {
+export function PrintReportButton({ disabled, why }: { disabled?: boolean; why?: string }) {
   const print = useCallback(() => {
     const body = document.body;
     body.classList.add(PRINT_CLASS);
@@ -48,7 +48,7 @@ export function PrintReportButton({ disabled }: { disabled?: boolean }) {
         kind="secondary"
         onClick={print}
         disabled={disabled}
-        why={disabled ? "الطباعة بتفتح بعد ما التقرير يتحمّل — استنى الرقم يظهر." : undefined}
+        why={disabled ? why ?? "الطباعة بتفتح بعد ما التقرير يتحمّل — استنى الرقم يظهر." : undefined}
       >
         تصدير PDF
       </Button>

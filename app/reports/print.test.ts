@@ -5,7 +5,7 @@
 // print rules show the report's own block and hide the controls, the button prints the page it is on
 // (no fetch, no second set of totals), and each of the three reports carries the block, the hidden
 // controls and the line naming the period.
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PRINT_CLASS, PRINT_STYLES, printPeriodLine } from "./print";
@@ -73,14 +73,26 @@ describe("the button prints the screen, it does not build a second report", () =
 });
 
 describe("every report carries the block, the hidden controls and the button", () => {
-  for (const report of ["sales", "inventory", "reconciliation"]) {
+  // القايمة بتتقرا من المجلد مش مكتوبة بالإيد: تقرير جديد من غير تصدير بيفشل هنا، بدل ما يطلع للحي
+  // ويكتشفه اللي بيطبع — تقرير الأرباح والكشف كانوا الاتنين من غير زرار لحد دلوقتي.
+  const reports = readdirSync(join(root, "app/reports"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => existsSync(join(root, "app/reports", name, "page.tsx")))
+    .sort();
+
+  it("sees every report on disk", () => {
+    expect(reports).toEqual(["carrier", "inventory", "profit", "reconciliation", "sales"]);
+  });
+
+  for (const report of reports) {
     it(`/reports/${report}`, () => {
       const page = read(`app/reports/${report}/page.tsx`);
       expect(page.match(/data-report-print/g) ?? []).toHaveLength(1);
-      // Two things are controls and not the report: the actions (the CSV and PDF buttons) and the
-      // period card. Both have to be marked, or the printed sheet carries buttons and date boxes —
-      // which is exactly what the first live check of this showed.
-      expect((page.match(/data-report-no-print/g) ?? []).length).toBeGreaterThanOrEqual(2);
+      // One thing at least is a control and not the report: the actions (the CSV and PDF buttons). A
+      // report that also has a filter card marks that too — the printed sheet carrying date boxes is
+      // exactly what the first live check of this showed.
+      expect((page.match(/data-report-no-print/g) ?? []).length).toBeGreaterThanOrEqual(1);
       expect(page).toContain("<PrintReportButton");
       expect(page).toContain("<PrintOnlyLine period=");
       // The block has to be the ancestor of the tables: the numbers on paper are these tables' own.

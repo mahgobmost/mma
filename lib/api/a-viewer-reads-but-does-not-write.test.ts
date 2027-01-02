@@ -59,7 +59,13 @@ describe("الكتابة على المتجر للمالك والمحرّر بس"
       if (/\bfor\s+select\b/i.test(body)) continue;
       // الكتابة من غير تسجيل دخول (طلب عميل من المتجر) مش بند صلاحيات — دي مسار تاني ومتفصل.
       if (/\bto\s+(anon|public)\b/i.test(body) && !/\bto\s+authenticated\b/i.test(body)) continue;
-      const asksRole = body.includes("is_workspace_editor") || /role\s+in\s*\(\s*'owner'\s*,\s*'editor'\s*\)/i.test(body);
+      // `is_workspace_owner` أضيق من المحرر، فمش ممكن يبقى «عضوية بس». الحارس كان بيقبل المحرر وبس،
+      // فكان بيعلّم على سياسة **أضيق** من اللي بيطلبها — وده إنذار كاذب بيدفع لتوسيع السياسة.
+      const asksRole =
+        body.includes("is_workspace_editor") ||
+        body.includes("is_workspace_owner") ||
+        /role\s+in\s*\(\s*'owner'\s*,\s*'editor'\s*\)/i.test(body) ||
+        /role\s*=\s*'owner'/i.test(body);
       if (!asksRole) open.push(`${key} — آخر تعريف في ${row.file}`);
     }
     expect(open).toEqual([]);

@@ -13,6 +13,7 @@ import { money } from "@/lib/orders/status";
 import { humanError } from "@/lib/ui/error-text";
 import { chosenWorkspace } from "@/lib/workspaces/active";
 import { NOT_MEASURED, totalFigure } from "@/lib/reports/totals-display";
+import { PrintOnlyLine, PrintReportButton } from "../print-report";
 
 type Line = {
   order_id: string;
@@ -166,10 +167,18 @@ function ProfitView() {
           eyebrow="التقارير"
           title="الأرباح والهامش"
           description="الهامش = المحصّل الصافي − تكلفة المنتجات − الشحن − عمولة التحصيل. أي مكوّن ناقص بيطلع «مش مقاس» بسببه، مش صفر."
-          actions={<Badge tone="neutral">{readDay(from)} — {readDay(to)}</Badge>}
+          actions={
+            <div data-report-no-print style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <Badge tone="neutral">{readDay(from)} — {readDay(to)}</Badge>
+              {/* الورقة هي الشاشة نفسها: الطباعة بتطبع الكروت والجدول اللي فوق، مش حساب تاني. */}
+              <PrintReportButton disabled={state !== "ready"} why={state !== "ready" ? "الطباعة بتفتح بعد ما التقرير يتحمّل — استنى الرقم يظهر." : undefined} />
+            </div>
+          }
         />
 
-        <div style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
+        <PrintOnlyLine period={`${readDay(from)} — ${readDay(to)}`} />
+
+        <div data-report-print style={{ display: "grid", gap: "var(--space-4)", minWidth: 0 }}>
           {error ? <Banner tone="error" title="التقرير ماجاش">{error}</Banner> : null}
           {/* قراية التكلفة لو فشلت، الرقم مش «صفر» — الأرباح كلها مش مقاسة والسبب ده. */}
           {report?.costs?.error ? (

@@ -11,7 +11,7 @@ import { publicReader } from "../../../../../lib/landing/public-reader";
 import { displayFor, storePixels } from "../../../pixels";
 import { StorePixels } from "../../../../../components/store/pixels";
 import { collectionsFor } from "../../../collections";
-import { storeMeta, storeDescription, storeShare, withBrand } from "../../../metadata";
+import { storeBase, storeMeta, storeDescription, storeShare, withBrand } from "../../../metadata";
 import { shippingFrom, shippingRules, storePath } from "../../../../../lib/store/slice";
 import { liveRates } from "../../../../../lib/orders/shipping";
 import { PixelEvent } from "../../../../../components/store/pixel-event";
@@ -22,6 +22,8 @@ import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../li
 import { ReviewForm } from "../../../../../components/store/review-form";
 import { ProductGallery } from "../../../../../components/store/product-gallery";
 import { altText, normalizeImages } from "../../../../../lib/products/images";
+import { availableFor, productJsonLd } from "../../../../../lib/products/structured-data";
+
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
 import { PriceCard } from "../../../../../components/store/price-card";
 import { ProductDetails } from "../../../../../components/store/pdp-details";
@@ -69,11 +71,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // منتج مش موجود = 404 قبل ما الجسم يبدأ يتمرر. `notFound()` من جسم الصفحة بيرجّع 200 على الـruntime
   // ده (مقيس على الجذر)، فالقرار هنا.
   if (!row) notFound();
-  const name = (row?.name ?? "").trim();
+  const name = (row?.name || "").trim();
+  const share = storeShare(meta, `${slug}/p/${id}`, row?.image_url ?? null);
   return {
     title: withBrand(name || null, meta.brand),
     description: storeDescription(meta, name || null),
-    ...storeShare(meta, `${slug}/p/${id}`, row?.image_url ?? null),
+    ...share,
+    // صفحة منتج مش صفحة موقع: `og:type=product` هو اللي بيقول للمشاركة وللمحرك إن ده صنف بسعر،
+    // والمشاركة الافتراضية بتفضل `website` للصفحات اللي مش منتجات.
+    // `product` نوع صحيح في Open Graph ومش في تعريف Next لـ`Metadata` (اللي بيسرد website/article/book/…)،
+    // فالتحويل هنا بيحفظ القيمة اللي بتطلع في الوسم بدل ما ننزّل لـ`website` ونكذب على المشاركة.
+    openGraph: { ...share.openGraph, title: withBrand(name || null, meta.brand), type: "product" as unknown as "website" },
   };
 }
 
@@ -322,31 +330,20 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
         // shows, the stock the shop counts, and a rating only when real reviews are behind it. A
         // rating with no reviews is the machine-readable version of an invented review.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Product",
-            name: row.name,
-            image: images.slice(0, 4),
-            brand: { "@type": "Brand", name: brand },
-            ...(price !== null
-              ? {
-                  offers: {
-                    "@type": "Offer",
-                    price: String(price),
-                    priceCurrency: baseCurrency.replace("ج.م", "EGP"),
-                    availability: (() => {
-                      const counted = variants.filter((variant) => variant.stock !== null);
-                      if (!counted.length) return "https://schema.org/InStock";
-                      const left = counted.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
-                      return left > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
-                    })(),
-                  },
-                }
-              : {}),
-            ...(reviewStats.count > 0 && reviewStats.average !== null
-              ? { aggregateRating: { "@type": "AggregateRating", ratingValue: String(reviewStats.average), reviewCount: String(reviewStats.count) } }
-              : {}),
-          }).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(
+            productJsonLd({
+              name: row.name,
+              url: `${storeBase()}/s/${slug}/p/${row.id}`,
+              images,
+              brand,
+              price,
+              currency: baseCurrency.replace("ج.م", "EGP"),
+              // التوفر من نفس الكمية اللي الشارة والصفحة بتقول عليها — مش من رقم تاني.
+              available: availableFor(row.stock, variants),
+              description,
+              rating: { average: reviewStats.average, count: reviewStats.count },
+            }),
+          ).replace(/</g, "\\u003c"),
         }}
       />
 

@@ -21,7 +21,7 @@ describe("القراءة على المساحة النشطة", () => {
     // The list follows every filter in the link, so a new one belongs in this array: `tag` was added
     // with the product tags (migration 0190) and the read had to follow it, or the screen would show a
     // filter that changes nothing.
-    expect(products).toContain("}, [workspaceId, query, status, min, max, collection, tag]);");
+    expect(products).toContain("}, [workspaceId, query, status, min, max, collection, tag, low]);");
   });
 
   it("الفريق بياخد المساحة المفتوحة، مش أول صف عضوية", () => {

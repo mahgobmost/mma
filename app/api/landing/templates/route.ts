@@ -1,5 +1,6 @@
 // Templates: the settings a merchant saved from a page she built, listed for her workspace and
 // applied to the next page in one pick. The template carries settings only, never product facts.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -60,6 +61,9 @@ export async function POST(request: Request) {
   const page = await sb.from("landing_pages").select("workspace_id,organization_id,project_id").eq("id", sourceId).maybeSingle();
   if (page.error || !page.data) return NextResponse.json({ ok: false, code: "source_not_found" }, { status: 404 });
   const row = page.data as PageRow;
+  // القالب بيتحفظ على المتجر: العضو المشاهد بيستخدم القوالب ومابيعملش واحدة جديدة.
+  const allowed = await requireEditor(request, row.workspace_id);
+  if (!allowed.ok) return allowed.response;
 
   const saved = await sb
     .from("landing_templates")

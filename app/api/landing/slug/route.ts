@@ -3,6 +3,7 @@
 // The id link keeps working, and this is the one a merchant reads out loud. It is stored on the page
 // (`body.slug`), so it survives a redeploy, and it is unique **everywhere**: `/l/<slug>` carries no
 // workspace, so two pages on the same address send one merchant's customer to another merchant's page.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -62,6 +63,11 @@ export async function POST(request: Request) {
   if (read.error) return fail(400, "page_read_failed", humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني."));
   if (!read.data) return fail(404, "page_not_found", "الصفحة مش موجودة أو مش من حقك.");
   const row = read.data as { id: string; workspace_id: string; body?: Record<string, unknown>; headline?: string };
+  // تغيير لينك الصفحة تعديل على المتجر: العضو المشاهد مابيغيّرش عنوان متجر.
+  {
+    const allowed = await requireEditor(request, row.workspace_id);
+    if (!allowed.ok) return allowed.response;
+  }
 
   // One address, one page — everywhere. The unique index is global (`lower(btrim(slug))`), so a check
   // scoped to this workspace says «free» about an address another shop already holds, and the write then

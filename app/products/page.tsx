@@ -17,6 +17,7 @@ import { Badge, Banner, Button, Card, EmptyState, Input, Modal, PageHeader, Sele
 import { useTeamRole } from "../../lib/auth/role";
 import VariantsEditor from "./variants-editor";
 import { ProductTags } from "./product-tags";
+import { isLowStock, lowStockLine } from "@/lib/products/low-stock";
 import ProductForm, { type FormProduct, type SavedProduct } from "./product-form";
 import { egp } from "../../lib/store/money";
 import { parseMoney } from "@/lib/store/price";
@@ -75,7 +76,10 @@ function ProductsPage() {
   // A tag is the second way to cut the catalogue: a product keeps its collection and still shows up
   // under «هدايا». Same rule as the other filters — the choice rides in the link.
   const tag = params.get("tag") ?? "";
-  const filtered = Boolean(query || status || min || max || collection || tag);
+  // «تحت الحد» فلتر بيتحسب في القاعدة (عمود `low_stock`)، مش في المتصفح: العدّ فوق القايمة لازم يبقى
+  // عدّ اللي تحت الحد، مش عدّ المنتجات.
+  const low = params.get("low") ?? "";
+  const filtered = Boolean(query || status || min || max || collection || tag || low);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
@@ -180,6 +184,7 @@ function ProductsPage() {
     // `contains` and not `eq`: the column is the list of tags the product carries, and the question is
     // «is this tag one of them».
     if (tag) request = request.contains("tags", [tag]);
+    if (low === "1") request = request.eq("low_stock", true);
     // The filter boxes take the same spellings as the price field: «1,200» is 1200.
     const minValue = min.trim() ? parseMoney(min) : null;
     const maxValue = max.trim() ? parseMoney(max) : null;
@@ -187,8 +192,9 @@ function ProductsPage() {
     if (maxValue !== null) request = request.lte("price", maxValue);
     request = applySearch(request);
     let read = await request.order("name").limit(200);
-    if (read.error && /tags/i.test(read.error.message ?? "") && /does not exist|42703|schema cache/i.test(read.error.message ?? "")) {
-      // نفس الفلاتر، من غير العمود الجديد.
+    if (read.error && /tags|low_stock/i.test(read.error.message ?? "") && /does not exist|42703|schema cache/i.test(read.error.message ?? "")) {
+      // نفس الفلاتر، من غير العمود الجديد. فلتر «تحت الحد» بيسقط مع العمود: عمود مش موجود مايتفلترش
+      // عليه، والأمانة إن القايمة ترجع كاملة بدل ما الشاشة تقول «مفيش منتجات».
       let retry = buildRequest(COLUMNS);
       retry = status === "archived" ? retry.not("deleted_at", "is", null) : retry.is("deleted_at", null);
       if (status === "active") retry = retry.eq("active", true);
@@ -238,7 +244,7 @@ function ProductsPage() {
       setWithOptions(new Set());
     }
     setState("ready");
-  }, [workspaceId, query, status, min, max, collection, tag]);
+  }, [workspaceId, query, status, min, max, collection, tag, low]);
 
   // The active workspace, read once from the memberships — the same source /settings and /team use. Both the
   // read above and the role hang off it, so a workspace switch changes the catalogue, not only the writes.
@@ -411,6 +417,15 @@ function ProductsPage() {
               onChange={(next) => setParam("tag", next)}
               options={[{ value: "", label: "الكل" }, ...allTags.map((name) => ({ value: name, label: name }))]}
             />
+            <Select
+              label="المخزون"
+              value={low}
+              onChange={(next) => setParam("low", next)}
+              options={[
+                { value: "", label: "الكل" },
+                { value: "1", label: "تحت الحد" },
+              ]}
+            />
             <Button kind="secondary" onClick={clearFilters} disabled={!filtered}>امسحي الفلتر</Button>
           </div>
         </Card>
@@ -512,6 +527,8 @@ function ProductsPage() {
 
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                 {product.collection ? <Badge tone="info">في «{product.collection}»</Badge> : <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>من غير مجموعة</span>}
+                {/* التنبيه على الصف نفسه بنفس حكم الفلتر — منتج غير متتبَّع أو بلا حد مايتعلّمش. */}
+                {isLowStock(product.stock, product.low_stock_at) ? <Badge tone="warning">{lowStockLine(product.stock as number, product.low_stock_at as number)}</Badge> : null}
               </div>
 
               <ProductTags
