@@ -61,3 +61,20 @@ select * from public.function_grants_missing();
 **الدرس:** السياسة الحية هي `pg_policies`، مش الميجريشن القديم. `0424` الأول كان `as restrictive for all`
 وبقى تلات سياسات كتابة — لأن `for all` restrictive بتتجمع AND على `select` كمان وتقفل قراية الـviewer.
 الحارس: `lib/db/no-restrictive-for-all.test.ts`.
+
+## `0431` — مشطوب قبل التطبيق
+
+`0431_a_viewer_cannot_delete` (سياسات مفصولة بدل `for all` على `store_domains` · `settings` ·
+`store_theme` · `store_theme_draft`) **اتشطب قبل ما يتطبق**.
+
+**السبب مقاس:** `drop policy if exists X on public.store_theme` بيفشل لو **الجدول** مش موجود (`42P01`) —
+`if exists` بيغطي السياسة مش الجدول. و`store_theme` و`store_theme_draft` **مش موجودين على القاعدة**
+(`pg_class` و`information_schema.columns` = صفر). فالميجريشن كان هيموت في نصه **بعد** ما يعدّل
+`store_domains` و`settings` — تعديل جزئي على الإنتاج.
+
+**والدرس:** أي ميجريشن بيمسح سياسة على جدول لازم يتأكد إن الجدول موجود الأول:
+`do $$ begin if exists (select 1 from pg_class where relname = '…') then … end if; end $$;`
+
+**و`store_domains` طلعت سليمة أصلًا على القاعدة** (أربع سياسات مفصولة، مقاسة على `pg_policies`)،
+فالملف مكانش بيصلح ثغرة قائمة — كان بيوفّق الملف بالقاعدة. الملفات مش دليل على الحالة الحية.
+

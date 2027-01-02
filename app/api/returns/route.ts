@@ -20,6 +20,7 @@ import { resolveReportWorkspace } from "@/lib/api/report-workspace";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { returnDaysFrom, returnWindow } from "@/lib/returns/window";
 import { paymentFromReturns } from "@/lib/orders/return-money";
+import { uniqueLineFor, type SoldLine } from "@/lib/store/return-lines";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ const REASONS = ["defective", "damaged", "wrong_item", "not_as_described", "late
 
 type Status = (typeof STATUSES)[number];
 
-type Line = { productId?: string | null; variantId?: string | null; title?: string; quantity?: number; restock?: boolean };
+type Line = { productId?: string | null; variantId?: string | null; orderItemId?: string | null; title?: string; quantity?: number; restock?: boolean };
 
 /**
  * الحالة المالية للأوردر محسوبة من مرتجعاته، بعد أي حركة على المرتجع.
@@ -396,6 +397,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "unknown_reason", message: "سبب الإرجاع مش معروف." }, { status: 400 });
   }
   const items = (body.items ?? []).filter((line) => Number(line.quantity ?? 0) > 0 && String(line.title ?? "").trim());
+  // سقف على بنود المرتجع: النداء بيعدّي على البنود واحد واحد (وتحقق كل بند بيقرا القاعدة)، فطلب
+  // فيه ٥٠٠ بند بيبقى ٥٠٠ قراية في طلب واحد. المتجر بيبيع بالسلة، والسلة مش ألف بند.
+  if (items.length > 50) {
+    return NextResponse.json({ ok: false, code: "too_many_items", message: "المرتجع أكتر من ٥٠ بند — قسّمه على مرتجعين." }, { status: 400 });
+  }
   if (items.length === 0) {
     return NextResponse.json({ ok: false, code: "no_items", message: "المرتجع محتاج صنف واحد على الأقل بكمية — من غير صنف مفيش حاجة تترجع ولا مبلغ يتحسب." }, { status: 400 });
   }
@@ -447,7 +453,7 @@ export async function POST(request: Request) {
       : Promise.resolve({ data: [] as Array<{ product_id: string | null; variant_id: string | null; quantity: number }>, error: null }),
     // A database older than the line table answers with an error here; the order's own columns are
     // then the only record of what it sold, and `soldLines` falls back to them.
-    sb.from("landing_order_items").select("product_id,variant_id,qty").eq("order_id", row.id),
+    sb.from("landing_order_items").select("id,product_id,variant_id,qty,name,unit_price").eq("order_id", row.id),
   ]);
   if (earlierItems.error) return NextResponse.json({ ok: false, code: "return_items_read_failed", message: humanWriteError(earlierItems.error) }, { status: 400 });
 
@@ -520,9 +526,53 @@ export async function POST(request: Request) {
   }
 
   const returnId = (created.data as { id: string }).id;
+  // بند المرتجع لازم يسند على بند أوردر: الكمية المباعة من البند نفسه، والفلوس على سعره هو.
+  // لو الأوردر فيه أكتر من بند مطابق، الرفض برسالة «اختار البند» — مش صف بلا بند.
+  const soldLinesForReturn: SoldLine[] = ((itemRows.data ?? []) as Array<{ id?: string; product_id: string | null; variant_id: string | null; qty: number | null; name: string | null; unit_price: number | null }>)
+    .map((line) => ({
+      id: String(line.id ?? ""),
+      name: line.name ?? null,
+      product_id: line.product_id ?? null,
+      variant_id: line.variant_id ?? null,
+      qty: Number(line.qty ?? 0),
+      unit_price: line.unit_price ?? null,
+    }))
+    .filter((line) => line.id);
+  // كل البنود بتتفحص **قبل** أي كتابة أو حذف: النداء اللي بيفشل على بند غلط بيمسح المرتجع، والحذف
+  // جوه حلقة = نداء شبكة لكل بند. الفحص كله في الذاكرة، والقرار واحد في الآخر.
+  const lineIds: string[] = [];
+  let rejected: { status: number; code: string; message: string } | null = null;
+  for (const line of items) {
+    const wanted = String(line.orderItemId ?? "").trim();
+    if (wanted) {
+      if (!soldLinesForReturn.some((candidate) => candidate.id === wanted)) {
+        rejected = { status: 400, code: "line_not_in_order", message: "البند المختار مش من بنود الأوردر ده." };
+        break;
+      }
+      lineIds.push(wanted);
+      continue;
+    }
+    if (soldLinesForReturn.length === 0) {
+      rejected = { status: 409, code: "order_has_no_lines", message: "الأوردر ده مالوش بنود مسجّلة — مينفعش نعرف البند اللي رجع." };
+      break;
+    }
+    const found = uniqueLineFor(soldLinesForReturn, line.productId || null, line.variantId || null);
+    if (!found) {
+      rejected = { status: 409, code: "ambiguous_line", message: "الأوردر فيه أكتر من بند بنفس المنتج — اختار البند اللي رجع بالظبط." };
+      break;
+    }
+    lineIds.push(found.id);
+  }
+  if (rejected) {
+    await sb.from("store_returns").delete().eq("id", returnId).select("id");
+    return NextResponse.json({ ok: false, code: rejected.code, message: rejected.message }, { status: rejected.status });
+  }
+
   const lines = await sb.from("store_return_items").insert(
-    items.map((line) => ({
+    items.map((line, index) => ({
       return_id: returnId,
+      // البند المباع اللي المرتجع بيسند عليه — إجباري للجديد.
+      order_item_id: lineIds[index] ?? null,
       product_id: line.productId || null,
       variant_id: line.variantId || null,
       // The title without the «× 2» the order text carries: a return line that says «سيرم × 2» in a
