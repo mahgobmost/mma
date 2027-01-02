@@ -25,6 +25,16 @@ describe("الشحن في مساحة قراءة-بس", () => {
     }
   });
 
+  it("والعدادات من قراية السيرفر، مش من حالة الفورم", () => {
+    // العدّاد اللي بيتحرك مع الكتابة بيكدب: في مساحة قراءة-بس شفنا «1 مش بنوصّل» بيتغيّر والسيرفر
+    // مااتغيّرش. المصدر بقى `page.body.options.shipping` (آخر قراية)، واللي بيتحدّث بعد الحفظ من رد
+    // السيرفر نفسه.
+    expect(source).toContain("const saved = ((page?.body?.options as");
+    expect(source).toMatch(/const priced = filled\.filter\(\(gov\) => \(saved\[gov\] \?\? 0\) > 0\)/);
+    // ومفيش عدّاد بيتحسب من `draft` تاني.
+    expect(source).not.toMatch(/const priced = filled\.filter\(\(gov\) => \(readRate\(draft/);
+  });
+
   it("والسبب جملة على الشاشة، مش `title` على زرار", () => {
     expect(source).toContain("data-read-only-banner");
     expect(source).toContain("مساحة للقراءة بس");

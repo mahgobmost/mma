@@ -149,12 +149,17 @@ export default function ShippingPage() {
     });
   }, [load, chosenId]);
 
-  const filled = GOVERNORATES.filter((gov) => draft[gov] !== undefined && draft[gov] !== "");
+  // **العدادات بتوصف المتجر، مش الخانات.** كانت بتتحسب من `draft` (حالة الفورم)، فأي كتابة بتحرّكها —
+  // والمشاهد في مساحة قراءة-بس كان بيشوف «1 مش بنوصّل» بيتغيّر وهو بيكتب، والسيرفر مااتغيّرش. العدّاد
+  // اللي بيتحرك من غير كتابة بيكدب على اللي بيقراه. المصدر بقى آخر قراية من السيرفر (`page`)، واللي
+  // بيتحدّث بعد الحفظ من رد السيرفر نفسه.
+  const saved = ((page?.body?.options as { shipping?: Record<string, number | null> } | undefined)?.shipping ?? {}) as Record<string, number | null>;
+  const filled = GOVERNORATES.filter((gov) => saved[gov] !== undefined && saved[gov] !== null);
   // «بسعر» means a price the customer actually pays. A filled box with 0 is free shipping, not a
   // price, and counting it as one made the summary say «27 محافظة بسعر» for a store that charges
   // nothing anywhere.
-  const priced = filled.filter((gov) => (readRate(draft[gov] ?? "") ?? 0) > 0);
-  const free = GOVERNORATES.filter((gov) => readRate(draft[gov] ?? "") === 0 && draft[gov] !== "");
+  const priced = filled.filter((gov) => (saved[gov] ?? 0) > 0);
+  const free = GOVERNORATES.filter((gov) => saved[gov] === 0);
   const missing = GOVERNORATES.length - filled.length;
 
   const save = async () => {
