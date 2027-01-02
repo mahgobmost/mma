@@ -1,0 +1,14 @@
+# إعداد فحص الأسرار: بيمسح الريبو والتاريخ، وبيستثني اللي مش سر أصلًا.
+title = "mma secret scan"
+[extend]
+useDefault = true
+
+[allowlist]
+description = "قيم مش أسرار: مفاتيح Supabase العامة، وأمثلة المستندات"
+regexes = [
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}''',
+]
+paths = [
+  '''docs/.*''',
+  '''.*\.test\.ts''',
+]
