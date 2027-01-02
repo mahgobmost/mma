@@ -20,6 +20,7 @@ import { liveRows } from "@/lib/api/live-rows";
 import { shownPrice } from "@/lib/store/money";
 import { parseMoney } from "@/lib/store/price";
 import { currencyCode } from "./currency";
+import { logPriceChanges } from "@/lib/products/price-log";
 import { missingColumn } from "@/lib/products/read-a-product";
 import { priceValue, sentField, updateProduct } from "./partial";
 import { isObjectBody, NOT_AN_OBJECT } from "../body";
@@ -488,9 +489,22 @@ export async function POST(request: Request) {
   // A number that was sent and not written is said out loud. It should never arrive — the form hides the
   // field for a product sold in options — but a screen that did not know would otherwise read «اتعدّل»
   // over a count that was thrown away.
+  // سجل السعر: الصف بيتكتب بعد ما القراءة تأكدت إن السعر الجديد هو اللي اتخزن فعلًا — مش بعد
+  // «الكتابة رجعت بلا خطأ». الصف اللي سعره مااتغيرش مايتكتبش (الحكم في `price-log`).
+  const priceLogged = await logPriceChanges(sb, [
+    {
+      workspaceId,
+      productId: id,
+      before: { price: number(before.price), salePrice: number(before.sale_price) },
+      after: { price: number(stored.price), salePrice: number(stored.sale_price) },
+      currency: (stored as { currency?: string | null }).currency ?? null,
+      source: "form",
+      changedBy: who.data.user.id,
+    },
+  ]);
   const stockIgnored = hasOptions && stockCount !== null;
   const imageNote = smallCopy === undefined ? null : await writeSmallCopy(() =>
     sb.from("store_products").update({ image_800_url: smallCopy }).eq("id", id).eq("workspace_id", workspaceId).select("id"),
   );
-  return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, ...(imageNote ? { imageNote } : {}), product: shape(stored), stock_ignored: stockIgnored });
+  return NextResponse.json({ ok: true, nameClipped: clippedName.clipped, ...(imageNote ? { imageNote } : {}), product: shape(stored), stock_ignored: stockIgnored, price_logged: priceLogged });
 }

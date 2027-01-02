@@ -22,6 +22,7 @@ import {
   type ImportRowInput,
 } from "@/lib/products/csv-import";
 import { DEFAULT_CURRENCY } from "@/lib/store/store-options";
+import { logPriceChanges } from "@/lib/products/price-log";
 import { humanError } from "@/lib/ui/error-text";
 import { readAllRows } from "../../../../lib/inventory/read-all";
 
@@ -196,6 +197,23 @@ export async function POST(request: Request) {
       for (const row of checked.accepted) dbProblems.push({ line: row.line, column: "الحفظ", message: reason });
     } else {
       imported = (wrote.data ?? []).length;
+      // الاستيراد بيسيب سجل: كل منتج دخل من الملف بياخد سطره «بلا سعر ← السعر» — عشان السجل يبدأ من
+      // أول رقم اتحط، مش من أول تعديل يدوي بعده. النداء واحد للدفعة، مش سطر بسطر.
+      const ids = ((wrote.data ?? []) as Array<{ id?: string }>).map((row) => String(row.id ?? "")).filter(Boolean);
+      if (ids.length) {
+        await logPriceChanges(
+          sb,
+          ids.map((productId, index) => ({
+            workspaceId,
+            productId,
+            before: { price: null, salePrice: null },
+            after: { price: checked.accepted[index]?.price ?? null, salePrice: checked.accepted[index]?.salePrice ?? null },
+            currency: checked.accepted[index]?.currency ?? DEFAULT_CURRENCY,
+            source: "import" as const,
+            changedBy: guard.caller.userId,
+          })),
+        );
+      }
       if (imported !== checked.accepted.length) {
         // القراية بتقول مين نزل فعلًا: الصفوف اللي مش موجودة بتاخد سطرها وسببها بدل «فشل».
         const wanted = checked.accepted.map((row) => row.name);

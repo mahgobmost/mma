@@ -16,6 +16,7 @@ import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { readProductRow } from "@/lib/products/read-a-product";
 import { Confirm } from "@/components/ui/confirm";
 import ProductForm, { type FormProduct, type SavedProduct } from "../product-form";
+import ProductPriceHistory from "@/components/product-price-history";
 
 type Row = {
   id: string;
@@ -238,6 +239,8 @@ function ProductPage() {
         />
 
         {state === "error" ? <Banner tone="error" title="قراية المنتج فشلت">{error}</Banner> : null}
+        {/* سجل السعر: سطر لكل تغيير حقيقي — التاريخ جزء من المنتج، مش معلومة في اللوج. */}
+        {state === "ready" && row ? <ProductPriceHistory productId={row.id} /> : null}
         {note ? <Banner tone="warning" title="اتحفظ، بس">{note}</Banner> : null}
         {state === "loading" ? (
           <Card title="بنقرا">
