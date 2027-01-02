@@ -2,10 +2,10 @@
 // والمتجر بيقروا منه (نفس الحقول بالحرف). ملف مستقل: مفيش أي تعديل على الثيمات
 // الموجودة، والـid بادئ بـbm- عشان ميتعارضش مع حاجة.
 //
-// التركيب (سطرين في موديول الثيمات):
-//   import { BM_LIBRARY } from "./library";
-//   const n = { ...m, ...Object.fromEntries(BM_LIBRARY.map((t) => [t.id, t])) };
-//   const S = [...الترتيب الحالي, ...BM_LIBRARY.map((t) => t.id)];
+// الـ٦٣ ثيم في `lib/theme/library.ts`، والملف ده بيضيفهم على اللي قبله: `m` بتفضل زي ما هي
+// (صفر تعديل على ثيم موجود)، والجديد بيتضاف بالـid بتاعه. تكرار الـid بيوقف التحميل بدل ما
+// يخبّي ثيم ورا ثيم.
+import { BM_LIBRARY as LIBRARY_63 } from "@/lib/theme/library";
 
 export type BmTheme = {
   id: string;
@@ -1949,4 +1949,16 @@ export const BM_LIBRARY: BmTheme[] = [
 }
 ];
 
-export const BM_LIBRARY_IDS = BM_LIBRARY.map((t) => t.id);
+/**
+ * الـ٦٣ اللي من المكتبة **بتحل محل** نسخة الـ١٩ اللي كانت هنا (نفس الـid، تصميم أحدث)، والـ٤٤
+ * الجداد بيتضافوا في الآخر. الترتيب بيحفظ مكان القديم، فاللي التاجر شايفه مابيتحركش.
+ * الـid المتكرر **جوه المكتبة نفسها** بيوقف التحميل بدل ما يخبّي ثيم ورا ثيم.
+ */
+const BY_ID = new Map(BM_LIBRARY.map((t) => [t.id, t] as const));
+for (const t of LIBRARY_63) BY_ID.set(t.id, t);
+const MERGED = [...BY_ID.values()];
+const DUPLICATE = LIBRARY_63.map((t) => t.id).filter((id, at, all) => all.indexOf(id) !== at);
+if (DUPLICATE.length) throw new Error(`مكتبة الثيمات فيها id مكرر: ${DUPLICATE.join(", ")}`);
+
+export const BM_LIBRARY_IDS = MERGED.map((t) => t.id);
+export const BM_LIBRARY_ALL = MERGED;
