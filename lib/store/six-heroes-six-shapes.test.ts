@@ -110,9 +110,12 @@ describe("ست تركيبات", () => {
     for (const hero of HEROES) {
       const withPhotos = render(hero);
       const noPhotos = render(hero, [{ id: "x", name: "منتج", image_url: null, currency: "EGP" }]);
-      const marker = hero === "band" ? "st-hero-band" : `data-hero="${hero}"`;
+      // العلامة على السكشن نفسه في الستة — بما فيهم `band` اللي كان الوحيد الناقص، واللي خلّى
+      // قياس على متجرين ثيمهم band يقول «مفيش data-hero في الـDOM خالص».
+      const marker = `data-hero="${hero}"`;
       expect(withPhotos, `${hero}: مفيش علامة الشكل مع صور`).toContain(marker);
       expect(noPhotos, `${hero}: مفيش علامة الشكل من غير صور`).toContain(marker);
+      expect(withPhotos, `${hero}: مفيش كلاس الشكل`).toContain(hero === "band" ? "st-hero-band" : `st-hero-${hero}`);
     }
   });
 

@@ -156,6 +156,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
           }}
         />
         <div
+          data-hero="band"
           className="st-hero-band"
           style={{
             ...container(theme),
@@ -211,7 +212,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     const photo = withPhoto[0];
     const shot = heroSources(photo, "(max-width: 640px) 100vw, 50vw");
     return (
-      <section className="st-hero" data-hero="split">
+      <section className="st-hero st-hero-split" data-hero="split">
         {photo ? (
           <div className="st-hero-media">
             <link
