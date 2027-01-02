@@ -12,6 +12,7 @@ import { parseMoney } from "@/lib/store/price";
 import { moneyState } from "@/lib/validation/money-field";
 import { firstAmbiguousField, readMoneyInput } from "@/lib/products/money-fields";
 import { priceColumns, priceFields } from "@/lib/products/price-columns";
+import { moveImage } from "@/lib/products/image-order";
 import { clipName, nameLengthState } from "@/lib/products/name-length";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
@@ -407,13 +408,39 @@ export default function ProductForm({
         <Field label="صور إضافية" help="لحد 5 صور. الأولى في الرف بتفضل هي الصورة الأساسية فوق.">
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {images.map((url, index) => (
-              <span key={`${url}-${index}`} style={{ position: "relative", display: "inline-block" }}>
+              <span key={`${url}-${index}`} style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-field)", border: "1px solid var(--border-hair)", display: "block" }} />
+                {/* الترتيب جزء من الصورة: اللي فوق هنا هو اللي الزائر بيشوفه الأول بعد الصورة الأساسية. */}
+                {/* سبب قفل السهمين مكتوب مرة واحدة فوق المعرض: الأول مالهاش فوقها، والآخر مالهاش تحتها. */}
+                <span id="image-order-hint" style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>أول صورة ثابتة في المقدمة، وآخر صورة ثابتة في الآخر.</span>
+                <span style={{ display: "flex", gap: 4 }}>
+                  <button
+                    type="button"
+                    aria-label={`حرّك الصورة ${index + 1} لقدام`}
+                    disabled={index === 0}
+                    // السبب ظاهر للمستخدم مش في `title`: أول صورة مالهاش مكان فوقها.
+                    aria-describedby="image-order-hint"
+                    onClick={() => setImages((prev) => moveImage(prev, index, -1))}
+                    style={{ width: 22, height: 22, borderRadius: 6, border: "1px solid var(--border-hair)", background: "var(--surface-card)", cursor: index === 0 ? "not-allowed" : "pointer", opacity: index === 0 ? 0.45 : 1, fontSize: 12, lineHeight: 1, color: "var(--text-secondary)" }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`حرّك الصورة ${index + 1} لورا`}
+                    disabled={index === images.length - 1}
+                    aria-describedby="image-order-hint"
+                    onClick={() => setImages((prev) => moveImage(prev, index, 1))}
+                    style={{ width: 22, height: 22, borderRadius: 6, border: "1px solid var(--border-hair)", background: "var(--surface-card)", cursor: index === images.length - 1 ? "not-allowed" : "pointer", opacity: index === images.length - 1 ? 0.45 : 1, fontSize: 12, lineHeight: 1, color: "var(--text-secondary)" }}
+                  >
+                    ↓
+                  </button>
+                </span>
                 <button
                   type="button"
                   aria-label="شيل الصورة"
-                  onClick={() => setImages((prev) => prev.filter((item) => item !== url))}
+                  onClick={() => setImages((prev) => prev.filter((_, at) => at !== index))}
                   style={{ position: "absolute", top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: 999, border: 0, background: "var(--surface-card)", boxShadow: "var(--shadow-card)", cursor: "pointer", fontSize: 12, lineHeight: 1, color: "var(--text-secondary)" }}
                 >
                   ×
