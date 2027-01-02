@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "محتاج تسجيل دخول." }, { status: 401 });
 
-  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; clearCollected?: boolean; note?: string };
+  let body: { orderId?: string; status?: string; paymentStatus?: string; courier?: string; codCollected?: number | string; clearCollected?: boolean; note?: string; reason?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -119,6 +119,55 @@ export async function POST(request: Request) {
 
   const problem = requested ? transitionProblem(current.status, requested) : null;
   if (problem) return NextResponse.json({ ok: false, ...problem, from: current.status, to: requested }, { status: 409 });
+
+  // الرجوع لـ«تحت المراجعة» تصحيح رقم مش إلغاء شحنة: بسبب مكتوب إلزامي، وممنوع لو فيه فلوس أو مرتجع.
+  // السبب بيفضل في السجل الزمني، فالأثر مابيضيعش — اللي بيتصلّح هو الرقم اللي بيقول «اتشحن».
+  let rollbackReason = "";
+  if (target === "new" && normalizeStatus(current.status) === "shipped") {
+    rollbackReason = String(body.reason ?? body.note ?? "").trim().slice(0, 300);
+    if (!rollbackReason) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "reason_required",
+          message: "الرجوع لـ«تحت المراجعة» محتاج سبب مكتوب — السبب هو اللي بيفسّر الرقم اللي اتصلّح.",
+        },
+        { status: 400 },
+      );
+    }
+    const money = await sb.from("landing_orders").select("cod_collected,paid_at,payment_status").eq("id", orderId).maybeSingle();
+    if (money.error) {
+      return NextResponse.json(
+        { ok: false, code: "rollback_check_failed", message: "مقدرناش نتأكد من فلوس الأوردر — ماتغيّرش حاجة. جرّب تاني.", detail: money.error.message },
+        { status: 400 },
+      );
+    }
+    const row = (money.data ?? null) as { cod_collected?: number | null; paid_at?: string | null; payment_status?: string | null } | null;
+    const collected = Number(row?.cod_collected ?? NaN);
+    const hasMoney = (Number.isFinite(collected) && collected > 0) || Boolean(row?.paid_at) || ["paid", "refund_pending", "refunded"].includes(String(row?.payment_status ?? ""));
+    const returns = await sb.from("store_returns").select("id").eq("order_id", orderId).limit(1);
+    if (returns.error) {
+      return NextResponse.json(
+        { ok: false, code: "rollback_check_failed", message: "مقدرناش نتأكد من مرتجعات الأوردر — ماتغيّرش حاجة. جرّب تاني.", detail: returns.error.message },
+        { status: 400 },
+      );
+    }
+    const hasReturn = (returns.data ?? []).length > 0;
+    if (hasMoney || hasReturn) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "rollback_blocked",
+          message: hasMoney
+            ? "مش هينفع نرجّعه: الأوردر ده اتحصّل منه فلوس. صلّح المبلغ أو اعمل مرتجع، وبعدها الحالة تتغيّر."
+            : "مش هينفع نرجّعه: فيه مرتجع مسجّل على الأوردر. اقفل المرتجع الأول، وبعدها الحالة تتغيّر.",
+          from: current.status,
+          to: target,
+        },
+        { status: 409 },
+      );
+    }
+  }
 
   // The state the order will be in when this write lands. The collected amount is checked against
   // that state and not the old one, because marking a parcel delivered and writing its cash is one
@@ -311,8 +360,10 @@ export async function POST(request: Request) {
       // What the merchant typed about this move, if anything. A cancellation records its reason here,
       // so the trail says why the parcel stopped instead of only that it did.
       note:
-        typeof body.note === "string" && body.note.trim()
-          ? body.note.trim().slice(0, 300)
+        rollbackReason
+          ? `رجوع لـ«تحت المراجعة»: ${rollbackReason}`
+          : typeof body.note === "string" && body.note.trim()
+            ? body.note.trim().slice(0, 300)
           : typeof body.courier === "string" && body.courier.trim()
             ? `شركة الشحن: ${body.courier.trim()}`
             : null,

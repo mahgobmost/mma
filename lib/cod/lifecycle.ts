@@ -105,7 +105,9 @@ const ALLOWED: Record<CodStatus, CodStatus[]> = {
   // takes that call every day ("العميل اتصل يلغي قبل ما يستلم"). Cancelling it records
   // `cancelled_at` and is the customer changing her mind; a parcel that comes back anyway is
   // `shipment_returned`, and one she refuses at the door is a return, not a cancellation.
-  shipped: ["delivered", "shipment_returned", "return_requested", "cancelled"],
+  // `new` مسموح من `shipped` لسبب واحد: الرقم اللي قال «اتشحن» طلع غلط. الرجوع بيتحكم فيه مسار
+  // الحالة (سبب مكتوب + مفيش فلوس ولا مرتجع)، ومش بيفتح شحن تاني — `ship_attempts` مابينزلش.
+  shipped: ["delivered", "shipment_returned", "return_requested", "cancelled", "new"],
   shipment_returned: ["shipped", "returned"],
   return_requested: ["returning", "delivered"],
   returning: ["returned"],

@@ -175,6 +175,9 @@ function OrderPage() {
   // in the menu is one click; this one is not.
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  // الرجوع لـ«تحت المراجعة» بسبب مكتوب: تصحيح رقم، مش زرار تراجع.
+  const [rollingBack, setRollingBack] = useState(false);
+  const [rollbackReason, setRollbackReason] = useState("");
   const [risk, setRisk] = useState({ delivered: 0, returned: 0 });
   const [flags, setFlags] = useState<CustomerFlags>({ blocked: false, spam: false });
   // What was paid back against this order. The order row only knows what came in; the refund is a row
@@ -335,7 +338,12 @@ function OrderPage() {
       const res = await fetch("/api/orders/status", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${await bearer()}` },
-        body: JSON.stringify({ orderId: order.id, status: next, ...(why && why.trim() ? { note: why.trim() } : {}) }),
+        body: JSON.stringify({
+          orderId: order.id,
+          status: next,
+          // الرجوع بيمشي بسبب بالاسم؛ المسار بيرفضه من غيره.
+          ...(why && why.trim() ? { note: why.trim(), ...(next === "new" ? { reason: why.trim() } : {}) } : {}),
+        }),
       });
       const json = (await res.json()) as { ok?: boolean; to?: string; message?: string; code?: string; changed?: number };
       if (!json.ok) {
@@ -735,10 +743,17 @@ function OrderPage() {
                               setCancelling(true);
                               return;
                             }
+                            if (key === "new") {
+                              setMenu(null);
+                              setRollbackReason("");
+                              setRollingBack(true);
+                              return;
+                            }
                             void setStatus(key);
                           }}
                         >
-                          <span className="eo-d-dot" style={{ background: next.tone }} /> {next.label}
+                          <span className="eo-d-dot" style={{ background: next.tone }} />{" "}
+                          {key === "new" ? "رجّع لتحت المراجعة" : next.label}
                         </button>
                       );
                     })}
@@ -1263,6 +1278,43 @@ function OrderPage() {
           <div style={{ display: "grid", gap: 10, fontSize: 13, lineHeight: 1.9 }}>
             <span>{`الأوردر رجع وفيه ${refundAsk?.amount != null ? `${amountCell(refundAsk.amount)} اتحصّلت` : "فلوس اتحصّلت"}. الحالة بقت «في انتظار الاسترداد» — والأوردر مش بيتحسب إيراد لحد ما الاسترداد يتسجّل.`}</span>
             <span>«لسه مرجعتش» بيسيب الاسترداد مستني على الأوردر، والسطر ده بيفضل ظاهر عليه.</span>
+          </div>
+        </Modal>
+        <Modal
+          open={rollingBack}
+          title="رجّع لتحت المراجعة"
+          onClose={() => setRollingBack(false)}
+          footer={
+            <>
+              <Button kind="secondary" onClick={() => setRollingBack(false)}>رجوع</Button>
+              <Button
+                loading={busy}
+                disabled={!rollbackReason.trim()}
+                why={rollbackReason.trim() ? undefined : "اكتب سبب الرجوع الأول — السبب بيتسجل في تاريخ الأوردر."}
+                onClick={() => {
+                  setRollingBack(false);
+                  void setStatus("new", rollbackReason);
+                }}
+              >
+                أيوه، رجّعه
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: "grid", gap: 10, fontSize: 13, lineHeight: 1.9 }}>
+            <span>
+              الأوردر هيرجع «تحت المراجعة»، والرقم اللي قال «اتشحن» بيتصلّح. عدّاد محاولات الشحن مابينزلش، والحركة بتتسجل في تاريخ الأوردر بالسبب.
+            </span>
+            <span style={{ color: "var(--text-muted)" }}>
+              ممنوع الرجوع لو الأوردر اتحصّل منه فلوس أو عليه مرتجع — الحالة دي بتتصحح بالفلوس مش بالحالة.
+            </span>
+            <Input
+              label="سبب الرجوع (مطلوب)"
+              placeholder="مثال: رقم البوليصة غلط / الأوردر ماتشحنش فعلًا"
+              value={rollbackReason}
+              onChange={(next: string) => setRollbackReason(next)}
+              help="بيتسجل في تاريخ الأوردر، مش بيتبعت للعميل."
+            />
           </div>
         </Modal>
         <Modal

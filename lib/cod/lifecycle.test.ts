@@ -123,7 +123,8 @@ describe("the stamp a move writes", () => {
 
   it("offers only the moves the machine allows from here", () => {
     expect(nextStatuses("new")).toEqual(["confirmed", "preparing", "shipped", "cancelled"]);
-    expect(nextStatuses("shipped")).toEqual(["delivered", "shipment_returned", "return_requested", "cancelled"]);
+    // `new` في آخر القايمة: تصحيح رقم شحن غلط — مسار الحالة هو اللي بيتحكم فيه (سبب + مفيش فلوس).
+    expect(nextStatuses("shipped")).toEqual(["delivered", "shipment_returned", "return_requested", "cancelled", "new"]);
     // An order that has not arrived yet can still be cancelled from every state it can be in.
     for (const open of ["new", "confirmed", "preparing", "awaiting_shipment", "shipped"] as const) {
       expect(nextStatuses(open)).toContain("cancelled");
