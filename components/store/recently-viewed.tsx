@@ -8,9 +8,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { egp } from "@/lib/store/money";
-import { RECENT_LIMIT, othersRecent, pushRecent, readRecent, type RecentProduct } from "@/lib/store/recently-viewed";
-
-const KEY = "mma_recent_products";
+import { LEGACY_RECENT_KEY, RECENT_LIMIT, othersRecent, pushRecent, readRecent, recentKey, type RecentProduct } from "@/lib/store/recently-viewed";
 
 export default function RecentlyViewed({
   slug,
@@ -28,20 +26,23 @@ export default function RecentlyViewed({
   const [others, setOthers] = useState<RecentProduct[]>([]);
 
   useEffect(() => {
+    const key = recentKey(slug);
     let stored: RecentProduct[] = [];
     try {
-      stored = readRecent(window.localStorage.getItem(KEY));
+      // المفتاح القديم كان عام ومختلط بين المتاجر — بيتشال، ومابيتقراش.
+      window.localStorage.removeItem(LEGACY_RECENT_KEY);
+      stored = readRecent(window.localStorage.getItem(key));
     } catch {
       stored = [];
     }
     const next = pushRecent(stored, { ...current, at: Date.now() }, RECENT_LIMIT);
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
+      window.localStorage.setItem(key, JSON.stringify(next));
     } catch {
       // A browser that refuses storage gets no row, not a broken page.
     }
     setOthers(othersRecent(next, current.id));
-  }, [current]);
+  }, [current, slug]);
 
   if (others.length === 0) return null;
 

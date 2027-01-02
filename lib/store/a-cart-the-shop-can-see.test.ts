@@ -25,7 +25,12 @@ const read = (path: string) => readFileSync(path.startsWith("/") ? path : join(r
 
 describe("السلة اللي بتبان للتاجر", () => {
   it("كل ملف بيكتب سلة المتصفح بيبلّغ السيرفر في نفس المكان", () => {
-    const writers = files.filter((file) => /localStorage\.setItem\(\s*key,\s*JSON\.stringify\(next\)/.test(read(file)));
+    // الكاتب هو اللي بيكتب **مفتاح السلة** (`mma-cart:<slug>`). المطابقة على شكل النداء لوحدها كانت
+    // بتلمّ «شوفت قبل كده» كمان، وهو مفتاح تاني مابيبلّغش السيرفر ومش المفروض يبلّغ.
+    const writers = files.filter((file) => {
+      const source = read(file);
+      return /localStorage\.setItem\(\s*key,\s*JSON\.stringify\(next\)/.test(source) && /mma-cart:\$\{slug\}/.test(source);
+    });
     expect(writers.length).toBeGreaterThanOrEqual(3);
     for (const file of writers) {
       const source = read(file);

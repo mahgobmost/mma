@@ -10,6 +10,20 @@
 //   • a product appears once, newest first: opening the same page five times does not fill the row.
 export const RECENT_LIMIT = 8;
 
+/**
+ * المفتاح لكل متجر.
+ *
+ * العطل المقيس: مفتاح واحد عام (`mma_recent_products`) جمع منتجات متجرين — قسم «شوفت قبل كده» في متجر
+ * كان بيعرض منتجات متجر تاني بأسعارها، والدوس عليها بيوصل 404 لأنها مش في كتالوج المتجر ده.
+ * المفتاح بقى للمتجر زي السلة (`mma-cart:<slug>`)، وأي عنصر من غير متجر (المفتاح القديم) مابيتقراش.
+ */
+export function recentKey(slug: string): string {
+  return `mma_recent_products:${slug}`;
+}
+
+/** المفتاح القديم العام — بيتشال مرة واحدة عند أول قراية، ومابيتقراش تاني. */
+export const LEGACY_RECENT_KEY = "mma_recent_products";
+
 export type RecentProduct = {
   id: string;
   name: string;
