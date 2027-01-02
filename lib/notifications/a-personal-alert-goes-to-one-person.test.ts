@@ -41,6 +41,17 @@ describe("مين يشوف إشعار إيه", () => {
     expect(api).not.toContain("user_id.eq.${");
   });
 
+  it("والعدّاد مش سقف الصفحة: عدّين على القاعدة، مش عدد صفوف `LIMIT 50`", () => {
+    // العيب المقيس: مساحة فيها 77 غير مقروء، والجرس بيقول «50» لأن الرقم كان من الصفحة نفسها.
+    expect(api).toContain('{ count: "exact", head: true }');
+    // `!inner` إجباري: من غيره العدد بيطلع أكبر من الحقيقي (صفوف قراءة بعلاقة فاضية).
+    expect(api).toContain("notifications!inner(id)");
+    expect(api).toContain('referencedTable: "notifications"');
+    expect(api).toMatch(/const unread = exact \? Math\.max\(0, \(totalCount\.count \?\? 0\) - \(readCount\.count \?\? 0\)\)/);
+    // والفرق بين «دقيق» و«أرضية» بيبان في الرد، مش مخفي.
+    expect(api).toContain("unreadExact");
+  });
+
   it("والدفع بيبعت إشعار الشخص لأجهزته هو بس", () => {
     expect(push).toContain("if (note.userId) subsQuery = subsQuery.eq(\"user_id\", note.userId);");
     expect(push).toContain(".select(\"id,title,body,event,user_id\")");

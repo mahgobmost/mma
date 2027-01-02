@@ -61,10 +61,35 @@ export async function GET(request: Request) {
     if (!reads.error) readIds = new Set(((reads.data ?? []) as Array<{ notification_id: string }>).map((row) => row.notification_id));
   }
 
+  // العدّاد مش من الصفحة: الرقم كان سقف `LIMIT 50`، فمساحة فيها 77 غير مقروء كانت بتقول «50».
+  // العدّ = استعلامين `count` بنفس شرط القراية (الإشعارات اللي المفروض أشوفها، ونصيبها المقروء)،
+  // والصيغة دي **مقاسة على الحي**: 77 على مساحة `12fbf74b`، وبعد تعليم واحد مقروء 76.
+  const [totalCount, readCount] = await Promise.all([
+    sb
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspace.id)
+      .or(personalOrWorkspace(userId)),
+    // `!inner` إجباري: من غيره PostgREST بيرجّع صفوف القراءة بعلاقة فاضية والعدد يطلع أكبر من الحقيقي.
+    sb
+      .from("notification_reads")
+      .select("notification_id,notifications!inner(id)", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("notifications.workspace_id", workspace.id)
+      .or(personalOrWorkspace(userId), { referencedTable: "notifications" }),
+  ]);
+  // العدّاد الدقيق لو الاستعلامين رجعوا. لو واحد فيهم وقع، الرقم اللي بيرجع هو **أرضية من الصفحة**
+  // ومعلَّم عليها (`unreadExact: false`) — رقم أقل من الحقيقة ومعلوم، مش رقم مخترع.
+  const exact = !totalCount.error && !readCount.error;
+  if (!exact) console.error(`notifications: unread_count_failed: ${totalCount.error?.message ?? readCount.error?.message ?? ""}`);
+  const pageUnread = list.filter((row) => !readIds.has((row as { id: string }).id)).length;
+  const unread = exact ? Math.max(0, (totalCount.count ?? 0) - (readCount.count ?? 0)) : pageUnread;
+
   return NextResponse.json({
     ok: true,
     notifications: list.map((row) => ({ ...row, read: readIds.has((row as { id: string }).id) })),
-    unread: list.filter((row) => !readIds.has((row as { id: string }).id)).length,
+    unread,
+    unreadExact: exact,
   });
 }
 
