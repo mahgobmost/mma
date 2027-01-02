@@ -41,7 +41,8 @@ export type ReconciliationNumbers = {
   ordersWithReturn: number;
   returnedWithoutRecord: number;
   refunded: { value: number; count: number; unmeasured: number };
-  collectedNet: number;
+  /** الصافي بعد المردود. `null` = مش معروف (مردود مش مقاس) — مش صفر ومش المحصّل الكلي. */
+  collectedNet: number | null;
   pendingReturns: number;
   couponCount: number;
   couponAmount: number;

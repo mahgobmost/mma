@@ -28,6 +28,8 @@ export type ProfitOrder = {
    * من الفلوس اللي قبضتها، واللي رجع للعميل مردود بيتحسب لوحده.
    */
   collectedGross?: number | null;
+  /** المبلغ اللي رجع للعميل على الأوردر ده، لما يكون مسجّل. غيابه = مفيش مردود معروف. */
+  refunded?: number | null;
   /** سبب إن `collected` مش معروف، لما يكون السبب مش «لسه ماتحصّلش» (مثلًا مردود بمبلغ مش مسجّل). */
   collectedNote?: string | null;
   /** تكلفة المنتجات اللي اتباعت: مجموع كمية × تكلفة منتجها. Null لما منتج مش مسعّر. */
@@ -124,7 +126,12 @@ export function orderProfit(order: ProfitOrder, settings: FinanceSettings): Prof
   // العمولة المسجّلة على الأوردر أولًا. الإعداد الحالي بديل، ومكتوب إنه بديل.
   const recorded = typeof order.recordedFee === "number" && Number.isFinite(order.recordedFee) ? order.recordedFee : null;
   // العمولة على المحصّل قبل المردود: ١٠٠٠ متحصّل ومردود ٣٠٠ بنسبة ٢.٥٪ = ٢٥ مش ١٧.٥.
-  const fromSettings = codFee(order.collectedGross ?? order.collected, settings);
+  // العمولة على المحصّل **قبل** المردود. لما الإجمالي مش مسجّل بس مفيش مردود، الصافي = الإجمالي فالسقوط
+  // عليه صح. ولما فيه مردود والإجمالي مش مسجّل، الصافي **أقل** من الإجمالي: العمولة على الصافي بتطلع
+  // أقل من الحقيقة والربح بيطلع أعلى (١٠٠٠ متحصّل ومردود ٣٠٠ بنسبة ٢.٥٪ = ٢٥ مش ١٧.٥) — ساعتها مجهول.
+  const refundedAmount = typeof order.refunded === "number" && Number.isFinite(order.refunded) ? order.refunded : 0;
+  const feeBase = order.collectedGross ?? (refundedAmount > 0 ? null : order.collected);
+  const fromSettings = codFee(feeBase, settings);
   const feeValue = recorded ?? fromSettings.value;
   const feeSource: ProfitLine["feeSource"] = recorded !== null ? "order" : fromSettings.value !== null ? "settings" : null;
   const feeNote =

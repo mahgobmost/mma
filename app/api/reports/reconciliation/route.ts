@@ -283,7 +283,9 @@ export async function GET(request: Request) {
     // `value` هنا مجموع المبالغ المعروفة بس، و`unmeasured` بيقول كام مرتجع مالوش مبلغ متسجل — الصفر مش
     // «مفيش فلوس»، والاتنين بيتقروا مع بعض على الشاشة.
     refunded: { value: refunds.value === null ? 0 : refunds.value, count: refunds.count, unmeasured: refunds.unmeasured },
-    collectedNet: money.net ?? split.collected.amount,
+    // الصافي المجهول **مجهول**: `?? split.collected.amount` كان بيعرض المحصّل الكلي كأنه صافي،
+    // يعني المرتجعات كلها بتتشال من الحساب وتتحول لربح في عين التاجر.
+    collectedNet: money.net,
     pendingReturns: returns.filter((row) => row.status !== "refunded").length,
     couponCount: coupons.length,
     couponAmount,
@@ -387,6 +389,7 @@ export async function GET(request: Request) {
       // which number they are reading instead of subtracting it themselves.
       collected: {
         count: collectedCount,
+        // `null` = الصافي مش معروف؛ الشاشة بتقولها بدل ما تطبع المحصّل الكلي كأنه صافي.
         amount: collectedNet,
         gross: collectedGross,
         refunded: refunds.value,
