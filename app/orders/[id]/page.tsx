@@ -974,7 +974,7 @@ function OrderPage() {
                             // سطر التقريب الأول: الرقم اللي هيتحفظ لو مختلف عن المكتوب.
                             (collectedState.preview ? `${collectedState.preview} · ` : "") +
                             (order.cod_collected === null
-                              ? `مش متسجل — التقارير بتحسب إجمالي الأوردر (${amountCell(order.total)}) بدلًا منه، والصافي فوق محسوب على الأساس ده. اكتب الرقم الحقيقي لو المندوب سلّم أقل. الحد الأعلى ${amountCell(order.total)}.`
+                              ? `مش متسجل — الرقم ده مش داخل في «الفلوس اللي دخلت»، والصافي فوق «مش معروف» لحد ما يتسجل. اكتب اللي المندوب سلّمه فعلًا. الحد الأعلى ${amountCell(order.total)}.`
                               : `متسجل: ${amountCell(order.cod_collected)}. الحد الأعلى ${amountCell(order.total)}.`)
                           }
                         />
@@ -991,9 +991,9 @@ function OrderPage() {
                         <div className="eo-d-notes-foot">
                           <span className="eo-d-muted" style={{ fontSize: 12 }}>
                             {order.payment_status === "paid" && order.cod_collected === null
-                              ? "مدفوع — المبلغ مش مسجل. اكتب المبلغ اللي اتسلّم فعلًا وسجّله، وإلا التقارير بتحسب إجمالي الأوردر."
+                              ? "مدفوع — المبلغ مش مسجل. اكتب اللي اتسلّم فعلًا وسجّله، وإلا الرقم يفضل «مش معروف» في التقارير."
                               : order.payment_status === "paid"
-                                ? `اتحصّل ${amountCell(order.cod_collected ?? order.total)}${order.paid_at ? ` في ${new Date(order.paid_at).toLocaleDateString("ar-EG-u-nu-latn")}` : ""} — الرقم ده هو اللي التقارير بتحسبه محصّل.`
+                                ? `${order.cod_collected === null ? "المبلغ مش مسجل — التقارير مابتعدّهوش محصّل لحد ما يتكتب" : `اتحصّل ${amountCell(order.cod_collected)}`}${order.paid_at ? ` في ${new Date(order.paid_at).toLocaleDateString("ar-EG-u-nu-latn")}` : ""} — الرقم ده هو اللي التقارير بتحسبه محصّل.`
                                 : order.cod_collected !== null
                                   // مبلغ متسجل فوق، فالسطر اللي تحته مايقولش «لسه مش متحصّل»: التقارير بتحسبه محصّل.
                                   ? order.payment_status === "refund_pending"
