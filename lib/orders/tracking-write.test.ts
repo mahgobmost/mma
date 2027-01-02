@@ -20,7 +20,9 @@ describe("the parcel trail is written and read back", () => {
       const source = readFileSync(route, "utf8");
       const at = source.indexOf('from("order_tracking_events")');
       expect(at).toBeGreaterThan(-1);
-      const chain = source.slice(at, at + 900);
+      // النافذة كانت 900 حرف، والسطر اللي بيسجّل صاحب الحركة (`#18`) زوّد الحقلين فخرج فحص
+      // «الصفوف رجعت» بره النافذة. العرض بقى 1400 — الفحص نفسه زي ما هو.
+      const chain = source.slice(at, at + 1400);
       expect(chain).toContain(".select(");
       // The check is on the rows, not only on `error`: zero rows is the refusal that says nothing.
       expect(chain).toMatch(/\.length/);

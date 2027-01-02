@@ -15,6 +15,7 @@ import { collectedInput, paymentAfterCollection } from "../../../../lib/cod/coll
 import { paymentAfterReturn, paymentFromReturns } from "@/lib/orders/return-money";
 import { auditRow } from "@/lib/audit/events";
 import { humanWriteError } from "@/lib/ui/error-text";
+import { actorLabelOf } from "@/lib/orders/trail";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 import { rateLimit } from "@/lib/gateway/route-limit";
 
@@ -299,9 +300,13 @@ export async function POST(request: Request) {
   // The move goes into the parcel's trail as well as onto its row: the timeline on the order page is
   // built from these events, and a status with no event behind it is a status nobody can explain.
   if (target && current.workspace_id) {
+    // صاحب الحركة بيتقرا قبل الحدث: الحدث اللي بلا صاحب بيخلي «مين غيّر الحالة؟» سؤال بلا إجابة.
+    const moved = await sb.auth.getUser();
     const event = await sb.from("order_tracking_events").insert({
       workspace_id: current.workspace_id,
       order_id: orderId,
+      created_by: moved.data.user?.id ?? null,
+      actor_label: actorLabelOf(moved.data.user),
       status: target,
       // What the merchant typed about this move, if anything. A cancellation records its reason here,
       // so the trail says why the parcel stopped instead of only that it did.

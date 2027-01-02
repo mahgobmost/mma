@@ -46,6 +46,7 @@ import { activeWorkspaceId } from "@/lib/workspaces/active";
 import { Banner, Button, EmptyState, Input, Modal, PageHeader } from "@/components/ui/kit";
 import { Confirm } from "@/components/ui/confirm";
 import { humanError, humanWriteError, noteTone } from "@/lib/ui/error-text";
+import { actorLine } from "@/lib/orders/trail";
 import { roundMoney } from "@/lib/money/round";
 import { orderFee, orderParts } from "@/lib/orders/amount";
 
@@ -90,7 +91,7 @@ type Order = {
   first_seen_at: string | null;
 };
 
-type TrailEvent = { id: string; status: string | null; note: string | null; happened_at: string };
+type TrailEvent = { id: string; status: string | null; note: string | null; happened_at: string; actor_label?: string | null };
 
 function OrderPage() {
   const params = useParams<{ id: string }>();
@@ -280,7 +281,7 @@ function OrderPage() {
     }
     const { data: events, error: trailError } = await client
       .from("order_tracking_events")
-      .select("id,status,note,happened_at")
+      .select("id,status,note,happened_at,actor_label")
       .eq("order_id", id)
       .order("happened_at", { ascending: false })
       .limit(50);
@@ -1143,6 +1144,8 @@ function OrderPage() {
                             <b>{event.status ? orderStateOf(event.status).label : "—"}</b>
                             <span> · {arabicStamp(event.happened_at)}</span>
                             {event.note && <span> · {event.note}</span>}
+                            {/* «مين عملها»: الحركة اللي بلا صاحب بتبقى حركة مجهولة، والشك بيروح للمندوب. */}
+                            <span style={{ color: "var(--text-secondary)" }}> · {actorLine(event.actor_label)}</span>
                           </li>
                         ))}
                       </ol>

@@ -12,6 +12,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/c
 import { egp } from "../../../../lib/store/money";
 import { orderAmount, recordedFee } from "@/lib/orders/amount";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
+import { actorLabelOf } from "@/lib/orders/trail";
 import { checkNumber } from "@/lib/validation/range";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 import { rateLimit } from "@/lib/gateway/route-limit";
@@ -258,9 +259,13 @@ export async function POST(request: Request) {
   let tracking = true;
   let trackingError: string | null = null;
   if (current.workspace_id) {
+    // تعديل الإجمالي حركة زي أي حركة: مين عدّله جزء من الحدث.
+    const editor = await sb.auth.getUser();
     const event = await sb.from("order_tracking_events").insert({
       workspace_id: current.workspace_id,
       order_id: orderId,
+      created_by: editor.data.user?.id ?? null,
+      actor_label: actorLabelOf(editor.data.user),
       status: current.status,
       note: changes.join(" · "),
     })

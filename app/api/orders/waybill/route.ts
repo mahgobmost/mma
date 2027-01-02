@@ -11,6 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
 import { stampField, transitionProblem } from "../../../../lib/cod/lifecycle";
 import { humanError } from "@/lib/ui/error-text";
+import { actorLabelOf } from "@/lib/orders/trail";
 import { callerOf, canEditWorkspace, forbiddenEdit } from "@/lib/api/workspace-guard";
 import { rateLimit } from "@/lib/gateway/route-limit";
 
@@ -103,9 +104,13 @@ export async function POST(request: Request) {
 
   // The trail: what changed, when, and by whom. A note with no status is still an event — «كلمتها،
   // مش بترد» is the sentence the next attempt needs.
+  // مين رفع البوليصة جزء من الحدث: البوليصة اللي بلا صاحب بتبقى شحنة محدش عارف مين بعتها.
+  const raiser = await sb.auth.getUser();
   const event = await sb.from("order_tracking_events").insert({
     workspace_id: current.workspace_id,
     order_id: orderId,
+    created_by: raiser.data.user?.id ?? null,
+    actor_label: actorLabelOf(raiser.data.user),
     status: status || (moved ? "shipped" : current.status),
     note: note || (waybillNo ? `بوليصة ${waybillNo}${courier ? ` — ${courier}` : ""}` : courier ? `شركة الشحن: ${courier}` : null),
   })
