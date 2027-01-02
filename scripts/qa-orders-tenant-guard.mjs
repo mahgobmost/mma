@@ -19,7 +19,10 @@ if (!url) {
   process.exit(2);
 }
 
-const client = new Client({ connectionString: url, ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: false } });
+// الشهادة بتتحقق دايمًا. `rejectUnauthorized: false` كانت بتخلي أي وسيط يقرا كل استعلام في الاختبار،
+// ومفيش حالة محتاجة الاستثناء ده: قاعدة QA شهادتها سليمة، والسيرفر المحلي مش عليه TLS أصلاً.
+const localHost = /localhost|127\.0\.0\.1/.test(url);
+const client = new Client({ connectionString: url, ssl: localHost ? undefined : { rejectUnauthorized: true } });
 
 const LEAK = (fn, extra = "") => `
   select count(*)::int as leaked

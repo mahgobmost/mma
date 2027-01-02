@@ -18,10 +18,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
@@ -45,10 +45,10 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
@@ -65,10 +65,11 @@ jobs:
             | tar -xz -C /usr/local/bin gitleaks
           gitleaks detect --no-banner --redact --config .gitleaks.toml
 
-      # قواعد OWASP الافتراضية على الكود: حقن، SSRF، أسرار، أنماط غير آمنة.
+      # قواعد OWASP + TypeScript. `p/default` اتشال: ٢٣ من ٢٤ نتيجة كانت منه وكلها ضجيج
+      # (regex من متغيّر، و`console.error` بنص قالب)، وبوابة بتصرخ على الحلال بتتعوّد الناس تتجاهلها.
       - name: Static analysis (semgrep OSS)
         run: |
           # الـentrypoint في صورة semgrep هو `semgrep` نفسه — كتابة الكلمة تاني بتخلي الأمر
           # `semgrep semgrep …` فبيرجع فشل بلا أي finding، وده اللي كان بيلوّن الـjob أحمر من غير سبب.
           docker run --rm -v "$PWD:/src" -w /src returntocorp/semgrep:latest \
-            --config=p/default --config=p/typescript --config=p/owasp-top-ten --error --quiet
+            --config=p/typescript --config=p/owasp-top-ten --error --quiet

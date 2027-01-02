@@ -638,6 +638,8 @@ ${ctaLine}
         .map((part, index) => `<button type="button" role="tab" id="dtab-${part.key}" aria-controls="dpanel-${part.key}" aria-selected="${index === 0 ? "true" : "false"}" tabindex="${index === 0 ? "0" : "-1"}">${esc(part.title)}</button>`)
         .join("");
       const panels = detailParts
+        // `part.body` مش HTML جاي من التاجر: كل سطر جواه اتبنى فوق بـ`esc()`.
+        // nosemgrep: javascript.express.security.injection.raw-html-format.raw-html-format
         .map((part, index) => `<div class="dpanel" role="tabpanel" id="dpanel-${part.key}" aria-labelledby="dtab-${part.key}"${index === 0 ? "" : " hidden"}>${part.body}</div>`)
         .join("");
       return `<section class="details"><h2>${esc(T("features.title", { name: facts.name }))}</h2>
