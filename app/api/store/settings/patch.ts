@@ -4,7 +4,7 @@
 // (`landing_pages.body.options`), and both are refused by name when they are wrong: a pixel with a typo
 // silently stops the shop's ads being measured, and the merchant has no way to see that.
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
-import { currencyRatesFromFields, isValidCurrency } from "@/lib/store/store-options";
+import { currencyRatesFromFields, isValidCurrency, timerSettings } from "@/lib/store/store-options";
 import { MAX_ABANDONED_AFTER_MINUTES, MIN_ABANDONED_AFTER_MINUTES } from "@/lib/store/cart-status";
 import { qtySettingProblem } from "@/lib/store/qty-limits";
 
@@ -106,6 +106,13 @@ export function settingsPatch(input: Record<string, unknown>): SettingsPatch {
     // Every key is sent as the screen holds it: an empty box is «مفيش» and clears the one stored.
     options.pixels = { ...(meta ? { meta } : {}), ...(tiktok ? { tiktok } : {}), ...(gtag ? { gtag } : {}), ...(gtm ? { gtm } : {}) };
   }
+
+  // ساعة القطع وآخر لحظة العرض: الرقمين اللي عدّاد «اطلب خلال» وتايمر صفقة اليوم بيعدّوا لهم. الفاضي
+  // بيشيل العدّاد من الصفحة (`null` مش صفر)، والرقم الغلط بيترفض بالاسم — والفحص نفسه اللي الشاشة
+  // بتستعمله، عشان الخانتين ما يختلفوش بين الشاشة والراوت.
+  const timers = timerSettings(input);
+  if (!timers.ok) return timers;
+  Object.assign(options, timers.options);
 
   // How long the shop accepts returns. It used to be «14 يوم» written into the announcement bar and the
   // trust badges by the template, which is the shop promising something the merchant never said. A number

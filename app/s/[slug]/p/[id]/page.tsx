@@ -20,10 +20,17 @@ import { applyOverrides, sectionPad, themeById } from "../../../../../lib/store/
 import { resolveTheme } from "../../../../../lib/theme/tokens";
 import { reviewDateLine, reviewSummary, type ReviewRow } from "../../../../../lib/store/reviews";
 import { ReviewForm } from "../../../../../components/store/review-form";
-import { ProductImage } from "../../../../../components/store/product-image";
 import { ProductGallery } from "../../../../../components/store/product-gallery";
 import { Eyebrow, StoreFooter, StoreHeader, TrustBadges } from "../../../../../components/store/shell";
-import { StoreAccordion, StoreSellingPoints } from "../../../../../components/store/frame";
+import { StoreSellingPoints } from "../../../../../components/store/frame";
+import { PriceCard } from "../../../../../components/store/price-card";
+import { ProductDetails } from "../../../../../components/store/pdp-details";
+import { ShippingCalc } from "../../../../../components/store/shipping-calc";
+import { OrderCountdown, cutoffHourFrom } from "../../../../../components/store/order-countdown";
+import { discountPercent } from "../../../../../components/store/offer-cards";
+import { storeFaqs } from "../../../../../lib/store/sections";
+import { Shelf } from "../../../../../components/store/shelf";
+import { parseVariantColor } from "../../../../../lib/store/variant-color";
 import { GOVERNORATES } from "../../../../../lib/orders/governorates";
 import BuyForm from "./buy-form";
 import AddToCart from "../../../../../components/store/add-to-cart";
@@ -147,16 +154,18 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   // stopped selling, and showing it greyed out would be a button that never works.
   const variantRead = await sb
     .from("store_variants")
-    .select("id,label,price,stock,position")
+    .select("id,label,price,stock,position,color")
     .eq("product_id", row.id)
     .eq("active", true)
     .order("position")
     .order("created_at");
-  const variants = ((variantRead.data ?? []) as Array<{ id: string; label: string; price: number | null; stock: number | null }>).map((variant) => ({
+  const variants = ((variantRead.data ?? []) as Array<{ id: string; label: string; price: number | null; stock: number | null; color: string | null }>).map((variant) => ({
     id: variant.id,
     label: variant.label,
     price: variant.price === null ? null : Number(variant.price),
     stock: variant.stock,
+    // اللون اللي التاجر كتبه بس — واللي مش هيكس بيتعامل كأنه مش مكتوب، مش كلون مخترع.
+    color: parseVariantColor(variant.color),
   }));
   // Only what the shop published, and only for this product. A review is written by the review route
   // after it matched a delivered order; nothing here reads a rating that has no order behind it.
@@ -210,6 +219,31 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   // card into a product must not land in another palette.
   const resolved = resolveTheme(theme as unknown as Parameters<typeof resolveTheme>[0], store.body?.themeOverrides ?? null);
   const shipping = shippingFrom(rates);
+  // الرقم اللي الكارت بيعرضه: سعر المنتج، أو أرخص خيار لما المنتج بيتباع في خيارات.
+  const shownNow = price === null
+    ? null
+    : variants.length
+      ? Math.min(...variants.map((variant) => variant.price ?? price))
+      : price;
+  // ساعة القطع اللي التاجر كتبها — مفيش رقم = مفيش عدّاد. المفتاح ده مش في نوع `options` بعد، فبيتقري
+  // كـ`unknown` ويتفحص في `cutoffHourFrom`، بدل ما نوسّع النوع في كوميت تاني.
+  const optionsBag = store.body?.options as unknown as Record<string, unknown> | undefined;
+  const cutoffHour = cutoffHourFrom(optionsBag?.["cutoffHour"]);
+  // «محتاج معاه حاجة؟»: منتجات تانية من نفس المجموعة اللي المنتج ده فيها. مفيش مجموعة = مفيش صف،
+  // ومفيش «مقترحات» من عندنا. نفس القراية اللي الرئيسية بتعملها، بنفس شروط النشر.
+  const sameGroup = (row.collection ?? "").trim();
+  type CrossRow = { id: string; name: string; price: number | null; sale_price?: number | null; displayed_price?: number | null; currency: string | null; image_url: string | null; collection?: string | null; created_at?: string | null };
+  const crossRead = sameGroup
+    ? await publicReader()
+        .from("store_products")
+        .select("id,name,price,sale_price,displayed_price,currency,image_url,collection,created_at")
+        .eq("workspace_id", store.workspace_id)
+        .eq("active", true)
+        .eq("collection", sameGroup)
+        .neq("id", row.id)
+        .limit(8)
+    : null;
+  const crossSell: CrossRow[] = ((crossRead?.data ?? []) as CrossRow[]).filter((item) => Boolean(item?.id));
   // The merchant's own returns window, or nothing at all. Read once here so the badge and the accordion
   // cannot disagree about it.
   const returnsDaysRaw = store.body?.options?.returnsDays ?? null;
@@ -306,18 +340,17 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
             {/* The product name can be English inside an Arabic page: `data-bidi="auto"` lets the line take
                 its direction from its own first strong character instead of flipping the punctuation. */}
             <h1 data-bidi="auto" className="st-display" style={{ fontSize: `clamp(26px, 5vw, ${theme.h2.size + 8}px)`, lineHeight: 1.35, fontWeight: 700, margin: "8px 0 0" }}>{row.name}</h1>
-            <p style={{ margin: "14px 0 0", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              {/* A product sold in sizes does not have one price: the cheapest option is where its price
-                  starts, and the picker below carries each option's own price. Showing the product's own
-                  price while the chosen option costs more would be a number the customer then watches
-                  change at the cart. */}
-              <strong className="st-num" style={{ fontSize: 28, fontWeight: 800, color: theme.ink }}>
-                {price === null ? "السعر على الصفحة" : variants.length ? `من ${egp(Math.min(...variants.map((variant) => variant.price ?? price)), currency)}` : egp(price, currency)}
-              </strong>
-              {wasPrice ? (
-                <span style={{ fontSize: 15, color: theme.muted, textDecoration: "line-through" }}>{egp(wasPrice, currency)}</span>
-              ) : null}
-            </p>
+            {/* كارت السعر الغامق: الرقم أول حاجة العين بتقع عليها بعد الاسم، والسعر القديم مشطوب
+                جانبُه، وشارة الخصم محسوبة من الرقمين. منتج في خيارات بيعرض أرخص خيار («من»)، والخيار
+                نفسه بيلوّن سعره في الكارت لما يتختار — الرقم على الشاشة هو الرقم اللي هيتحسب. */}
+            <PriceCard
+              price={shownNow}
+              wasPrice={wasPrice}
+              currency={currency}
+              percent={discountPercent(wasPrice, shownNow)}
+              theme={theme}
+              note={shipping !== null ? shippingLine(shipping, currency) : null}
+            />
             {(() => {
               const counted = variants.filter((variant) => variant.stock !== null);
               if (!counted.length) return null;
@@ -353,7 +386,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
                   press. The button is rendered whenever the product can be bought at all; the option she
                   picks carries the price. */}
               {price !== null || variants.some((variant) => variant.price !== null) ? (
-                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} stock={row.stock} currency={currency} />
+                <AddToCart slug={slug} productId={row.id} theme={theme} variants={variants} basePrice={price} stock={row.stock} minQty={qtyLimits.min} maxQty={qtyLimits.max} currency={currency} />
               ) : null}
               {variants.length ? (
                 <p style={{ margin: "10px 0 0", fontSize: 13, color: theme.muted, lineHeight: theme.body.line }}>
@@ -362,6 +395,21 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
               ) : null}
               {/* The COD form is the way to buy without a cart, so it has to be on every product —
                   including the ones sold in sizes. It asks which option, and the order carries it. */}
+              <OrderCountdown theme={theme} cutoffHour={cutoffHour} />
+              {/* شرائح الثقة تحت الزرارين على طول: العميل بيدوس، وبعدها بيقرا الوعود اللي بتطمنه. */}
+              <div style={{ marginTop: 12 }}>
+                <StoreSellingPoints
+                  theme={theme}
+                  items={[
+                    { icon: "cash", label: "الدفع عند الاستلام" },
+                    { icon: "truck", label: shipping !== null ? "الشحن حسب المحافظة" : "الشحن بيتحدد عند الأوردر" },
+                    ...(returnsDays ? [{ icon: "returns" as const, label: `استرجاع خلال ${returnsDays} يوم` }] : []),
+                  ]}
+                />
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <ShippingCalc theme={theme} governorates={GOVERNORATES} rates={rates} currency={currency} />
+              </div>
               <BuyForm
                 slug={slug}
                 productId={row.id}
@@ -379,69 +427,34 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
               />
             </div>
 
-            {/* Four promises the shop can keep, said once under the button — the same four the theme's
-                own product page leads with, drawn from this store's numbers rather than copied. */}
-            <StoreSellingPoints
+
+            {/* أربع أسئلة تحت الزرار، زي المرجع: تفاصيل · الشحن والاسترجاع · المواصفات · أسئلة.
+                كل واحدة بتتقري من داتا المتجر، واللي ملهاش محتوى مابيتفتحش. */}
+            <ProductDetails
               theme={theme}
-              items={[
-                { icon: "cash", label: "الدفع عند الاستلام" },
-                { icon: "truck", label: shipping !== null ? "الشحن حسب المحافظة" : "الشحن بيتحدد عند الأوردر" },
-                // The window is the shop's setting. No setting, no badge: the template used to promise
-                // fourteen days on behalf of every merchant, and a customer can hold her to it.
-                ...(returnsDays ? [{ icon: "returns" as const, label: `استرجاع خلال ${returnsDays} يوم` }] : []),
-                { icon: contactReady ? "phone" : "shield", label: contactReady ? "دعم على واتساب" : "من غير حساب" },
+              description={description ? description.split(/\n{2,}/).filter((block) => block.trim()).map((block) => block.trim()) : []}
+              shippingLines={[
+                shipping !== null
+                  ? shippingLine(shipping, currency) + ". السعر النهائي بيبان في السلة قبل ما تأكد."
+                  : "الشحن بيتحدد بالمحافظة، وبيبان في السلة قبل ما تأكد الأوردر.",
+                ...(rules.freeOver ? [`شحن مجاني فوق ${egp(rules.freeOver, currency)}.`] : []),
+                "بنكلّمك على الرقم اللي سيبته قبل الشحن، ونتفق على ميعاد التوصيل في المكالمة.",
+                returnsDays
+                  ? `الاستبدال أو الاسترجاع خلال ${returnsDays} يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.`
+                  : "الاستبدال أو الاسترجاع بنتفق عليه معاك قبل ما تبعته — كلّمنا برقم الأوردر.",
+                <Link key="returns-policy" href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>اقرأ السياسة كاملة</Link>,
               ]}
+              specs={sameProduct && Array.isArray(facts.specs) ? facts.specs : []}
+              faqs={storeFaqs({ slug, productCount: 1, shipping: rates, offer: null })}
             />
-
-            {/* The answers under the button, stacked: the product's own words, then the two policies a
-                cash-on-delivery buyer checks before she commits money. */}
-            <div style={{ marginTop: 26 }} data-product-accordions>
-              <StoreAccordion theme={theme} title="تفاصيل المنتج" open>
-                {description ? (
-                  description.split(/\n{2,}/).filter((block) => block.trim()).map((block, index) => (
-                    <p key={index} style={{ margin: 0, whiteSpace: "pre-line" }}>{block.trim()}</p>
-                  ))
-                ) : (
-                  <p style={{ margin: 0 }}>المتجر لسه مضافش وصف للمنتج ده. لو محتاج تفاصيل قبل ما تطلب، كلّمنا الأول.</p>
-                )}
-              </StoreAccordion>
-              <StoreAccordion theme={theme} title="الشحن والتوصيل">
-                <p style={{ margin: 0 }}>
-                  {shipping !== null
-                    ? shippingLine(shipping, currency) + ". السعر النهائي بيبان في السلة قبل ما تأكد."
-                    : "الشحن بيتحدد بالمحافظة، وبيبان في السلة قبل ما تأكد الأوردر."}
-                </p>
-                {rules.freeOver ? <p style={{ margin: 0 }}>{`شحن مجاني فوق ${egp(rules.freeOver, currency)}.`}</p> : null}
-                <p style={{ margin: 0 }}>بنكلّمك على الرقم اللي سيبته قبل الشحن، ونتفق على ميعاد التوصيل في المكالمة.</p>
-              </StoreAccordion>
-              <StoreAccordion theme={theme} title="الاسترجاع والاستبدال">
-                {returnsDays ? (
-                  <p style={{ margin: 0 }}>{`الاستبدال أو الاسترجاع خلال ${returnsDays} يوم من الاستلام، بشرط إن المنتج مستعملش وعلبته سليمة.`}</p>
-                ) : (
-                  <p style={{ margin: 0 }}>الاستبدال أو الاسترجاع بنتفق عليه معاك قبل ما تبعته — كلّمنا برقم الأوردر.</p>
-                )}
-                <p style={{ margin: 0 }}>لو وصلك تالف أو مش اللي طلبته، الاستبدال علينا.</p>
-                <Link href={storePath(slug, "policies/returns")} style={{ color: theme.ink, fontWeight: 700, textDecoration: "underline" }}>اقرأ السياسة كاملة</Link>
-              </StoreAccordion>
-            </div>
-
-            {sameProduct && Array.isArray(facts.specs) && facts.specs.length ? (
-              <section style={{ marginTop: 26 }}>
-                <Eyebrow theme={theme}>المواصفات</Eyebrow>
-                <dl style={{ margin: "10px 0 0", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 18px", fontSize: 13 }}>
-                  {facts.specs.slice(0, 10).map((spec) => (
-                    <div key={spec.label} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderBottom: `1px solid ${theme.line}`, paddingBottom: 6 }}>
-                      <dt style={{ color: theme.muted }}>{spec.label}</dt>
-                      <dd style={{ margin: 0, fontWeight: 700 }}>{spec.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ) : null}
           </div>
         </section>
 
 
+
+        {crossSell.length ? (
+          <Shelf currency={shopMoney} title="محتاج معاه حاجة؟" items={crossSell} slug={slug} theme={theme} snap />
+        ) : null}
 
         <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", justifyContent: "space-between" }}>

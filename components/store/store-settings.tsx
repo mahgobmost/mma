@@ -13,7 +13,7 @@ import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { isValidGtag, isValidGtm, isValidMetaPixel, isValidTikTokPixel } from "@/lib/store/pixels";
 import { readReturnsDays } from "./promises";
 import { maintenanceKey, readMaintenance } from "@/lib/storefront/maintenance";
-import { CURRENCIES, DEFAULT_CURRENCY, currencyRatesFromFields, isValidCurrency, mergeStoreOptions, pickStore, readStoreOptions, type StoreRow } from "@/lib/store/store-options";
+import { CURRENCIES, DEFAULT_CURRENCY, currencyRatesFromFields, isValidCurrency, localDateTimeField, mergeStoreOptions, pickStore, readStoreOptions, timerSettings, type StoreRow } from "@/lib/store/store-options";
 import { readCartsSettings } from "@/lib/store/cart-status";
 import { qtyFieldsFrom, qtySettingProblem } from "@/lib/store/qty-limits";
 
@@ -35,7 +35,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   // أسعار الصرف: خانة لكل عملة، والفاضية معناها «مش معروضة». الرقم اللي هنا هو اللي بيحوّل السعر في
   // المتجر — ثابت بيكتبه التاجر، مش سعر سوق بيتحرك لوحده.
   const [rateFields, setRateFields] = useState<Record<string, string>>({});
-  // بعد كام دقيقة من آخر زيارة السلة تتحسب «متروكة». فاضية = الافتراضي (٣٠).
+  // بعد كام دقيقة من آخر زيارة السلة تتحسب «متروكة». فاضية = الافتراضي (30).
   const [abandonedAfter, setAbandonedAfter] = useState("");
   // The returns window, in the merchant's hands: the storefront used to promise fourteen days for every
   // shop. Empty means the shop promises nothing about returns.
@@ -45,6 +45,10 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
   // shop promises nothing, not «one».
   const [minQty, setMinQty] = useState("");
   const [maxQty, setMaxQty] = useState("");
+  // العدّادين: ساعة القطع اللي بعدها الطلب بيطلع بكره، وآخر لحظة لعرض اليوم. الخانتين فاضيتين في
+  // المتجر الجديد — مفيش عدّاد ولا تايمر بيطلع للعميل غير لما التاجر يكتب الوقت بنفسه.
+  const [cutoffHour, setCutoffHour] = useState("");
+  const [dealEndsAt, setDealEndsAt] = useState("");
   // وضع الصيانة: the shop closes to shoppers and the owner keeps a key that opens it on her browser.
   const [maintenanceOn, setMaintenanceOn] = useState(false);
   const [maintenanceCode, setMaintenanceCode] = useState("");
@@ -71,6 +75,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     const qtyFields = qtyFieldsFrom((row.body as { options?: unknown } | undefined)?.options);
     setMinQty(qtyFields.min);
     setMaxQty(qtyFields.max);
+    const timers = readStoreOptions((row.body as { options?: unknown } | undefined)?.options);
+    setCutoffHour(timers.cutoffHour === null || timers.cutoffHour === undefined ? "" : String(timers.cutoffHour));
+    setDealEndsAt(localDateTimeField(timers.dealEndsAt));
     const maintenance = readMaintenance((row.body as { options?: unknown } | undefined)?.options);
     setMaintenanceOn(maintenance.on === true);
     setMaintenanceCode(maintenance.key ?? "");
@@ -146,6 +153,9 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
     const maxValue = maxQty.trim() === "" ? null : Number(maxQty.trim());
     const qtyProblem = qtySettingProblem(minValue, maxValue);
     if (qtyProblem) return `${qtyProblem.reason}.`;
+    // نفس الفحص اللي الراوت بيعمله على العدّادين، هنا الأول: التاجر مايفقدش تعديل البيكسل عشان وقت غلط.
+    const timers = timerSettings({ cutoffHour: cutoffHour.trim() === "" ? "" : cutoffHour.trim(), dealEndsAt: dealEndsAt.trim() === "" ? "" : dealEndsAt.trim() });
+    if (!timers.ok) return `${timers.reason}.`;
     if (!isValidCurrency(currency)) return "اختار عملة المتجر من القايمة.";
     // نفس الفحص اللي الراوت بيعمله، هنا الأول: التاجر مايفقدش تعديل البيكسل عشان خانة سعر مكتوبة غلط.
     const rateCheck = currencyRatesFromFields(rateFields);
@@ -178,6 +188,8 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
           // The same rule: null takes the limit off the storefront, omitted would keep the old one.
           minQty: minValue,
           maxQty: maxValue,
+          // الفاضية بتشيل العدّاد من الصفحة، مش بتسيبه بقيمته القديمة.
+          ...timers.options,
         }),
       });
       const answer = (await reply.json().catch(() => ({}))) as { ok?: boolean; message?: string; options?: Record<string, unknown> };
@@ -188,7 +200,7 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
       const saved = answer.options ?? mergeStoreOptions(body, { pixels: { ...(metaValue ? { meta: metaValue } : {}), ...(tiktokValue ? { tiktok: tiktokValue } : {}), ...(gtagValue ? { gtag: gtagValue } : {}), ...(gtmValue ? { gtm: gtmValue } : {}) }, currency, currencyRates: rateCheck.rates }).options;
       // The two quantity boxes are the values just sent: the answer carries the pixels and the currency, and
       // the screen must not show a limit the row does not hold.
-      setBody({ ...(body ?? {}), options: { ...(saved as Record<string, unknown>), minQty: minValue, maxQty: maxValue } });
+      setBody({ ...(body ?? {}), options: { ...(saved as Record<string, unknown>), minQty: minValue, maxQty: maxValue, ...timers.options } });
 
       // The maintenance flag has its own small route: the screen's own save knows the pixels, and this
       // flag is a different fact about the shop. The route answers with what the row holds, so «اتقفل» is
@@ -313,6 +325,23 @@ export const StoreSettings = forwardRef<StoreSettingsHandle, { workspaceId: stri
             onChange={setMaxQty}
             placeholder="10"
             help="أكبر عدد يقدر العميل يطلبه في أوردر واحد. سيبها فاضية لو مفيش حد أقصى — الأوردر بأكتر من الرقم ده بيترفض على السيرفر."
+          />
+          {/* العدّاد والتايمر بيقيسوا لوقت التاجر كتبه. فاضي = مفيش عدّاد خالص: «اطلب خلال 17 ثانية»
+              من غير وقت حقيقي بتخلّي العميل يستعجل على وعد المتجر مش ملزم بيه. */}
+          <Input
+            label="ساعة قطع الطلبات (0–23)"
+            value={cutoffHour}
+            onChange={setCutoffHour}
+            placeholder="16"
+            inputMode="numeric"
+            help="الساعة اللي بعدها الطلب بيطلع بكره. عدّاد «اطلب خلال…» بيظهر في صفحة المنتج بس لما الرقم ده مكتوب — سيبها فاضية لو مش بتوعد بشحن نفس اليوم."
+          />
+          <Input
+            label="آخر لحظة لعرض اليوم"
+            type="datetime-local"
+            value={dealEndsAt}
+            onChange={setDealEndsAt}
+            help="آخر لحظة لعرض اليوم في الرئيسية. التايمر بيظهر بس لما الوقت ده مكتوب ولسه ما عدّاش — سيبها فاضية لو مفيش عرض بوقت."
           />
           <Select
             label="وضع المتجر"

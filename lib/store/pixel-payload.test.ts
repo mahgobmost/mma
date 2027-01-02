@@ -43,10 +43,12 @@ describe("الزرار بيستخدم الجسم ده، ومفيش صفر مخت
   it("add-to-cart مابيقولش `unit ?? 0`", () => {
     const source = read("components/store/add-to-cart.tsx");
     expect(source).not.toContain("unit ?? 0");
-    // العملة بتوصل زي ما هي (كود أو كود بسعر)، والتحويل والكود بيتعملوا في `addToCartData` مرة واحدة.
+    // العملة بتوصل زي ما هي (كود أو كود بسعر)، والتحويل والكود بيتعملوا في `addToCartData` مرة واحدة،
+    // والكمية بتيجي من العدّاد — النداء الواحد بياخد التلاتة.
     // الشكل القديم (`currency: moneyCode(currency)`) كان بيبعت مبلغ الجنيه تحت كود الدولار.
-    expect(source).toContain("addToCartData({ productId, unit, currency })");
+    expect(source).toContain("addToCartData({ productId, unit, currency, quantity: qty })");
     expect(source, "الكود بيتحوّل قبل الدالة — المبلغ والعملة بيتفرّقوا").not.toContain("currency: moneyCode(currency)");
+    expect(source).not.toMatch(/unit\s*\?\?\s*0/);
   });
 
   it("نفس الجسم بيروح لـMeta ولـTikTok — مش جسمين", () => {

@@ -4,7 +4,6 @@
 // apart. Nothing here invents a product, a price or a picture: a row without a price says so, and a
 // store with no products says that instead of showing an empty grid.
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StoreNotFound } from "../../../components/store/not-found";
 import { StoreFooter, StoreHeader } from "../../../components/store/shell";
@@ -17,7 +16,7 @@ import { StoreIntro } from "../../../components/store/intro";
 import { OfferPopupCard } from "../../../components/store/offer-popup";
 import { popupHasOffer, storePopup } from "../../../lib/store/offer-popup";
 import { collectionsFor } from "../collections";
-import { storeMeta, storeDescription, storeShare, withBrand } from "../metadata";
+import { storeMeta, storeDescription, storeShare } from "../metadata";
 import { storePath } from "../../../lib/store/slice";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
@@ -31,6 +30,8 @@ import { readSections } from "../../../lib/store/page-sections";
 import { StoreMarquee } from "../../../components/store/marquee";
 import { OfferCards } from "../../../components/store/offer-cards";
 import { CategoryCircles } from "../../../components/store/category-circles";
+import { DeptBar } from "../../../components/store/dept-bar";
+import { DealOfDay, bestDeal } from "../../../components/store/deal-of-day";
 import { StoreBottomBar } from "../../../components/store/bottom-bar";
 import { Shelf } from "../../../components/store/shelf";
 
@@ -153,6 +154,11 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
 
   // المجموعات والحركة اتقراوا فوق مع باقي القرايات — قراية واحدة للاتنين.
   const offerPopup = storePopup(storedOverrides as Parameters<typeof storePopup>[0]);
+  // آخر لحظة لصفقة اليوم، لو التاجر كتبها (`options.dealEndsAt`). مفيش تاريخ = مفيش عدّاد، والعرض
+  // بيفضل معروض بسعر. متكتبش تاريخ من عندنا: «بينتهي خلال ١٧ ثانية» بتتجدّد وعد مش ملزم بيه.
+  const homeOptions = store.body?.options as unknown as Record<string, unknown> | undefined;
+  const dealEndsRaw = homeOptions?.["dealEndsAt"];
+  const dealEndsAt = typeof dealEndsRaw === "string" && Number.isFinite(Date.parse(dealEndsRaw)) ? dealEndsRaw : null;
   // «شوف الكل» بيروح للكتالوج الكامل. كان بيرجّع للرئيسية لما مفيش مجموعة — يعني زرار بيقول «شوف
   // الكل» ومش بيعرض كل حاجة. الصفحة نفسها بتحمل المجموعات كفلتر.
   const viewAllHref = storePath(slug, "products");
@@ -245,6 +251,8 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
           cta={copy.heroCta}
         />
       )}
+      {/* شريط الأقسام الملوّن تحت الهيدر — على الموبايل بيبقى شرائح بتنسحب. */}
+      <DeptBar slug={slug} depts={groupTiles.map((tile) => ({ name: tile.name, count: tile.count }))} theme={theme} />
       {/* الماركي تحت الهيرو زي المرجع: أول حاجة بعد الفتحة، قبل كروت العروض. */}
       <StoreMarquee
         theme={theme}
@@ -255,6 +263,8 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
           "من غير حساب",
         ]}
       />
+      {/* صفقة اليوم: أكبر خصم حقيقي عند المتجر، وعدّاد بس لما التاجر كتب آخر لحظة للعرض. */}
+      <DealOfDay deal={bestDeal(rows)} slug={slug} theme={theme} currency={shopMoney} endsAt={dealEndsAt} />
       {/* أربع كروت عروض، وكروت أقسام دايرية: اللي المرجع بيبدأ بيهم قبل صفوف المنتجات. */}
       <OfferCards products={rows} slug={slug} currency={shopMoney} />
       <CategoryCircles tiles={groupTiles} slug={slug} />

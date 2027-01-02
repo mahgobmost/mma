@@ -32,6 +32,14 @@ export function StoreBottomBar({
           .st-bottombar a,.st-bottombar button{display:grid;place-items:center;gap:2px;min-height:55px;border:0;background:none;color:var(--st-ink);text-decoration:none;font-size:10px;font-weight:700;cursor:pointer;position:relative}
           .st-bottombar .st-bb-count{position:absolute;top:8px;inset-inline-end:calc(50% - 18px);min-width:16px;height:16px;border-radius:999px;background:var(--st-accent);color:var(--st-accent-ink);font-size:10px;display:grid;place-items:center;padding:0 4px}
         }
+        /* الديسكتوب كمان: نفس الشريط بس أفقي في النص، والمساحة محفوظة تحت الصفحة عشان مايغطّيش آخر
+           حاجة فيها — نفس اللي اتعمل على الموبايل. */
+        @media (min-width:1024px){
+          .st-bottombar{position:fixed;inset-inline:0;bottom:0;z-index:45;display:flex;justify-content:center;align-items:center;gap:4px;height:52px;background:color-mix(in srgb,var(--st-paper) 96%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--st-line)}
+          .st-bottombar a,.st-bottombar button{display:inline-flex;align-items:center;gap:7px;min-height:52px;padding:0 20px;border:0;background:none;color:var(--st-ink);text-decoration:none;font-size:12.5px;font-weight:700;cursor:pointer;position:relative}
+          .st-bottombar .st-bb-count{position:static;min-width:18px;height:18px;border-radius:999px;background:var(--st-accent);color:var(--st-accent-ink);font-size:10px;display:grid;place-items:center;padding:0 5px}
+          body:has(.st-bottombar){padding-bottom:52px}
+        }
         @media (prefers-reduced-motion: reduce){.st-bottombar{backdrop-filter:none}}
       `}</style>
       <Link href={storePath(slug, "search")} aria-label="ابحث في المتجر">

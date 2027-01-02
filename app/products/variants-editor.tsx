@@ -16,6 +16,7 @@ import { Banner } from "@/components/ui/kit";
 import { humanError } from "@/lib/ui/error-text";
 import { parseMoney } from "@/lib/store/price";
 import { partialSaveNote, variantUsage, type Usage } from "@/lib/products/variant-usage";
+import { isVariantColor, parseVariantColor } from "@/lib/store/variant-color";
 
 type Variant = {
   id: string;
@@ -31,6 +32,9 @@ type Variant = {
   weight_g: number | null;
   // The option's own photo: a colour or a pack that looks different from the product's main picture.
   image_url: string | null;
+  // لون الخيار: هيكس 6 خانات (`#c0392b`). فاضي = مفيش لون مكتوب، وصفحة المنتج بترسم الحبة النصية.
+  // مفيش لون بيتستنتج من اسم الخيار — «أسود» مش `#000`.
+  color: string | null;
 };
 type Draft = Variant & { isNew?: boolean; removed?: boolean };
 
@@ -56,7 +60,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
   const load = async () => {
     const read = await supabase()
       .from("store_variants")
-      .select("id,label,price,stock,position,active,sku,barcode,weight_g,image_url")
+      .select("id,label,price,stock,position,active,sku,barcode,weight_g,image_url,color")
       .eq("product_id", productId)
       .order("position")
       .order("created_at");
@@ -139,6 +143,14 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
       return;
     }
     const removed = drafts.filter((row) => row.removed && !row.isNew);
+    // اللون الغلط بيوقّف الحفظ بالاسم، قبل أي كتابة: لون مخترع في صفحة منتج بيخلّي العميل يشتري حاجة
+    // بلون مش اللي شافها، وتصليحه بعد كده بيحتاج يلاقي الخيار الغلط.
+    const badColor = named.find((row) => row.color !== null && row.color !== undefined && row.color.trim() !== "" && !isVariantColor(row.color));
+    if (badColor) {
+      setNote(`لون الخيار «${badColor.label.trim()}» مش هيكس — اكتبه زي #c0392b (6 خانات) أو سيبه فاضي.`);
+      setBusy(false);
+      return;
+    }
     // An option that appears in an order or in the stock ledger is not deleted on one click: the order
     // loses which option was sold and the ledger loses its rows with it. The question is asked here, with
     // the counts in it, and the delete waits for a second press.
@@ -177,6 +189,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         barcode: row.barcode?.trim() ? row.barcode.trim() : null,
         weight_g: row.weight_g,
         image_url: row.image_url?.trim() ? row.image_url.trim() : null,
+        color: parseVariantColor(row.color),
       };
       return row.isNew
         ? supabase().from("store_variants").insert({ ...payload, product_id: productId, workspace_id: workspaceId }).select("id")
@@ -227,6 +240,13 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
                   <input value={row.barcode ?? ""} onChange={(event) => patch(index, { barcode: event.target.value })} style={FIELD} placeholder="باركود" aria-label="باركود الخيار" />
                   <input value={row.weight_g === null ? "" : String(row.weight_g)} onChange={(event) => patch(index, { weight_g: numOrNull(event.target.value) })} style={FIELD} inputMode="numeric" placeholder="جرام" aria-label="وزن الخيار بالجرام" />
                   <input value={row.image_url ?? ""} onChange={(event) => patch(index, { image_url: event.target.value })} style={{ ...FIELD, gridColumn: "1 / -1" }} placeholder="لينك صورة الخيار (اختياري)" aria-label="صورة الخيار" />
+                  <span style={{ display: "flex", gap: 8, alignItems: "center", gridColumn: "1 / -1" }}>
+                    <span
+                      aria-hidden="true"
+                      style={{ width: 22, height: 22, borderRadius: 999, border: "1px solid var(--hairline, #e8e7e4)", background: parseVariantColor(row.color) ?? "transparent", flex: "0 0 auto" }}
+                    />
+                    <input value={row.color ?? ""} onChange={(event) => patch(index, { color: event.target.value })} style={FIELD} placeholder="لون الخيار #c0392b (اختياري)" aria-label="لون الخيار" />
+                  </span>
                   <span style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
                     <button type="button" onClick={() => move(index, -1)} style={SMALL} aria-label="لأعلى">↑</button>
                     <button type="button" onClick={() => move(index, 1)} style={SMALL} aria-label="لأسفل">↓</button>
@@ -242,7 +262,7 @@ export default function VariantsEditor({ productId, workspaceId, productPrice }:
         <span style={{ fontSize: 13, color: "#6b7280" }}>مفيش خيارات — المنتج بيتباع زي ما هو.</span>
       ) : null}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, sku: null, barcode: null, weight_g: null, image_url: null, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
+        <button type="button" onClick={() => setDrafts((current) => [...current, { id: "", label: "", price: null, stock: null, position: current.length, active: true, sku: null, barcode: null, weight_g: null, image_url: null, color: null, isNew: true }])} style={{ ...SMALL, background: "#f9fafb" }} data-variant-add>
           + خيار جديد
         </button>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...SMALL, background: "var(--accent-solid)", color: "#fff", borderColor: "var(--accent-solid)", opacity: busy ? 0.6 : 1 }} data-variant-save>

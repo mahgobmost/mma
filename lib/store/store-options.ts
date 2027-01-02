@@ -97,13 +97,98 @@ export function currencyRatesFromFields(fields: unknown): RatesFromFields {
   return { ok: true, rates };
 }
 
-export type StoreOptions = { pixels: Pixels; currency: string; /** عملات بسعر صرف بيكتبها التاجر؛ فاضية = مفيش تبديل. */ currencyRates?: CurrencyRate[] };
+export type StoreOptions = { pixels: Pixels; currency: string; /** عملات بسعر صرف بيكتبها التاجر؛ فاضية = مفيش تبديل. */ currencyRates?: CurrencyRate[]; /** ساعة القطع (٠–٢٣)؛ null = مفيش عدّاد «اطلب خلال». */ cutoffHour?: number | null; /** آخر لحظة لعرض اليوم (ISO)؛ null = مفيش تايمر. */ dealEndsAt?: string | null };
+
+/**
+ * ساعة القطع اللي التاجر بيكتبها: الساعة (٠–٢٣) اللي بعدها الطلب بيطلع بكره.
+ *
+ * فاضية = مفيش عدّاد. الرقم اللي بره الساعات أو اللي مش رقم بيرجع `null` بدل ما يتحوّل لصفر — الصفر
+ * ساعة قطع حقيقية (نص الليل)، ومتجر مالوش ساعة قطع ماينفعش يطلعله عدّاد بوقت مخترع.
+ */
+export function parseCutoffHour(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  // خانة فيها مسافات بس هي خانة فاضية: `Number("   ")` بيرجّع صفر، والصفر ساعة قطع حقيقية.
+  if (typeof raw === "string" && raw.trim() === "") return null;
+  const hour = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(hour)) return null;
+  const rounded = Math.round(hour);
+  return rounded >= 0 && rounded <= 23 ? rounded : null;
+}
+
+/**
+ * آخر لحظة لعرض اليوم: تاريخ ووقت.
+ *
+ * فاضي = مفيش تايمر، والتاريخ اللي مش مقروء زي الفاضي — تايمر بيعدّ لحاجة مش موجودة أسوأ من مفيش
+ * تايمر. بيتحفظ ISO عشان المنطقة الزمنية تبقى جزء من القيمة، مش تخمين من ساعة السيرفر.
+ */
+export function parseDealEndsAt(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const ms = Date.parse(raw.trim());
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
+}
+
+/** ISO زي ما الإعدادات بتحفظه ← قيمة خانة `datetime-local` بتوقيت المتصفح (فاضية لو مفيش تاريخ). */
+export function localDateTimeField(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const when = new Date(iso);
+  if (!Number.isFinite(when.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}T${pad(when.getHours())}:${pad(when.getMinutes())}`;
+}
+
+/** اللي التاجر كتبه في خانتي العدّاد، متفحوص قبل ما يتحفظ. */
+export type TimerSettings =
+  | { ok: true; options: Record<string, unknown> }
+  | { ok: false; field: string; value: unknown; reason: string };
+
+/**
+ * ساعة القطع وآخر لحظة العرض، زي ما شاشة الإعدادات بتبعتهم.
+ *
+ * الخانة الفاضية بتشيل العدّاد (`null` مش صفر)، والرقم الغلط بيترفض بالاسم — تاجر كتب ٢٤ لازم يعرف إن
+ * الخانة دي هي المشكلة، مش إن الحفظ فشل من غير سبب. الحقل الغايب (`undefined`) مش بيتكتب خالص، عشان
+ * تعديل خانة ما يمسحش التانية.
+ */
+export function timerSettings(input: { cutoffHour?: unknown; dealEndsAt?: unknown }): TimerSettings {
+  const options: Record<string, unknown> = {};
+  const cutoffHour = input.cutoffHour;
+  if (cutoffHour !== undefined) {
+    if (cutoffHour === null || (typeof cutoffHour === "string" && cutoffHour.trim() === "")) {
+      options.cutoffHour = null;
+    } else {
+      const hour = typeof cutoffHour === "number" ? cutoffHour : Number(String(cutoffHour).trim());
+      if (!Number.isFinite(hour) || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+        return { ok: false, field: "cutoffHour", value: cutoffHour, reason: "الساعة من 0 لـ23 — أو سيبها فاضية لو المتجر مش بيوعد بشحن نفس اليوم" };
+      }
+      options.cutoffHour = hour;
+    }
+  }
+  const dealEndsAt = input.dealEndsAt;
+  if (dealEndsAt !== undefined) {
+    if (dealEndsAt === null || (typeof dealEndsAt === "string" && dealEndsAt.trim() === "")) {
+      options.dealEndsAt = null;
+    } else {
+      const ms = typeof dealEndsAt === "string" ? Date.parse(dealEndsAt.trim()) : Number.NaN;
+      if (!Number.isFinite(ms)) {
+        return { ok: false, field: "dealEndsAt", value: dealEndsAt, reason: "تاريخ ووقت صحيحين — أو سيبها فاضية لو العرض مالوش آخر مدة" };
+      }
+      options.dealEndsAt = new Date(ms).toISOString();
+    }
+  }
+  return { ok: true, options };
+}
 
 /** What the storefront acts on. An unknown currency falls back to the pound, never to an empty string. */
 export function readStoreOptions(raw: unknown): StoreOptions {
-  const options = (raw ?? {}) as { pixels?: Pixels; currency?: unknown; currencyRates?: unknown };
+  const options = (raw ?? {}) as { pixels?: Pixels; currency?: unknown; currencyRates?: unknown; cutoffHour?: unknown; dealEndsAt?: unknown };
   const currency = typeof options.currency === "string" && isValidCurrency(options.currency) ? options.currency.trim().toUpperCase() : DEFAULT_CURRENCY;
-  return { pixels: cleanPixels(options.pixels), currency, currencyRates: parseCurrencyRates(options.currencyRates) };
+  return {
+    pixels: cleanPixels(options.pixels),
+    currency,
+    currencyRates: parseCurrencyRates(options.currencyRates),
+    cutoffHour: parseCutoffHour(options.cutoffHour),
+    dealEndsAt: parseDealEndsAt(options.dealEndsAt),
+  };
 }
 
 /** The body to write: everything the page already had, with these fields replaced. */

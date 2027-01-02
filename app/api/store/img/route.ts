@@ -34,15 +34,15 @@ export async function GET(request: Request) {
     const type = upstream.headers.get("content-type") ?? "";
     // أي حاجة مش 200 صورة = الشكل اللي المتصفح بيفهمه من الأصل.
     if (!upstream.ok || !type.startsWith("image/") || !upstream.body) return gone(asked);
-    return new Response(upstream.body, {
-      status: 200,
-      headers: {
-        "content-type": type,
-        "content-length": upstream.headers.get("content-length") ?? "",
-        "cache-control": `public, max-age=${CACHE_SECONDS}, immutable`,
-        "x-store-image": IMAGE_PROXY_PATH.slice(1),
-      },
-    });
+    // طول المحتوى بيتحط بس لو الأصل قاله: هيدر فاضي بيكسر الرد عند بعض الوكلاء.
+    const length = upstream.headers.get("content-length");
+    const headers: Record<string, string> = {
+      "content-type": type,
+      "cache-control": `public, max-age=${CACHE_SECONDS}, immutable`,
+      "x-store-image": IMAGE_PROXY_PATH.slice(1),
+    };
+    if (length) headers["content-length"] = length;
+    return new Response(upstream.body, { status: 200, headers });
   } catch {
     return gone(asked);
   }
