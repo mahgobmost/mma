@@ -12,9 +12,18 @@ describe("شاشة الإشعارات بتعرض إشعارات المتجر", (
     expect(readBlock).not.toContain('"user_id"');
     expect(readBlock).toContain('"workspace_id"');
   });
+  it("والفلتر صريح: إشعارات المساحة + إشعاراتي أنا بس", () => {
+    // العيب المقيس: الصفحة كانت بتقرا كل إشعارات المساحة بلا فلتر مستلم، فأي إشعار موجّه لشخص
+    // (ميزانية، موافقة) كان بيظهر لكل الفريق.
+    expect(page).toContain(".or(`user_id.is.null,user_id.eq.${uidOrNone}`)");
+  });
   it("و«مقروء» بيتقري لكل واحد من notification_reads", () => {
     expect(page).toContain('from("notification_reads")');
     expect(page).toContain("notification_id,user_id");
+  });
+  it("upsert المقروء من غير ignoreDuplicates عشان الصف الموجود يترجع", () => {
+    expect(page).not.toContain("ignoreDuplicates: true");
+    expect(page).toContain('onConflict: "notification_id,user_id"');
   });
   it("والـAPI بيقرا نفس الحاجة (المصدر واحد)", () => {
     expect(api).toContain('from("notification_reads")');

@@ -83,10 +83,16 @@ function Feed() {
     // القاعدة نفسها بتسمح لكل عضو مساحة يقرا (`notifications_select` على `is_workspace_member`)، والـRLS
     // هو اللي بيحدد مين يشوف إيه — مش شرط إضافي في الواجهة.
     const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
+    // معرّف المستخدم للفلتر: إشعارات المساحة (`user_id is null`) + إشعاراتي. مستخدم مش معروف = مساحة بس.
+    const me = await sb.auth.getUser();
+    const uidOrNone = me.data.user?.id ?? "00000000-0000-0000-0000-000000000000";
     const { data, error: readError, count } = await sb
       .from("notifications")
       .select("id,event,title,body,status,created_at", { count: "exact" })
       .eq("workspace_id", workspaceId)
+      // إشعارات المتجر + إشعاراتي أنا بس. من غير الفلتر ده أي إشعار موجّه لشخص معيّن (زي تنبيه ميزانية
+      // أو موافقة) كان بيظهر لكل الفريق — الإشعار الشخصي مش خبر عام.
+      .or(`user_id.is.null,user_id.eq.${uidOrNone}`)
       .order("created_at", { ascending: false })
       .limit(100);
     if (readError) setError(humanError(readError));
@@ -124,7 +130,9 @@ function Feed() {
     // صف «أنا قريت ده»، مش تعديل على الإشعار: زميلي في نفس المتجر ليه قرايته لوحده.
     const { data: wrote, error: writeError } = await sb
       .from("notification_reads")
-      .upsert({ notification_id: id, user_id: uid }, { onConflict: "notification_id,user_id", ignoreDuplicates: true })
+      // upsert من غير `ignoreDuplicates`: الصف الموجود بيتحدّث ويرجع. مع `ignoreDuplicates` الصف
+      // الموجود بيرجع فاضي، والكود كان بيعتبره رفض — فالإشعار المقروء بيقول «ماتعلّمش» كل مرة.
+      .upsert({ notification_id: id, user_id: uid }, { onConflict: "notification_id,user_id" })
       .select("notification_id");
     if (writeError) setError(humanWriteError(writeError));
     else if (!((wrote ?? []) as unknown[]).length) setError("الإشعار ماتعلّمش كمقروء — جرّب تحديث الصفحة.");
@@ -165,7 +173,7 @@ function Feed() {
     }
     const write = await sb
       .from("notification_reads")
-      .upsert(unreadIds.map((id) => ({ notification_id: id, user_id: uid })), { onConflict: "notification_id,user_id", ignoreDuplicates: true })
+      .upsert(unreadIds.map((id) => ({ notification_id: id, user_id: uid })), { onConflict: "notification_id,user_id" })
       .select("notification_id");
     if (write.error) setError(humanWriteError(write.error));
     else {
