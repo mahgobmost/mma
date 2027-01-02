@@ -119,6 +119,13 @@ describe("ست تركيبات", () => {
       // والعلامة على `<section>` نفسه، مش على div جواه: القياس على الحي بيمسك أقرب section، و`band`
       // كان العلامة بتاعته على الـdiv الداخلي فطلع «مفيش data-hero» في ١٥ ثيم.
       expect(withPhotos, `${hero}: العلامة مش على الـsection`).toMatch(new RegExp(`<section[^>]*data-hero="${hero}"`));
+      // الهيرو بياخد عرض الصفحة كامل مهما كان طول اسم المتجر: `band` على متجر اسمه «المتجر» طلع
+      // 670px جوّه صفحة 1265 لأنه كان بيتحجّم على محتواه. العرض بقى مكتوب على السكشن نفسه.
+      // في الـHTML اللي بيتولد، الستايل بيتكتب `width:100%` مش `width: "100%"`، وبعد `data-hero`
+      // في نفس الوسم.
+      const at = withPhotos.indexOf(`data-hero="${hero}"`);
+      const tag = withPhotos.slice(at, withPhotos.indexOf(">", at));
+      expect(tag, `${hero}: السكشن مش بعرض كامل`).toMatch(/width:\s*100%/);
     }
   });
 

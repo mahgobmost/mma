@@ -104,7 +104,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow, fro
     const photo = withPhoto[0];
     const shot = heroSources(photo, "100vw");
     return (
-      <section data-hero="band" className="st-hero st-hero-band-section" style={{ position: "relative", overflow: "hidden", background: theme.accent, color: theme.accentInk, isolation: "isolate" }}>
+      <section data-hero="band" className="st-hero st-hero-band-section" style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch", position: "relative", overflow: "hidden", background: theme.accent, color: theme.accentInk, isolation: "isolate" }}>
         {/* The picture breathes: a slow drift from 1.0 to 1.08 and back, ten seconds each way. It is
             the same motion on every theme and it stops for anyone who asked their system for less. */}
         <style>{`
@@ -212,7 +212,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     const photo = withPhoto[0];
     const shot = heroSources(photo, "(max-width: 640px) 100vw, 50vw");
     return (
-      <section className="st-hero st-hero-split" data-hero="split">
+      <section className="st-hero st-hero-split" data-hero="split" style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch" }}>
         {photo ? (
           <div className="st-hero-media">
             <link
@@ -259,7 +259,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
       <section
         data-hero="collage"
         className="st-collage st-hero st-hero-collage"
-        style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", minHeight: "clamp(260px, 26vw, 400px)" }}
+        style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch", display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", minHeight: "clamp(260px, 26vw, 400px)" }}
       >
         <div
           style={{
@@ -295,7 +295,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     // الفاتح — تباين ~1:1، يعني عنوان مش مقروء. بصورة واحدة النص بيقعد في كارت على الورق بلون الحبر.
     const overlay = shots.length >= 2;
     return (
-      <section data-hero="collage" className="st-collage st-hero st-hero-collage">
+      <section data-hero="collage" className="st-collage st-hero st-hero-collage" style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch" }}>
         <style>{`
           .st-collage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:clamp(320px,30vw,432px);position:relative}
           .st-collage-cell{position:relative;overflow:hidden;background:${theme.soft}}
@@ -388,7 +388,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
       />
     );
     return (
-      <section data-hero="reverse" className="st-hero-reverse" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
+      <section data-hero="reverse" className="st-hero-reverse" style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch", ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 36, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "center" }}>
             {photo}
@@ -403,7 +403,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     // Words on one side, two real product photos stacked on the other: the shop's own shelf, not a
     // stock banner. متجر بلا صور: شبكة خلايا بنِسَب مختلفة بدل العمود الفاضي.
     return (
-      <section data-hero="mosaic" className="st-hero-mosaic" style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
+      <section data-hero="mosaic" className="st-hero-mosaic" style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch", ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}` }}>
         <div style={container(theme)}>
           <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", alignItems: "center" }}>
             <div>
@@ -453,7 +453,7 @@ ${titleChars > 18 ? "" : "  .st-hero-band h1{font-size:clamp(30px,8.6vw,40px)!im
     <section
       data-hero="stacked"
       className="st-hero-stacked"
-      style={{ ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}`, textAlign: center ? "center" : "start" }}
+      style={{ width: "100%", maxWidth: "100%", minWidth: 0, alignSelf: "stretch", ...sectionSpaceStyle("hero", "clamp(56px, 8vw, 96px)"), borderBottom: `1px solid ${theme.line}`, textAlign: center ? "center" : "start" }}
     >
       <div style={{ ...container(theme), display: "grid", justifyItems: center ? "center" : "start" }}>
         <Eyebrow theme={theme}>{brand}</Eyebrow>
