@@ -8,9 +8,14 @@
 // فيه أسعار = «مش بنوصّل» (اختيار التاجر).
 export type RateTable = Record<string, number | null | undefined> | null | undefined;
 
-export type RateRefusal = { code: "shop_not_priced" | "no_rate"; message: string };
+export type RateRefusal = { code: "shop_not_priced" | "no_rate" | "no_governorate"; message: string };
 
 export function rateRefusal(governorate: string, rates: RateTable): RateRefusal {
+  // محافظة مش مختارة: الرسالة كانت بتطلع «مش بنوصّل لمحافظة  دلوقتي» بفراغ مكان الاسم — جملة شحن
+  // لخانة فاضية. السؤال الصح «اختار المحافظة».
+  if (!String(governorate ?? "").trim()) {
+    return { code: "no_governorate", message: "اختار المحافظة الأول — الشحن بيتحدد بيها." };
+  }
   const keys = Object.keys(rates ?? {});
   if (keys.length === 0) {
     return {

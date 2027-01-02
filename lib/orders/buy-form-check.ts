@@ -5,13 +5,16 @@
 // فاضية، الزرار مفعّل، والضغط مابيعملش حاجة ظاهرة.
 export type BuyField = "name" | "phone" | "governorate" | "address";
 
+/** الشروط جزء من البوابة، وجملتها هنا عشان الفورم يقولها بنفس الشكل. */
+export const TERMS_REFUSAL = "علّم على الشروط والأحكام عشان تكمّل.";
+
 export type BuyRefusal = { field: BuyField; text: string } | null;
 
 export const BUY_REFUSALS: Record<BuyField, string> = {
-  name: "اكتب الاسم.",
-  phone: "اكتب رقم موبايل صح (١١ رقم يبدأ بـ01).",
+  name: "اكتب الاسم (حرفين على الأقل).",
+  phone: "اكتب رقم موبايل صح (11 رقم يبدأ بـ01).",
   governorate: "اختار المحافظة — الشحن بيتحدد بيها.",
-  address: "اكتب العنوان بالتفصيل — الشارع ورقم العمارة، مش كلمة واحدة.",
+  address: "اكتب العنوان بالتفصيل (10 حروف على الأقل) — الشارع ورقم العمارة.",
 };
 
 /**
@@ -39,7 +42,8 @@ export function buyFormCheck(input: {
   governorate: string;
   address: string;
 }): BuyRefusal {
-  if (!input.name.trim()) return { field: "name", text: BUY_REFUSALS.name };
+  // اسم من حرف واحد مش اسم — الرقم اللي في الجملة هو اللي بيتحقق منه فعلاً.
+  if (input.name.trim().length < 2) return { field: "name", text: BUY_REFUSALS.name };
   if (!input.phone.trim() || !input.phoneOk) return { field: "phone", text: BUY_REFUSALS.phone };
   if (!input.governorate.trim()) return { field: "governorate", text: BUY_REFUSALS.governorate };
   if (!addressIsReal(input.address)) return { field: "address", text: BUY_REFUSALS.address };

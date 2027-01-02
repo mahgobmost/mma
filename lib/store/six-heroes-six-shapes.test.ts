@@ -116,6 +116,9 @@ describe("ست تركيبات", () => {
       expect(withPhotos, `${hero}: مفيش علامة الشكل مع صور`).toContain(marker);
       expect(noPhotos, `${hero}: مفيش علامة الشكل من غير صور`).toContain(marker);
       expect(withPhotos, `${hero}: مفيش كلاس الشكل`).toContain(hero === "band" ? "st-hero-band" : `st-hero-${hero}`);
+      // والعلامة على `<section>` نفسه، مش على div جواه: القياس على الحي بيمسك أقرب section، و`band`
+      // كان العلامة بتاعته على الـdiv الداخلي فطلع «مفيش data-hero» في ١٥ ثيم.
+      expect(withPhotos, `${hero}: العلامة مش على الـsection`).toMatch(new RegExp(`<section[^>]*data-hero="${hero}"`));
     }
   });
 

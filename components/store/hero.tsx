@@ -104,7 +104,7 @@ export function StoreHero({ brand, headline, theme, products, line, eyebrow, fro
     const photo = withPhoto[0];
     const shot = heroSources(photo, "100vw");
     return (
-      <section style={{ position: "relative", overflow: "hidden", background: theme.accent, color: theme.accentInk, isolation: "isolate" }}>
+      <section data-hero="band" className="st-hero st-hero-band-section" style={{ position: "relative", overflow: "hidden", background: theme.accent, color: theme.accentInk, isolation: "isolate" }}>
         {/* The picture breathes: a slow drift from 1.0 to 1.08 and back, ten seconds each way. It is
             the same motion on every theme and it stops for anyone who asked their system for less. */}
         <style>{`

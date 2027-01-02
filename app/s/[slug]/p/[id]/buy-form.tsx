@@ -8,7 +8,7 @@ import { lowestVariantPrice, pickVariant, usePickedVariant } from "@/components/
 import { saveCart } from "../../../../../lib/store/cart-capture";
 import type { Money } from "../../../../../lib/store/currency";
 import { MOBILE_HINT } from "../../../../../lib/orders/blocklist";
-import { BUY_REFUSALS, buyFormCheck } from "../../../../../lib/orders/buy-form-check";
+import { BUY_REFUSALS, buyFormCheck, TERMS_REFUSAL } from "../../../../../lib/orders/buy-form-check";
 import { isEgyptMobile, normalizePhone } from "../../../../../lib/orders/phone";
 import type { StoreTheme } from "../../../../../lib/store/themes";
 import { humanError } from "@/lib/ui/error-text";
@@ -151,6 +151,9 @@ export default function BuyForm({
   // بيسجّل الأوردر، فالإجمالي اللي على الشاشة هو اللي هيتحاسب عليه بالحرف. مفيش حساب في الواجهة.
   useEffect(() => {
     if (unitPrice === null || !quantityOk) { setPriced(null); return; }
+    // مفيش محافظة = مفيش شحن = مفيش إجمالي. السؤال قبل كده كان بيروح للسيرفر بمحافظة فاضية، فكان
+    // بيرد «مش بنوصّل لمحافظة» بفراغ مكان الاسم.
+    if (!governorate) { setPriced(null); return; }
     let cancelled = false;
     const timer = setTimeout(() => {
       void (async () => {
@@ -215,7 +218,7 @@ export default function BuyForm({
   // بوابة الزرار: نفس `buyFormCheck` اللي السيرفر والشاشة بيقروا منه — مش شرط تاني مكتوب هنا. قبل كده
   // الزرار كان بيتقفل على صيغة الموبايل بس، فاسم فاضي أو عنوان «شارع 1» أو شروط مش متعلمة كانت
   // بتعدّي، والعميل بيوصل لصفحة الأوردر بأوردر ناقص. الشروط جزء من البوابة كمان.
-  const gate = buyFormCheck({ name, phone, phoneOk, governorate, address }) ?? (accepted ? null : { field: "terms" as const, text: "" });
+  const gate = buyFormCheck({ name, phone, phoneOk, governorate, address }) ?? (accepted ? null : { field: "terms" as const, text: TERMS_REFUSAL });
 
   // A press already in flight is not a second order. `disabled` arrives with the next render, and two
   // presses in the same frame both pass it; this ref is set before the first await.
@@ -512,12 +515,21 @@ export default function BuyForm({
             <span style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, color: theme.ink, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-buy-total>{egp(priced.total, currency)}</span></span>
           </>
         ) : (
-          <span style={{ color: theme.muted }} data-buy-total-pending>الإجمالي بيظهر لما تختار المحافظة والكمية.</span>
+          <span style={{ color: theme.muted }} data-buy-total-pending>
+            {governorate ? "بيتحسب…" : "اختار المحافظة عشان يظهر الإجمالي والشحن."}
+          </span>
         )}
       </div>
       <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !quantityOk || Boolean(gate)} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {soldOutChosen ? "الخيار ده خلص — اختار خيار تاني" : busy ? "بنسجّل…" : `أكّد الأوردر — ${productName}`}
       </button>
+      {/* زرار مقفول من غير سبب = عميل واقف مش عارف يعمل إيه. السطر ده بيسمّي الناقص، وبيتحرك مع
+          الحالة، وأول ما كل حاجة تبقى تمام بيختفي. */}
+      {gate ? (
+        <span id="err-gate" role="status" style={{ fontSize: 12.5, fontWeight: 700, color: theme.muted }} data-buy-gate>
+          {`عشان الزرار يفتح: ${gate.text || TERMS_REFUSAL}`}
+        </span>
+      ) : null}
     </form>
   );
 }
