@@ -319,7 +319,7 @@ function Pages() {
             </Badge>
             {/* Nothing to republish is not a button that does nothing: with no stale page it is not drawn. */}
             {stale.length ? (
-              <Button title={readOnly ? write.why : undefined} onClick={() => void republish(stale.map((row) => row.id))} disabled={readOnly || busy} loading={busy}>
+              <Button why={readOnly ? write.why : undefined} onClick={() => void republish(stale.map((row) => row.id))} disabled={readOnly || busy} loading={busy}>
                 أعد نشر {toArabicDigits(String(stale.length))}
               </Button>
             ) : null}
@@ -344,7 +344,7 @@ function Pages() {
               </p>
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                 <Button kind="secondary" onClick={() => setArchiving(null)} disabled={busy}>سيبها زي ما هي</Button>
-                <Button title={readOnly ? write.why : undefined} onClick={() => void archive(archiving)} disabled={readOnly || busy} loading={busy}>أرشفها</Button>
+                <Button why={readOnly ? write.why : undefined} onClick={() => void archive(archiving)} disabled={readOnly || busy} loading={busy}>أرشفها</Button>
               </div>
             </div>
           </div>
@@ -423,29 +423,29 @@ function Pages() {
                         {acts.kind === "store" ? "عدّل المتجر" : acts.publish ? "افتحيها وكمّلي" : "عدّل"}
                       </Button>
                       {acts.publish ? (
-                        <Button title={readOnly ? write.why : undefined} size="sm" onClick={() => void publishDraft(row.id)} disabled={readOnly || busy}>
+                        <Button why={readOnly ? write.why : undefined} size="sm" onClick={() => void publishDraft(row.id)} disabled={readOnly || busy}>
                           انشرها
                         </Button>
                       ) : null}
                       {acts.republish ? (
-                        <Button title={readOnly ? write.why : undefined} kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={readOnly || busy}>
+                        <Button why={readOnly ? write.why : undefined} kind="secondary" size="sm" onClick={() => void republish([row.id])} disabled={readOnly || busy}>
                           أعد نشرها
                         </Button>
                       ) : null}
                       {/* A page whose body lost its slug cannot serve anything: the repair rebuilds it
                           from the columns that survived. It only appears when there is a slug to repair to. */}
                       {!row.body?.slug && (row.slug ?? "") ? (
-                        <Button title={readOnly ? write.why : undefined} kind="tertiary" size="sm" onClick={() => void repair(row.id, row.slug as string)} disabled={readOnly || busy}>
+                        <Button why={readOnly ? write.why : undefined} kind="tertiary" size="sm" onClick={() => void repair(row.id, row.slug as string)} disabled={readOnly || busy}>
                           أصلح الصفحة
                         </Button>
                       ) : null}
                       {row.body?.backup ? (
-                        <Button title={readOnly ? write.why : undefined} kind="tertiary" size="sm" onClick={() => void restore([row.id])} disabled={readOnly || busy}>
+                        <Button why={readOnly ? write.why : undefined} kind="tertiary" size="sm" onClick={() => void restore([row.id])} disabled={readOnly || busy}>
                           رجّع اللي قبلها
                         </Button>
                       ) : null}
                       {view === "archived" ? (
-                        <Button title={readOnly ? write.why : undefined} kind="secondary" size="sm" onClick={() => void unarchive(row)} disabled={readOnly || busy}>
+                        <Button why={readOnly ? write.why : undefined} kind="secondary" size="sm" onClick={() => void unarchive(row)} disabled={readOnly || busy}>
                           رجّعها
                         </Button>
                       ) : (

@@ -429,7 +429,7 @@ function CustomersPage() {
         footer={
           <>
             <Button kind="secondary" onClick={() => setPendingBlock(null)}>إلغاء</Button>
-            <Button title={roleLoading || !canEdit ? noWriteWhy : undefined} disabled={roleLoading || !canEdit}
+            <Button why={roleLoading || !canEdit ? noWriteWhy : undefined} disabled={roleLoading || !canEdit}
               kind={pendingBlock && blocked[normalizePhone(pendingBlock.phone)] ? "secondary" : "destructive"}
               onClick={() => {
                 const row = pendingBlock;

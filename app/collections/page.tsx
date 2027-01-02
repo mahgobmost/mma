@@ -237,7 +237,7 @@ export default function CollectionsPage() {
           <Banner tone="info" onClose={() => setUndo(null)}>
             <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               {`اتشالت مجموعة «${undo.name}» — تقدر ترجّعها خلال ${toArabicDigits(String(undoLeft))} ثانية.`}
-              <Button title={readOnly ? write.why : undefined} kind="secondary" size="sm" loading={busy === undo.name} disabled={readOnly || undoLeft <= 0} onClick={() => void restore({ name: undo.name, ids: undo.ids })}>
+              <Button why={readOnly ? write.why : undefined} kind="secondary" size="sm" loading={busy === undo.name} disabled={readOnly || undoLeft <= 0} onClick={() => void restore({ name: undo.name, ids: undo.ids })}>
                 رجّعها
               </Button>
             </span>
@@ -307,7 +307,7 @@ export default function CollectionsPage() {
                 </div>
               ) : (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                  <Button title={readOnly ? write.why : undefined} disabled={readOnly}
+                  <Button why={readOnly ? write.why : undefined} disabled={readOnly}
                     kind="secondary"
                     size="sm"
                     onClick={() => {

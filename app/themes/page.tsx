@@ -638,7 +638,7 @@ export default function ThemesPage() {
                     ) : null}
                     <button
                       type="button"
-                      title={roleLoading || !canManage ? roleMessage ?? undefined : undefined}
+                      data-why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} title={roleLoading || !canManage ? roleMessage ?? undefined : undefined}
                       onClick={(event) => { event.stopPropagation(); void use(id); }}
                       disabled={roleLoading || !canManage || active || saving !== null}
                       style={{
@@ -658,7 +658,7 @@ export default function ThemesPage() {
                     <span style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.6 }}>
                       التطبيق بيغيّر شكل المتجر كله. شوفه في المعاينة الأول، و«رجّع» بيرجّع اللي قبله.
                     </span>
-                    <button title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage}
+                    <button data-why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage}
                       type="button"
                       onClick={(event) => { event.stopPropagation(); setChosen(id); setEditing(id); setTimeout(() => document.getElementById("theme-customiser")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
                       style={{ background: "var(--surface-card)", color: "var(--text-primary)", border: "1px solid var(--border-hair)", borderRadius: 8, padding: "9px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
@@ -719,14 +719,14 @@ export default function ThemesPage() {
               {/* One save. The editor above already carries «حفظ التخصيص», and a second button under it with
                   another name did the same thing — one of the two answered, the other looked like it did. */}
               {lastPublished ? (
-                <button title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} type="button" onClick={() => void use(lastPublished)} style={{ background: "var(--surface-card)", color: "#b42318", border: "1px solid #f3c6c0", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                <button data-why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} type="button" onClick={() => void use(lastPublished)} style={{ background: "var(--surface-card)", color: "#b42318", border: "1px solid #f3c6c0", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                   رجّعي {(ALL_THEMES[lastPublished] ?? DEFAULT_THEME).name} — تراجع عن آخر ثيم
                 </button>
               ) : null}
-              <button title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} type="button" onClick={exportTheme} style={{ background: "var(--surface-card)", color: "#111", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+              <button data-why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} type="button" onClick={exportTheme} style={{ background: "var(--surface-card)", color: "#111", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                 صدّري الثيم كملف
               </button>
-              <button title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage}
+              <button data-why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage}
                 type="button"
                 onClick={() => void clearOverrides()}
                 style={{ background: "var(--surface-card)", color: "var(--text-muted)", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
@@ -743,7 +743,7 @@ export default function ThemesPage() {
                   placeholder='{"theme":"impact","overrides":{"accent":"#d40000"}}'
                   style={{ minHeight: 90, minWidth: 0, width: "100%", boxSizing: "border-box", border: "1px solid var(--hairline, #e8e7e4)", borderRadius: 10, padding: 10, fontSize: 13, direction: "ltr" }}
                 />
-                <button title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                <button data-why={roleLoading || !canManage ? roleMessage ?? undefined : undefined} title={roleLoading || !canManage ? roleMessage ?? undefined : undefined} disabled={roleLoading || !canManage} type="button" onClick={() => void importTheme()} style={{ justifySelf: "start", background: "#111", color: "var(--surface-card)", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
                   طبّق الـJSON
                 </button>
                 <span style={{ fontSize: 12, color: "var(--text-muted)" }}>لصق نص بس — مفيش رفع ملف من هنا.</span>

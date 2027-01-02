@@ -147,7 +147,7 @@ export default function SegmentsPage() {
         <PageHeader
           title="شرائح العملاء"
           description="سؤال محفوظ عن عملائك، بيتجاوب من الأوردرات دلوقتي. الأوردر الملغي مش شراء، فمش داخل في العدّ ولا في الجمع."
-          actions={<Button disabled={readOnly} title={readOnly ? write.why : undefined}  onClick={() => setCreating(true)}>شريحة جديدة</Button>}
+          actions={<Button disabled={readOnly} why={readOnly ? write.why : undefined}  onClick={() => setCreating(true)}>شريحة جديدة</Button>}
         />
 
         {error ? (
@@ -194,7 +194,7 @@ export default function SegmentsPage() {
           <EmptyState
             title="مفيش شرائح لسه"
             description="الشريحة سؤال بتسميه: «اشترى أكتر من مرة» · «آخر أوردر خلال 30 يوم» · «محافظة القاهرة». ابدأ من واحد جاهز فوق، أو اعمل واحدة بفلترك."
-            action={<Button disabled={readOnly} title={readOnly ? write.why : undefined} onClick={() => setCreating(true)}>شريحة جديدة</Button>}
+            action={<Button disabled={readOnly} why={readOnly ? write.why : undefined} onClick={() => setCreating(true)}>شريحة جديدة</Button>}
           />
         ) : (
           <Table<Segment>
@@ -220,8 +220,8 @@ export default function SegmentsPage() {
                     <Button kind="secondary" size="sm" onClick={() => setPicked(picked === segment.id ? null : segment.id)}>
                       {picked === segment.id ? "اقفل" : "اعرض العملاء"}
                     </Button>
-                    <Button disabled={readOnly} title={readOnly ? write.why : undefined}  kind="tertiary" size="sm" onClick={() => setEditing(segment)}>تعديل</Button>
-                    <Button disabled={readOnly} title={readOnly ? write.why : undefined}  kind="tertiary" size="sm" onClick={() => setRemoving(segment)}>شيل</Button>
+                    <Button disabled={readOnly} why={readOnly ? write.why : undefined}  kind="tertiary" size="sm" onClick={() => setEditing(segment)}>تعديل</Button>
+                    <Button disabled={readOnly} why={readOnly ? write.why : undefined}  kind="tertiary" size="sm" onClick={() => setRemoving(segment)}>شيل</Button>
                   </span>
                 ),
               },
@@ -372,7 +372,7 @@ function SegmentForm({
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-          <Button disabled={readOnly} title={readOnly ? write.why : undefined}  loading={saving} onClick={() => void submit()}>{segment ? "احفظ" : "احفظ الشريحة"}</Button>
+          <Button disabled={readOnly} why={readOnly ? write.why : undefined}  loading={saving} onClick={() => void submit()}>{segment ? "احفظ" : "احفظ الشريحة"}</Button>
         </div>
       }
     >

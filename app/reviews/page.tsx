@@ -172,7 +172,7 @@ export default function ReviewsPage() {
                       <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{toArabicDigits(String(row.rating))} من 5 · {row.customer_name} · {new Date(row.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                       <button
                         type="button"
-                        title={readOnly ? write.why : undefined}
+                        data-why={readOnly ? write.why : undefined} title={readOnly ? write.why : undefined}
                         disabled={readOnly || busy === row.id}
                         onClick={() => void toggle(row)}
                         style={{ marginInlineStart: "auto", minHeight: 32, padding: "0 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}

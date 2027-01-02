@@ -28,7 +28,9 @@ describe("فورم المرتجع", () => {
   });
 
   it("آخر سطر مابيتشالش — الزرار معطّل ومعه سبب", () => {
-    expect(source).toContain("disabled={lines.length === 1}");
+    // الزرار بيتقفل لما يبقى فيه سطر واحد. باتش المشاهد زوّد شرط الدور على نفس الزرار، فالتأكيد على
+    // المعنى: `lines.length === 1` جوه شرط التعطيل، مع أي شرط تاني (readOnly).
+    expect(source).toMatch(/disabled=\{[^}]*lines\.length === 1[^}]*\}/);
     expect(source).toContain("سطر واحد على الأقل — زوّد صنف قبل ما تشيل");
   });
 

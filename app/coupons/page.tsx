@@ -315,7 +315,7 @@ export default function CouponsPage() {
         footer={
           <>
             <Button kind="secondary" onClick={() => setRemoving(null)}>إلغاء</Button>
-            <Button title={roleLoading || !canEdit ? noWriteWhy : undefined} disabled={roleLoading || !canEdit}
+            <Button why={roleLoading || !canEdit ? noWriteWhy : undefined} disabled={roleLoading || !canEdit}
               kind="destructive"
               onClick={async () => {
                 const row = removing;

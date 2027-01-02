@@ -221,7 +221,7 @@ export default function ReturnsPage() {
           title="المرتجعات"
           description="كل حاجة راجعة من عميل: السبب، الكمية، وحالة الفلوس — ولما تستلمها بترجع للمخزون لوحدها."
           actions={
-            <Button title={readOnly ? write.why : undefined} disabled={readOnly} onClick={() => setOpen(true)}>سجّل المرتجع</Button>
+            <Button why={readOnly ? write.why : undefined} disabled={readOnly} onClick={() => setOpen(true)}>سجّل المرتجع</Button>
           }
         />
 
@@ -363,7 +363,7 @@ export default function ReturnsPage() {
                     ? "جرّب رقم تليفون تاني، أو امسح البحث تشوف كل المرتجعات."
                     : "لما عميل يرجّع حاجة، سجّلها هنا: بتفضل في القايمة لحد ما تستلمها وترجّع الكمية للمخزون."
                 }
-                action={search.trim() ? <Button title={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
+                action={search.trim() ? <Button why={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" onClick={() => { setDraft(""); setSearch(""); }}>امسح البحث</Button> : <Button onClick={() => setOpen(true)}>سجّل المرتجع</Button>}
               />
             }
           />
@@ -620,7 +620,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           {blocked ? <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "end" }}>{blocked}</span> : null}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
             <Button kind="tertiary" onClick={onClose}>إلغاء</Button>
-            <Button title={readOnly ? write.why : undefined} loading={saving} disabled={readOnly || Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
+            <Button why={readOnly ? write.why : undefined} loading={saving} disabled={readOnly || Boolean(blocked)} onClick={() => void submit()}>سجّل المرتجع</Button>
           </div>
         </div>
       }
@@ -649,7 +649,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
               <div style={{ display: "grid", gap: 6 }}>
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>آخر أوردرات المتجر — دوس على واحد يفتح المرتجع عليه، أو اكتب فوق للبحث.</span>
                 {recent.map((row) => (
-                  <button title={readOnly ? write.why : undefined} disabled={readOnly}
+                  <button data-why={readOnly ? write.why : undefined} title={readOnly ? write.why : undefined} disabled={readOnly}
                     key={row.id}
                     type="button"
                     onClick={() => void pickOrder(row)}
@@ -682,7 +682,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
               <span style={{ fontSize: "var(--text-13)", color: "var(--text-muted)" }}>مفيش أوردر بالرقم ده. جرّب رقم تليفون العميل.</span>
             ) : null}
             {hits.map((hit) => (
-              <button title={readOnly ? write.why : undefined} disabled={readOnly}
+              <button data-why={readOnly ? write.why : undefined} title={readOnly ? write.why : undefined} disabled={readOnly}
                 key={hit.id}
                 type="button"
                 onClick={() => void pickOrder(hit)}
@@ -781,7 +781,7 @@ function NewReturn({ open, onClose, onCreated }: { open: boolean; onClose: () =>
             </div>
           ))}
           <div>
-            <Button title={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" size="sm" onClick={() => setLines((current) => [...current, emptyLine()])}>
+            <Button why={readOnly ? write.why : undefined} disabled={readOnly} kind="secondary" size="sm" onClick={() => setLines((current) => [...current, emptyLine()])}>
               زوّد صنف
             </Button>
           </div>
