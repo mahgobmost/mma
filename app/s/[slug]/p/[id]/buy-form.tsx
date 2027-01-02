@@ -95,6 +95,9 @@ export default function BuyForm({
   const [couponNote, setCouponNote] = useState<string | null>(null);
   // الخصم المجهول بيفضل `null`: صفر معناه «الكود ماخصمش حاجة»، وده كلام تاني.
   const [discount, setDiscount] = useState<number | null>(null);
+  // سطر الإجمالي: السيرفر هو اللي بيحسب، والفورم بيعرض. قبل كده كان سطر ثابت «216 ج.م + الشحن من 65»
+  // ما بيتحركش مع الكمية ولا المحافظة، والعميل بيدفع رقم تاني — نفس الحساب بقى مصدر واحد.
+  const [priced, setPriced] = useState<{ goods: number; shipping: number; fee: number; discount: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -144,6 +147,36 @@ export default function BuyForm({
     }
   }, [draftKey, restored, name, phone, governorate, address, coupon, variantId, quantity]);
 
+  // كل تغيير في الكمية أو المحافظة أو الكود بيعيد التسعير من السيرفر (preview) — نفس الراوت اللي
+  // بيسجّل الأوردر، فالإجمالي اللي على الشاشة هو اللي هيتحاسب عليه بالحرف. مفيش حساب في الواجهة.
+  useEffect(() => {
+    if (unitPrice === null || !quantityOk) { setPriced(null); return; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch("/api/store/order", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ slug, productId, quantity, governorate: governorate || null, coupon, variantId: variantId || null, preview: true }),
+          });
+          const out = (await res.json()) as { ok?: boolean; unit?: number; shipping?: number; fee?: number; quantity?: number; discount?: number; total?: number };
+          if (cancelled || !res.ok || !out.ok || typeof out.total !== "number") { if (!cancelled) setPriced(null); return; }
+          const unit = Number(out.unit ?? unitPrice);
+          const qty = Number(out.quantity ?? quantity);
+          const shipping = typeof out.shipping === "number" ? out.shipping : null;
+          const fee = typeof out.fee === "number" ? out.fee : null;
+          const off = typeof out.discount === "number" ? out.discount : 0;
+          if (shipping === null || fee === null) { setPriced(null); return; }
+          setPriced({ goods: unit * qty, shipping, fee, discount: off, total: Number(out.total) });
+        } catch {
+          if (!cancelled) setPriced(null);
+        }
+      })();
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [slug, productId, quantity, quantityOk, governorate, coupon, variantId, unitPrice]);
+
   // A code is priced by the server, never here: the same rules that decide at submit decide here, so
   // a total the shopper sees is a total the order will actually charge.
   async function applyCoupon() {
@@ -178,6 +211,11 @@ export default function BuyForm({
       setChecking(false);
     }
   }
+
+  // بوابة الزرار: نفس `buyFormCheck` اللي السيرفر والشاشة بيقروا منه — مش شرط تاني مكتوب هنا. قبل كده
+  // الزرار كان بيتقفل على صيغة الموبايل بس، فاسم فاضي أو عنوان «شارع 1» أو شروط مش متعلمة كانت
+  // بتعدّي، والعميل بيوصل لصفحة الأوردر بأوردر ناقص. الشروط جزء من البوابة كمان.
+  const gate = buyFormCheck({ name, phone, phoneOk, governorate, address }) ?? (accepted ? null : { field: "terms" as const, text: "" });
 
   // A press already in flight is not a second order. `disabled` arrives with the next render, and two
   // presses in the same frame both pass it; this ref is set before the first await.
@@ -305,7 +343,7 @@ export default function BuyForm({
       <span style={{ fontSize: 13, color: theme.muted }}>
         {unitPrice === null
           ? "المنتج ده لسه من غير سعر، فمش هينفع يتطلب."
-          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""}${shippingFrom === null ? "" : shippingFrom === 0 ? " + شحن مجاني" : ` + الشحن من ${egp(shippingFrom, currency)}`}`}
+          : `${egp(unitPrice, currency)}${chosen ? ` · ${chosen.label}` : ""} · الشحن بيتحسب على المحافظة`}
       </span>
       {needsVariant ? (
         <div style={{ display: "grid", gap: 6 }}>
@@ -345,8 +383,8 @@ export default function BuyForm({
       ) : null}
       {field("الاسم", (
         <div style={{ display: "grid", gap: 4 }}>
-          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); setRefused(null); }} required aria-invalid={refused === "name"} style={refused === "name" ? { ...input, borderColor: "#b42318" } : input} data-buy-name />
-          {refused === "name" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.name}</span> : null}
+          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); setRefused(null); }} required aria-invalid={refused === "name"} style={refused === "name" ? { ...input, borderColor: "#b42318" } : input} data-buy-name aria-describedby={refused === "name" ? "err-name" : undefined} />
+          {refused === "name" ? <span id="err-name" role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.name}</span> : null}
         </div>
       ))}
       {field("الموبايل", (
@@ -360,15 +398,18 @@ export default function BuyForm({
             aria-invalid={refused === "phone" || Boolean(phone && !phoneOk)}
             style={{ ...input, direction: "ltr", ...(refused === "phone" || (phone && !phoneOk) ? { borderColor: "#b42318" } : {}) }}
             data-buy-phone
+            aria-describedby={refused === "phone" || (phone && !phoneOk) ? "err-phone" : undefined}
           />
-          {phone && !phoneOk ? <span style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-phone-hint>{MOBILE_HINT}</span> : null}
-          {refused === "phone" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.phone}</span> : null}
+          {/* رسالة الموبايل بتظهر وهو بيكتب، مش بعد ما يدوس بس — وقبل كده كانت <span> من غير role،
+              فقارئ الشاشة ما كانش بيقول حاجة. */}
+          {phone && !phoneOk ? <span id="err-phone" role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-phone-hint>{MOBILE_HINT}</span> : null}
+          {refused === "phone" ? <span id={phone && !phoneOk ? undefined : "err-phone"} role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.phone}</span> : null}
         </div>
       ))}
       {field(
         "المحافظة",
         <div style={{ display: "grid", gap: 4 }}>
-        <select ref={govRef} value={governorate} onChange={(e) => { setGovernorate(e.target.value); setRefused(null); }} required aria-invalid={refused === "governorate"} style={refused === "governorate" ? { ...input, borderColor: "#b42318" } : input} data-buy-gov>
+        <select ref={govRef} value={governorate} onChange={(e) => { setGovernorate(e.target.value); setRefused(null); }} required aria-invalid={refused === "governorate"} style={refused === "governorate" ? { ...input, borderColor: "#b42318" } : input} data-buy-gov aria-describedby={refused === "governorate" ? "err-gov" : undefined}>
           <option value="">اختار المحافظة</option>
           {governorates.map((gov) => (
             <option key={gov} value={gov} disabled={!Number.isFinite(rates[gov])}>
@@ -376,13 +417,13 @@ export default function BuyForm({
             </option>
           ))}
         </select>
-        {refused === "governorate" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.governorate}</span> : null}
+        {refused === "governorate" ? <span id="err-gov" role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.governorate}</span> : null}
         </div>,
       )}
       {field("العنوان", (
         <div style={{ display: "grid", gap: 4 }}>
-          <textarea ref={addressRef} value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} required aria-invalid={refused === "address"} style={{ ...input, minHeight: 70, padding: 10, ...(refused === "address" ? { borderColor: "#b42318" } : {}) }} data-buy-address />
-          {refused === "address" ? <span role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.address}</span> : null}
+          <textarea ref={addressRef} value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} required aria-invalid={refused === "address"} style={{ ...input, minHeight: 70, padding: 10, ...(refused === "address" ? { borderColor: "#b42318" } : {}) }} data-buy-address aria-describedby={refused === "address" ? "err-address" : undefined} />
+          {refused === "address" ? <span id="err-address" role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: "#b42318" }} data-buy-missing>{BUY_REFUSALS.address}</span> : null}
         </div>
       ))}
       {field(
@@ -431,7 +472,7 @@ export default function BuyForm({
             {checking ? "بنتأكد…" : "طبّقي"}
           </button>
         </div>
-        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount !== null && discount > 0 ? theme.ink : "#b42318" }} data-buy-coupon-note>{discount !== null && discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
+        {couponNote ? <span style={{ fontSize: 13, fontWeight: 700, color: discount !== null && discount > 0 ? theme.ink : "#b42318" }} data-buy-coupon-note id="err-coupon">{discount !== null && discount > 0 ? "✓ " : ""}{couponNote}</span> : null}
       </div>
       {note ? (
         <p
@@ -459,7 +500,22 @@ export default function BuyForm({
           <a href={`/s/${slug}/policies/refund`} target="_blank" rel="noreferrer" style={{ color: theme.accent, textDecoration: "underline" }}>سياسة الاسترجاع</a>
         </span>
       </label>
-      <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !phoneOk || !quantityOk} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
+      {/* الإجمالي قبل الزرار: بضاعة + شحن المحافظة + رسوم التحصيل − الخصم. كل رقم جاي من رد السيرفر،
+          ومفيش رقم مكتوب هنا — عشان اللي العميل بيقراه هو اللي بيتحصّل. */}
+      <div style={{ display: "grid", gap: 6, margin: "12px 0 4px", padding: 12, border: `1px solid ${theme.line}`, borderRadius: theme.radius, background: theme.card, fontSize: 13.5 }} data-buy-total-box>
+        {priced ? (
+          <>
+            <span style={{ display: "flex", justifyContent: "space-between", color: theme.muted }}><span>المنتجات</span><span data-buy-goods>{egp(priced.goods, currency)}</span></span>
+            <span style={{ display: "flex", justifyContent: "space-between", color: theme.muted }}><span>الشحن</span><span data-buy-shipping>{governorate ? egp(priced.shipping, currency) : "اختار المحافظة"}</span></span>
+            {priced.fee > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.muted }}><span>رسوم التحصيل</span><span data-buy-fee>{egp(priced.fee, currency)}</span></span> : null}
+            {priced.discount > 0 ? <span style={{ display: "flex", justifyContent: "space-between", color: theme.muted }}><span>الخصم</span><span data-buy-discount>{`− ${egp(priced.discount, currency)}`}</span></span> : null}
+            <span style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, color: theme.ink, borderTop: `1px solid ${theme.line}`, paddingTop: 6 }}><span>الإجمالي</span><span data-buy-total>{egp(priced.total, currency)}</span></span>
+          </>
+        ) : (
+          <span style={{ color: theme.muted }} data-buy-total-pending>الإجمالي بيظهر لما تختار المحافظة والكمية.</span>
+        )}
+      </div>
+      <button type="submit" disabled={busy || unitPrice === null || overStock || soldOutChosen || !quantityOk || Boolean(gate)} style={{ minHeight: 48, borderRadius: theme.button.radius, border: 0, background: unitPrice === null ? theme.line : theme.accent, color: unitPrice === null ? theme.muted : theme.accentInk, font: "inherit", fontFamily: theme.font, fontWeight: theme.button.weight, fontSize: 16, textTransform: theme.button.transform, cursor: busy ? "progress" : "pointer" }}>
         {soldOutChosen ? "الخيار ده خلص — اختار خيار تاني" : busy ? "بنسجّل…" : `أكّد الأوردر — ${productName}`}
       </button>
     </form>
