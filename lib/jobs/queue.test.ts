@@ -40,7 +40,10 @@ describe("a failure is retried, then it is failed", () => {
 
   it("fails on the last attempt instead of looping forever", () => {
     const last = afterFailure(job({ attempts: 3, max_attempts: 3 }), now, "boom");
-    expect(last.status).toBe("failed");
+    // الحالة بقت `dead` مش `failed`: الصف اللي بيخلص محاولاته بينزل الـDLQ بسببه، مش يقعد `failed`
+    // من غير مسار إعادة ولا سبب مصنّف. (lib/jobs/reliability.test.ts بيقيس الـDLQ كله.)
+    expect(last.status).toBe("dead");
+    expect(last.dead_reason).toBe("attempts_exhausted");
     expect(last.last_error).toBe("boom");
   });
 

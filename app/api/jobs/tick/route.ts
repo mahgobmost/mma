@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { humanError } from "@/lib/ui/error-text";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
-import { afterFailure, nextJob, type Job } from "../../../../lib/jobs/queue";
+import { afterFailure, type Job } from "../../../../lib/jobs/queue";
 import { notify } from "../../../../lib/notify/notify";
 import { dispatchPending } from "../../../../lib/push/dispatch";
 import { optimizeFindings, optimizeSummary } from "../../../../lib/jobs/optimize";
@@ -458,20 +458,20 @@ export async function POST(request: Request) {
     console.error(`jobs/tick: reap_failed: ${failure instanceof Error ? failure.message : String(failure)}`);
   }
 
-  const { data, error } = await sb
-    .from("jobs")
-    .select("id,kind,status,priority,attempts,max_attempts,run_after,created_at,workspace_id,organization_id,project_id,payload")
-    .eq("status", "queued")
-    .lte("run_after", now.toISOString())
-    .order("priority", { ascending: true })
-    .order("created_at", { ascending: true })
-    .limit(5);
+  // الاختيار العادل (`job_next_fair`): أقل مساحة اشتغلت أولًا، وفوقهم حارس التجويع — بدل
+  // `priority, created_at` اللي كان بيخدم متجر عنده ٣٠ شغلانة قبل ما متجر تاني ياخد واحدة.
+  // الترتيب جاي من القاعدة، فالاختيار هو أول صف — مش `nextJob` تاني فوقه يلغي الترتيب.
+  const { data, error } = await sb.rpc("job_next_fair", { p_window_minutes: 15, p_limit: 50 });
   if (error) return NextResponse.json({ ok: false, code: "job_read_failed", message: humanError(error, "مقدرناش نقرا الشغل المستني — جرّب تاني.") }, { status: 400 });
 
-  const job = nextJob((data ?? []) as Row[], now);
-  if (!job) return NextResponse.json({ ok: true, ran: null, reaped, chunksCleared, message: "مفيش شغل مستني." });
+  const candidates = (data ?? []) as Row[];
+  const job = candidates[0] ?? null;
+  // الـDLQ بيبان في كل دورة: صفر «مفيش شغل ميت» رقم، مش صمت.
+  const deadCount = await sb.from("jobs").select("id", { count: "exact", head: true }).eq("status", "dead");
+  const dead = deadCount.error ? null : (deadCount.count ?? 0);
+  if (!job) return NextResponse.json({ ok: true, ran: null, reaped, chunksCleared, dead, message: "مفيش شغل مستني." });
 
-  const row = (data ?? []).find((candidate) => candidate.id === job.id) as Row;
+  const row = candidates.find((candidate) => candidate.id === job.id) as Row;
   const claimed = await sb.from("jobs").update({ status: "running", started_at: now.toISOString() }).eq("id", row.id).eq("status", "queued").select("id").maybeSingle();
   if (!claimed.data) return NextResponse.json({ ok: true, ran: null, reaped, chunksCleared, message: "حد تاني خد الشغلانة." });
 
