@@ -194,20 +194,17 @@ export async function POST(request: Request) {
     if (!coupon) {
       return NextResponse.json({ ok: false, code: "coupon_not_found", message: "الكود ده مش موجود على المتجر." }, { status: 422 });
     }
-    // A count, not rows: a row read stops at a thousand without saying so, and a customer past that
-    // point was invisible to the per-customer limit.
-    const used = await sb
-      .from("coupon_redemptions")
-      .select("id", { count: "exact", head: true })
-      .eq("coupon_id", coupon.id)
-      .eq("phone", phone || "");
-    if (used.error) {
+    // العدّ من الدالة اللي الحارس نفسه بيستخدمها (`0390`): رقم واحد، وتعريف واحد للعميل (الرقم المطبّع).
+    // القراءة المحلية كانت بتعدّ `coupon_redemptions.phone` بالشكل اللي اتكتب، فـ`010…` و`+2010…`
+    // كانوا رقمين هنا وواحد عند الحارس.
+    const used = await sb.rpc("coupon_per_customer_uses", { p_coupon: coupon.id, p_phone: phone || "" });
+    if (used.error || typeof used.data !== "number") {
       return NextResponse.json(
         { ok: false, code: "coupon_read_failed", message: "مقدرناش نتأكد من الكود دلوقتي — جرّب تاني أو كمّل من غير كود." },
         { status: 400 },
       );
     }
-    const usedByPhone = phone ? (used.count ?? 0) : 0;
+    const usedByPhone = used.data;
     const usedAll = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
     const check = couponCheck(coupon, { goods: money.unit * quantity, shipping: money.shipping, now: new Date(), usedByPhone, usedTotal: usedAll.error ? undefined : usedAll.count ?? 0 });
     if (!check.ok) {

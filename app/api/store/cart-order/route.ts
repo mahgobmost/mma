@@ -219,16 +219,11 @@ export async function POST(request: Request) {
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = ((found.data ?? []) as CouponRow[])[0] ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
-    // How many times this customer already used the code — asked as a count, not as rows. PostgREST
-    // answers a row read with the first thousand rows and no warning, so a customer past the first
-    // thousand redemptions was invisible and the per-customer limit passed them again.
-    const used = await sb
-      .from("coupon_redemptions")
-      .select("id", { count: "exact", head: true })
-      .eq("coupon_id", coupon.id)
-      .eq("phone", phone || "");
+    // العدّ من دالة القاعدة نفسها (`0390`) — نفس الرقم اللي الحارس بيقارن بيه، وبنفس تعريف العميل.
+    const used = await sb.rpc("coupon_per_customer_uses", { p_coupon: coupon.id, p_phone: phone || "" });
     if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
-    const usedByPhone = phone ? (used.count ?? 0) : 0;
+    if (typeof used.data !== "number") return fail(400, "coupon_read_failed", "مقدرناش نعدد استخدام الكود على الرقم ده — جرّب تاني.");
+    const usedByPhone = used.data;
     // الحد الكلي بيتقاس بعدد صفوف الاستهلاك، مش بعدّاد مكتوب على صف الكوبون: العدّاد مابيتحدّثش من كل
     // مسار، والصفوف هي السجل. لو القراية نفسها فشلت، `couponCheck` بيرجع للعدّاد بدل ما يفتح الحد.
     const usedAll = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);

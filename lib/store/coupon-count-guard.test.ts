@@ -1,12 +1,17 @@
 // The per-customer coupon limit is only as good as the read behind it.
 //
-// All three order routes asked PostgREST for the redemption *rows* and filtered them in JS. A row
-// read answers with the first thousand rows and no warning, so a customer past that point counted as
-// zero and the «الكود ده استخدمته قبل كده» limit let them through again. The read has to be a count.
+// Two versions of this defect, both closed here:
+//   * All three order routes asked PostgREST for the redemption *rows* and filtered them in JS. A row
+//     read answers with the first thousand rows and no warning, so a customer past that point counted
+//     as zero and the limit let them through again. The read became a count.
+//   * The count was still the route's own: it counted `coupon_redemptions.phone` **as typed**, while
+//     the database's guard counted the normalized phone from `landing_orders`. `010…` and `+2010…` were
+//     two customers to the route and one to the guard — so the route said «allowed» and the guard said
+//     «no», or worse, the two disagreed about who had used the code.
 //
-// This guard reads the three routes at the source, because a unit test over `couponCheck` cannot see
-// which query fed it. It fails if any of them goes back to a row read, or if the number handed to
-// `couponCheck` stops coming from the count.
+// Now there is one counter and it belongs to the database: `coupon_per_customer_uses(coupon, phone)`
+// (`0390`), the same definition the trigger compares against. This guard fails if a route goes back to
+// counting redemptions itself, or if the number handed to `couponCheck` stops coming from that function.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,20 +29,16 @@ const ROUTES = [
   "app/api/landing/order/route.ts",
 ];
 
-describe("the coupon per-customer count is a count, not a page of rows", () => {
+describe("the coupon per-customer count comes from the database, once", () => {
   for (const path of ROUTES) {
-    it(`${path} counts the redemptions`, () => {
+    it(`${path} asks the database for the number`, () => {
       const text = source(path);
-      const read = text.slice(text.indexOf('from("coupon_redemptions")'));
-      expect(read, `${path} never reads coupon_redemptions`).not.toBe(text);
-      const query = read.slice(0, 400);
-
-      // The count has to be asked for: exact (not the default `estimated`), and head so no rows come back.
-      expect(query).toMatch(/\.select\("id", \{ count: "exact", head: true \}\)/);
-      // And the old row read must not come back beside it.
-      expect(query).not.toMatch(/\.select\("phone"\)/);
-      // The number `couponCheck` receives is the count itself.
-      expect(text).toMatch(/const usedByPhone = phone \? \(used\.count \?\? 0\) : 0;/);
+      expect(text, `${path}: مفيش نداء على دالة العدّ`).toContain('rpc("coupon_per_customer_uses"');
+      expect(text, `${path}: الرقم مش من نتيجة الدالة`).toMatch(/const usedByPhone = used\.data;/);
+      // والعدّ المحلي مابيرجعش: صف واحد بالشكل اللي اتكتب ≠ نفس العميل.
+      expect(text, `${path}: رجع يعدّ الاستهلاك بنفسه`).not.toMatch(/from\("coupon_redemptions"\)[\s\S]{0,160}\.eq\("phone"/);
+      // الدالة بترجّع رقم؛ لو رجّعت حاجة تانية المسار بيقول فشل مش صفر.
+      expect(text, `${path}: نتيجة غريبة بتتحوّل صفر`).toMatch(/typeof used\.data !== "number"/);
     });
   }
 });

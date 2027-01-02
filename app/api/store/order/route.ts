@@ -201,15 +201,11 @@ export async function POST(request: Request) {
     if (found.error) return fail(400, "coupon_read_failed", humanWriteError(found.error));
     coupon = ((found.data ?? []) as CouponRow[])[0] ?? null;
     if (!coupon) return fail(422, "coupon_not_found", "الكود ده مش موجود على المتجر.");
-    // A count, not rows: a row read stops at a thousand without saying so, and a customer past that
-    // point was invisible to the per-customer limit.
-    const used = await sb
-      .from("coupon_redemptions")
-      .select("id", { count: "exact", head: true })
-      .eq("coupon_id", coupon.id)
-      .eq("phone", phone || "");
+    // العدّ من دالة القاعدة نفسها (`0390`) — نفس الرقم اللي الحارس بيقارن بيه، وبنفس تعريف العميل.
+    const used = await sb.rpc("coupon_per_customer_uses", { p_coupon: coupon.id, p_phone: phone || "" });
     if (used.error) return fail(400, "coupon_read_failed", humanWriteError(used.error));
-    const usedByPhone = phone ? (used.count ?? 0) : 0;
+    if (typeof used.data !== "number") return fail(400, "coupon_read_failed", "مقدرناش نعدد استخدام الكود على الرقم ده — جرّب تاني.");
+    const usedByPhone = used.data;
     const usedAll = await sb.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", coupon.id);
     const check = couponCheck(coupon, { goods: money.unit * Math.floor(quantity), shipping: money.shipping, now: new Date(), usedByPhone, usedTotal: usedAll.error ? undefined : usedAll.count ?? 0 });
     if (!check.ok) return fail(422, "coupon_refused", check.message);
