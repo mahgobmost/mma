@@ -41,3 +41,26 @@ describe("مفيش سياسة restrictive بـ`for all`", () => {
     }
   });
 });
+
+describe("السجلات ماتتمسحش من عميل", () => {
+  const sql = readFileSync("supabase/migrations/0426_records_are_not_deletable.sql", "utf8");
+
+  it("سجل الاستهلاك append-only: مفيش delete لأي دور عميل", () => {
+    // سجل فلوس: مسحه = إنكار استهلاك. `using (false)` مع restrictive = مفيش مسح لأي دور `authenticated`،
+    // والـ`service_role` (بيتخطى RLS) لسه بيقدر ينضّف من وظيفة خدمة.
+    expect(sql).toMatch(/organization_usage_no_delete[\s\S]*?as restrictive[\s\S]*?for delete[\s\S]*?using \(false\)/);
+    // والقراية/التحديث مااتلمسوش: العدّاد لسه بيتحدّث.
+    expect(sql).not.toMatch(/organization_usage[\s\S]*?for select/i);
+    expect(sql).not.toMatch(/organization_usage[\s\S]*?for update/i);
+  });
+
+  it("بيانات التتبّع تتمسح لصاحب المساحة بس", () => {
+    for (const table of ["order_contacts", "order_ips"]) {
+      expect(sql).toMatch(new RegExp(`${table}_delete_owner[\\s\\S]*?for delete[\\s\\S]*?m\\.role = 'owner'`));
+    }
+  });
+
+  it("والملف ليه rollback", () => {
+    expect(readFileSync("supabase/migrations/0426_records_are_not_deletable.rollback.sql", "utf8")).toContain("drop policy");
+  });
+});
