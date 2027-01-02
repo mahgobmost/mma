@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token) return fail(401, "not_authenticated", "لازم تسجل دخول الأول.");
 
-  let body: { orderId?: string; waybillNo?: string; courier?: string; note?: string; status?: string };
+  let body: { orderId?: string; waybillNo?: string; courier?: string; note?: string; status?: string; clear?: boolean; moveTo?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -67,21 +67,31 @@ export async function POST(request: Request) {
   const courier = String(body.courier ?? "").trim().slice(0, 60);
   const note = String(body.note ?? "").trim().slice(0, 400);
   const status = String(body.status ?? "").trim().slice(0, 30);
+  // المسح قرار صريح: تفريغ الخانتين و«حفظ» مش مسح — ده كان بيرجع «مفيش حاجة تتكتب» ومالوش مخرج.
+  const clear = body.clear === true;
+  // الحالة مابتتغيّرش بالحفظ: النقل بيحصل لما الشاشة تطلبه بالاسم (`moveTo`)، والزرار بيقول ده قبل الدوس.
+  const moveTo = String(body.moveTo ?? "").trim().slice(0, 30);
 
-  if (!waybillNo && !courier && !note && !status) return fail(400, "nothing_to_write", "مفيش حاجة تتكتب — اكتب رقم البوليصة أو شركة الشحن.");
+  if (!clear && !waybillNo && !courier && !note && !status) return fail(400, "nothing_to_write", "مفيش حاجة تتكتب — اكتب رقم البوليصة أو شركة الشحن.");
 
   const patch: Record<string, unknown> = {};
-  if (waybillNo && waybillNo !== current.waybill_no) {
-    patch.waybill_no = waybillNo;
-    patch.waybill_at = new Date().toISOString();
+  if (clear) {
+    patch.waybill_no = null;
+    patch.waybill_at = null;
+    patch.courier = null;
+  } else {
+    if (waybillNo && waybillNo !== current.waybill_no) {
+      patch.waybill_no = waybillNo;
+      patch.waybill_at = new Date().toISOString();
+    }
+    if (courier && courier !== current.courier) patch.courier = courier;
   }
-  if (courier && courier !== current.courier) patch.courier = courier;
 
-  // A recorded waybill is the parcel leaving the desk, so the order moves with it — through the same
-  // state machine the desk's buttons use, not around it. An order already past shipping keeps its
-  // status: recording the number late must not drag a delivered parcel back to `shipped`.
+  // Recording a number is not shipping a parcel. The move happens only when the screen asks for it by
+  // name, through the same state machine the desk's buttons use — an order already past shipping keeps
+  // its status, and saving a number late never drags a delivered parcel back to `shipped`.
   let moved = false;
-  const nextStatus = waybillNo || current.waybill_no ? "shipped" : "";
+  const nextStatus = clear ? "" : moveTo;
   if (nextStatus && !transitionProblem(current.status, nextStatus)) {
     patch.status = nextStatus;
     const stamp = stampField("shipped");
@@ -112,7 +122,15 @@ export async function POST(request: Request) {
     created_by: raiser.data.user?.id ?? null,
     actor_label: actorLabelOf(raiser.data.user),
     status: status || (moved ? "shipped" : current.status),
-    note: note || (waybillNo ? `بوليصة ${waybillNo}${courier ? ` — ${courier}` : ""}` : courier ? `شركة الشحن: ${courier}` : null),
+    note:
+      note ||
+      (clear
+        ? "البوليصة اتشالت من الأوردر — الحالة زي ما هي."
+        : waybillNo
+          ? `بوليصة ${waybillNo}${courier ? ` — ${courier}` : ""}`
+          : courier
+            ? `شركة الشحن: ${courier}`
+            : null),
   })
   // Read back: a refused insert returns no error and no row, and a waybill with no event behind it is
   // a parcel whose trail starts in the middle.
@@ -126,6 +144,7 @@ export async function POST(request: Request) {
     waybillNo: patch.waybill_no ?? current.waybill_no,
     courier: patch.courier ?? current.courier,
     from: current.status,
-    to: moved ? "shipped" : current.status,
+    to: moved ? nextStatus : current.status,
+    moved,
   });
 }

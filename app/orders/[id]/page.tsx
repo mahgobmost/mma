@@ -848,9 +848,7 @@ function OrderPage() {
           <Link href={`/orders/${order.id}/edit/`} className="eo-d-btn">تعديل الطلب</Link>
           <a
             className="eo-d-btn eo-d-btn-dark"
-            href={`https://wa.me/${order.phone.replace(/[^0-9]/g, "").replace(/^0/, "20")}?text=${encodeURIComponent(
-              `أهلاً ${order.name}، بنأكد أوردر #${order.order_no ?? ""} — ${order.bundle ?? ""} بإجمالي ${formatAmount(order.total)}. تحب نأكد الشحن؟`,
-            )}`}
+            href={`https://wa.me/${order.phone.replace(/[^0-9]/g, "").replace(/^0/, "20")}?text=${encodeURIComponent(confirmMessage(order))}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -1404,6 +1402,16 @@ function WhatsIcon() {
 
 // The reference's detail measurements: 606px wide column, 320px side column, 12px cards on the same
 // border, 13.5px/600 section titles, 12.5px grey labels beside 13px values.
+
+/**
+ * رسالة التأكيد: جملة المبلغ بتتشال بالكامل لو الإجمالي مش معروف.
+ * «بإجمالي —» جملة ناقصة بتوصل للعميل، والعميل مابيسألش، بيفترض.
+ */
+export function confirmMessage(order: { name: string; order_no: number | null; bundle: string | null; total: number | null }): string {
+  const head = `أهلاً ${order.name}، بنأكد أوردر #${order.order_no ?? ""} — ${order.bundle ?? ""}`;
+  const amount = typeof order.total === "number" && Number.isFinite(order.total) ? ` بإجمالي ${formatAmount(order.total)}` : "";
+  return `${head}${amount}. تحب نأكد الشحن؟`;
+}
 
 export default function Page() {
   return <OrderPage />;

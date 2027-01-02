@@ -6,7 +6,7 @@
 // — من رقم المتجر نفسه، زي رسالة التأكيد.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Banner, Button, Input } from "./ui/kit";
+import { Banner, Button, Confirm, Input } from "./ui/kit";
 import { useSave } from "@/lib/ui/save";
 import { internalReference } from "@/lib/orders/waybill";
 import { whatsappNumber } from "@/components/order-whatsapp";
@@ -39,6 +39,7 @@ export function OrderShipping({
 }) {
   const [number, setNumber] = useState(waybillNo ?? "");
   const [company, setCompany] = useState(courier ?? "");
+  const [clearing, setClearing] = useState(false);
   const save = useSave();
 
   // Our own reference is marked as ours on the screen: a number that looks like a courier's but is not
@@ -50,8 +51,9 @@ export function OrderShipping({
 
   // The waybill number was the silent one: with the network cut the fetch threw, nothing caught it, and the
   // screen kept looking exactly like a screen that had saved the parcel.
-  const commit = () =>
-    save.run("حفظ البوليصة", async () => {
+  /** `ship` بيطلب النقل بالاسم؛ من غيره الحفظ بيسجّل الرقم وبس. */
+  const commit = (ship: boolean) =>
+    save.run(ship ? "حفظ وتحويل لقيد التوصيل" : "حفظ البوليصة", async () => {
       const { supabase } = await import("@/lib/supabase");
       const session = await supabase().auth.getSession();
       const token = session.data.session?.access_token ?? "";
@@ -59,14 +61,38 @@ export function OrderShipping({
       const response = await fetch("/api/orders/waybill", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ orderId, waybillNo: number.trim(), courier: company.trim() }),
+        body: JSON.stringify({
+          orderId,
+          waybillNo: number.trim(),
+          courier: company.trim(),
+          ...(ship ? { moveTo: "shipped" } : {}),
+        }),
       });
-      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; waybillNo?: string | null; courier?: string | null; to?: string };
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; waybillNo?: string | null; courier?: string | null; to?: string; moved?: boolean };
       if (!response.ok || data.ok !== true) return { ok: false as const, message: data.message ?? "الخادم رفض التعديل." };
-      onSaved({ waybillNo: data.waybillNo ?? null, courier: data.courier ?? null, status: data.to ?? "" });
-      return data.to === "shipped"
-        ? "اتحفظت البوليصة، والأوردر بقى «اتشحن»."
-        : "اتحفظت البوليصة. حالة الأوردر سايبها زي ما هي لأنها عدّت مرحلة الشحن.";
+      onSaved({ waybillNo: data.waybillNo ?? null, courier: data.courier ?? null, status: data.moved ? data.to ?? "" : "" });
+      if (!data.moved) return "اتحفظت البوليصة. حالة الأوردر زي ما هي.";
+      return "اتحفظت البوليصة، والأوردر بقى «اتشحن».";
+    });
+
+  // البوليصة الغلط مالهاش مخرج غير التفريغ، والتفريغ مش حفظ: مسح صريح بيسيب الحالة زي ما هي.
+  const clearWaybill = () =>
+    save.run("امسح البوليصة", async () => {
+      const { supabase } = await import("@/lib/supabase");
+      const session = await supabase().auth.getSession();
+      const token = session.data.session?.access_token ?? "";
+      if (!token) return "الجلسة انتهت — سجّلي دخول تاني.";
+      const response = await fetch("/api/orders/waybill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ orderId, clear: true }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; to?: string };
+      if (!response.ok || data.ok !== true) return { ok: false as const, message: data.message ?? "الخادم رفض المسح." };
+      setNumber("");
+      setCompany("");
+      onSaved({ waybillNo: null, courier: null, status: "" });
+      return "البوليصة اتشالت، وحالة الأوردر زي ما هي — الحركة اتسجلت في السجل.";
     });
 
   const tracking = useMemo(() => {
@@ -113,8 +139,17 @@ export function OrderShipping({
           help="الرقم ده من الشركة. لو سبته فاضي، مفيش بوليصة بتتسجل."
         />
 
+        {/* اللي بيحصل مكتوب قبل الدوس: الحفظ بيسجّل الرقم، والنقل زرار تاني بالاسم. */}
+        <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--text-muted)", lineHeight: 1.8 }}>
+          «حفظ البوليصة» بيسجّل الرقم وبس، وحالة الأوردر بتفضل زي ما هي. النقل لقيد التوصيل زرار تاني لوحده.
+        </p>
+
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <Button loading={save.busy} onClick={() => void commit()}>حفظ البوليصة</Button>
+          <Button loading={save.busy} onClick={() => void commit(false)}>حفظ البوليصة</Button>
+          <Button kind="secondary" loading={save.busy} onClick={() => void commit(true)}>حفظ وتحويل لقيد التوصيل</Button>
+          {waybillNo ? (
+            <Button kind="tertiary" disabled={save.busy} why={save.busy ? "فيه حفظ شغال دلوقتي — استنى يخلص." : undefined} onClick={() => setClearing(true)}>امسح البوليصة</Button>
+          ) : null}
           <Button kind="tertiary" href={`/orders/${orderId}/label/`}>بوليصة A6 للطبع</Button>
           {tracking ? (
             <a href={tracking} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
@@ -124,6 +159,18 @@ export function OrderShipping({
         </div>
 
         {save.note ? <Banner tone={save.tone} onClose={save.clear}>{save.note}</Banner> : null}
+
+        <Confirm
+          open={clearing}
+          title="امسح البوليصة؟"
+          body="رقم البوليصة وشركة الشحن بيتشالوا من الأوردر، والحركة بتتسجل في السجل الزمني. حالة الأوردر مش هتتغير."
+          confirmLabel="امسحها"
+          onConfirm={() => {
+            setClearing(false);
+            void clearWaybill();
+          }}
+          onCancel={() => setClearing(false)}
+        />
       </div>
     </section>
   );
