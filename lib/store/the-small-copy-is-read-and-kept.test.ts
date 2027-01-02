@@ -9,7 +9,9 @@ const pdp = readFileSync("app/s/[slug]/p/[id]/page.tsx", "utf8");
 describe("نسخة ٣٩٠ بتتقرا مش بتتكتب بس", () => {
   it("قراية المتجر وقراية المحرر بيجيبوا العمودين", () => {
     // العيب المقيس: الكتابة موجودة وصفر `select` بيطلب `image_390_url` — يعني العمود بيتكتب ومحدش بيقراه.
-    expect(home).toContain("image_800_url,image_390_url");
+    // الرئيسية بقت تجيب النسختين في **إثراء منفصل** (`enrichCopies`)، مش في استعلام المنتجات: العمود
+    // اللي لسه ماطلعش كان بيسقّط القايمة كلها، والـfallback كان بيرجّع الأصل الكبير في السكوت.
+    expect(home).toContain("enrichCopies(sb,");
     expect(editor).toContain("${FIELDS},image_800_url,image_390_url");
     expect(editor).toContain("image390Url: row.image_390_url ?? null");
   });

@@ -21,6 +21,7 @@ import { storePath } from "../../../lib/store/slice";
 import { parseHeroImageUrl } from "../../../lib/store/store-options";
 import { resolveTheme } from "../../../lib/theme/tokens";
 import { storeMotion, storePage } from "../../../lib/store/page";
+import { enrichCopies } from "../../../lib/store/image-copies";
 import { storeCopy } from "../../../lib/store/copy";
 import { introImagesFor, readIntro } from "../../../lib/store/intro";
 import { StoreHero } from "../../../components/store/hero";
@@ -98,10 +99,15 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
   // `deleted_at` is asked for only in the wide read: on a database that does not have the column yet the
   // wide read fails and the plain one carries the shop, exactly like `stock` above.
   const readCatalogue = async () => {
-    // `image_800_url` في القراية الواسعة بس: العمود لسه مش موجود، والقراية البسيطة هي اللي بتحمل
-  // المتجر لو مش موجود — نفس الطريقة اللي `stock` و`deleted_at` بيوصلوا بيها.
-  const wide = await readProducts(`${COLUMNS},stock,deleted_at,image_800_url,image_390_url`);
-    return wide.error ? await readProducts(COLUMNS) : wide;
+    // القراية الأساسية بلا النسختين: العمود اللي لسه ماطلعش بيسقّط القراية كلها، والقايمة مش شرط تقع
+    // عشان صورة. (`stock` و`deleted_at` نفس الحكاية — الواسعة الأول والبسيطة بتحمل المتجر.)
+    const wide = await readProducts(`${COLUMNS},stock,deleted_at`);
+    const base = wide.error ? await readProducts(COLUMNS) : wide;
+    // والنسختين في قراية تانية. **العيب المقيس:** الرف في الرئيسية كان بينزّل الأصل (1600) في كارت
+    // 390، لأن القراية الواسعة كانت بتجيب العمودين ومعاها `deleted_at` — وأي عمود ناقص كان بيرجّعنا
+    // لقراية بلا النسختين في السكوت. الإثراء ده بيمنع السقوط ده، وبيعدّ الناقص بدل ما يخفيه.
+    const withCopies = await enrichCopies(sb, ((base.data ?? []) as unknown) as Array<{ id: string }>);
+    return { ...base, data: withCopies.rows };
   };
   // Six reads, one wait. The page used to sit through them one after the other — currency, then the
   // shelf, then the groups, then the motion settings, then the pixels — and every

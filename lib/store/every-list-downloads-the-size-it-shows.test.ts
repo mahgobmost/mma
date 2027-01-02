@@ -31,14 +31,16 @@ const files = ROOTS.flatMap((root) => walk(root)).map((path) => ({ path, text: r
 
 /** كل عنصر `<ProductImage … />` في الملف، كنصه الكامل. */
 function imageElements(text: string): string[] {
-  return text.match(/<ProductImage[\s\S]*?\/>/g) ?? [];
+  // `Shelf` و`DealOfDay` بيرسموا الصور كمان (بـ`ProductImage` جواهم) — فالصفحة اللي بتمرّر لهم صفوف
+  // مسؤولة عن النسختين زي أي `<ProductImage>` مكتوب عندها.
+  return [...(text.match(/<ProductImage[\s\S]*?\/>/g) ?? []), ...(text.match(/<(Shelf|DealOfDay)[\s\S]*?\/>/g) ?? [])];
 }
 
 describe("قوايم المتجر بتنزّل الحجم اللي بتعرضه", () => {
   it("كل `<ProductImage` في المتجر بياخد النسختين", () => {
     const missing: string[] = [];
     for (const file of files) {
-      for (const element of imageElements(file.text)) {
+      for (const element of file.text.match(/<ProductImage[\s\S]*?\/>/g) ?? []) {
         if (!element.includes("src390=") || !element.includes("src800=")) {
           missing.push(`${file.path}: ${element.replace(/\s+/g, " ").slice(0, 90)}`);
         }
