@@ -353,7 +353,7 @@ ${sectionSpaceCss(theme.sectionSpace)}
 
    (1) الصور: الإطار 4:5 والمصدر مربع، وكان فيه شريط فاضي ~44.5px فوق وتحت. الحل على الصورة نفسها مش
        على الإطار: زرار الإضافة absolute ومربوط بالإطار، ولو الإطار اتغيّر الزرار بيقع فوق الصورة. */
-.st-tile-media>div>img{object-fit:cover!important;object-position:center}
+.st-tile-media>div>img:not([data-fit="contain"]){object-fit:cover!important;object-position:center}
 
 /* (2) العربي: letter-spacing بيفصل الحروف الموصولة — صفر في الشريط والزرار السريع والماركي. */
 .st-ann{letter-spacing:0!important;background:var(--st-announce-bg)}

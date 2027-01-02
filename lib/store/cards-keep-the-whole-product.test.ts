@@ -12,11 +12,16 @@ const shelf = readFileSync(join(process.cwd(), "components/store/shelf.tsx"), "u
 
 describe("صورة الكارت", () => {
   it("الكارت بيعرض الصورة كاملة جوه إطار 4:5", () => {
-    expect(shelf).toContain('fit="contain"');
-    // الإطار الافتراضي هو نسبة شبكة الثيم — والرف بيمرّر نسبة تانية لما يحتاجها (الكروس-سيل مربع
-    // 1:1 على خلفية ورق، بصورة كاملة مش مقصوصة). الحارس بيسأل عن الافتراضي، مش عن نص السطر.
+    // الرف العادي `cover` زي شبكة أي متجر (الصورة تملأ الإطار)، والكروس-سيل اللي بيمرّر نسبة
+    // (`ratio`) بيبقى `contain` على خلفية ورق — المنتج كامل بلا قص. الاتنين في سطر واحد مربوطين
+    // بالنسبة، فمستحيل واحد يتغيّر لوحده.
+    expect(shelf).toContain('fit={ratio ? "contain" : "cover"}');
     expect(shelf).toContain("ratio ?? theme.grid.ratio");
-    expect(shelf).toContain('fit="contain"');
+    // والقاعدة اللي كانت بتفرض `cover` بـ`!important` بقت بتستثني اللي طالب `contain`.
+    const header = readFileSync(join(process.cwd(), "components/store/header-client.tsx"), "utf8");
+    expect(header).toContain('.st-tile-media>div>img:not([data-fit="contain"]){object-fit:cover!important');
+    const image = readFileSync(join(process.cwd(), "components/store/product-image.tsx"), "utf8");
+    expect(image).toContain("data-fit={fit}");
   });
 
   it("الصورة الكبيرة في صفحة المنتج لسه بتغطي إطارها", () => {

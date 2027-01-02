@@ -60,6 +60,9 @@ export function ProductImage({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           className="st-img-in"
+          // القاعدة العامة في `header-client` بتفرض `cover` على صور الكروت بـ`!important`. الصورة اللي
+          // طالبة `contain` (كارت واحد جانب منتج) بتعلّم نفسها، والقاعدة بتستثنيها.
+          data-fit={fit}
           src={src}
           alt={alt ?? ""}
           loading="lazy"
