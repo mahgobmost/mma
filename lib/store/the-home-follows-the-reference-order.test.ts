@@ -25,7 +25,7 @@ describe("ترتيب الرئيسية", () => {
     const marquee = page.indexOf("<StoreMarquee");
     const offers = page.indexOf("<OfferCards");
     const cats = page.indexOf("<CategoryCircles");
-    const main = page.indexOf("<main style={{ flex: 1");
+    const main = page.indexOf("<main");
     expect(marquee).toBeGreaterThan(0);
     expect(offers).toBeGreaterThan(marquee);
     expect(cats).toBeGreaterThan(offers);
@@ -34,7 +34,7 @@ describe("ترتيب الرئيسية", () => {
   });
 
   it("الأسئلة بعد الرفوف، والفوتر بعد الأسئلة", () => {
-    const main = page.indexOf("<main style={{ flex: 1");
+    const main = page.indexOf("<main");
     const blocks = page.indexOf("<StoreSections");
     const footer = page.indexOf("<StoreFooter");
     expect(blocks).toBeGreaterThan(main);

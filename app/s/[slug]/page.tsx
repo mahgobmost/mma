@@ -108,7 +108,8 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
     // 390، لأن القراية الواسعة كانت بتجيب العمودين ومعاها `deleted_at` — وأي عمود ناقص كان بيرجّعنا
     // لقراية بلا النسختين في السكوت. الإثراء ده بيمنع السقوط ده، وبيعدّ الناقص بدل ما يخفيه.
     const withCopies = await enrichCopies(sb, ((base.data ?? []) as unknown) as Array<{ id: string }>);
-    return { ...base, data: withCopies.rows };
+    // العدد بيرجع مع القايمة عشان يتعلّم على الصفحة: «كام صف مالوش نسخة» معلومة بتتقاس، مش إحساس.
+    return { ...base, data: withCopies.rows, copiesMissing: withCopies.missing };
   };
   // Six reads, one wait. The page used to sit through them one after the other — currency, then the
   // shelf, then the groups, then the motion settings, then the pixels — and every
@@ -127,6 +128,7 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
   ]);
   const shopMoney = pricing.money;
   const shopCurrencies = pricing.choices;
+  const copiesMissing = (products as { copiesMissing?: number }).copiesMissing ?? 0;
   const rows = ((products.data ?? []) as unknown as Array<ProductRow & { deleted_at?: string | null }>).filter(
     (row) => !row.deleted_at,
   );
@@ -300,7 +302,9 @@ export async function StoreView({ slug, themeOverride }: { slug: string; themeOv
       {/* أربع كروت عروض، وكروت أقسام دايرية: اللي المرجع بيبدأ بيهم قبل صفوف المنتجات. */}
       <OfferCards products={rows} slug={slug} currency={shopMoney} />
       <CategoryCircles tiles={groupTiles} slug={slug} />
-      <main style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
+      {/* `data-copies-missing`: كام صف في الرف مالوش نسخة ٣٩٠/٨٠٠. صفر = كل الكروت بتنزّل نسختها،
+          ورقم أكبر = الرف بينزّل الأصل — والقياس الحي بيقرا الرقم ده بدل ما يخمّن من غياب `srcset`. */}
+      <main data-copies-missing={String(copiesMissing)} style={{ flex: 1, width: "100%", maxWidth: theme.maxWidth, margin: "0 auto", padding: `0 ${theme.gutter}px` }}>
         {/* The shopper never reads an error. A failed read and an empty shelf look the same from the
             outside — the shop is not showing its products yet — and a shopper who sees
             «Could not load the products» learns only that the site is broken. The retry above already
