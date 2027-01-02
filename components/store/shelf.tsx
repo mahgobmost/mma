@@ -42,6 +42,7 @@ export function Shelf({
   currency = null,
   spaceKey = "products",
   snap = false,
+  ratio,
 }: {
   title: string;
   items: ShelfProduct[];
@@ -50,6 +51,8 @@ export function Shelf({
   /** عملة المتجر اللي التاجر حفظها. `null` = استعمل عملة المنتج، وبعدها الجنيه. */
   currency?: string | Money | null;
   id?: string;
+  /** شكل الكارت. فاضي = نسبة شبكة المنتجات في الثيم؛ الكروس-سيل بيمرّر مربع 1:1. */
+  ratio?: string;
   viewAllHref?: string;
   viewAllLabel?: string;
   /** أي مجموعة حشو في اللوحة بتحكم الرف ده: «شبكة المنتجات» أو «منتجات مميزة». */
@@ -103,7 +106,7 @@ export function Shelf({
             <li key={product.id} className="st-tile" style={{ "--st-i": index } as CSSProperties}>
               <Link href={storePath(slug, `p/${product.id}`)} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
                 <div className="st-tile-media">
-                  <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={theme.grid.ratio} radius="0" fit="contain" />
+                  <ProductImage src={product.image_url} name={product.name} theme={theme} ratio={ratio ?? theme.grid.ratio} radius="0" fit="contain" background={ratio ? "var(--st-paper)" : undefined} />
                   {fresh ? (
                     <span style={{ position: "absolute", top: 8, insetInlineStart: 8, zIndex: 2, background: "#fff", color: "#151515", fontSize: 12, fontWeight: 700, letterSpacing: 0.4, padding: "4px 9px", borderRadius: 6 }}>
                       جديد

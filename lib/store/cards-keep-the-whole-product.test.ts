@@ -13,8 +13,10 @@ const shelf = readFileSync(join(process.cwd(), "components/store/shelf.tsx"), "u
 describe("صورة الكارت", () => {
   it("الكارت بيعرض الصورة كاملة جوه إطار 4:5", () => {
     expect(shelf).toContain('fit="contain"');
-    // The frame itself is untouched: this is not a change to the grid's composition.
-    expect(shelf).toContain("ratio={theme.grid.ratio}");
+    // الإطار الافتراضي هو نسبة شبكة الثيم — والرف بيمرّر نسبة تانية لما يحتاجها (الكروس-سيل مربع
+    // 1:1 على خلفية ورق، بصورة كاملة مش مقصوصة). الحارس بيسأل عن الافتراضي، مش عن نص السطر.
+    expect(shelf).toContain("ratio ?? theme.grid.ratio");
+    expect(shelf).toContain('fit="contain"');
   });
 
   it("الصورة الكبيرة في صفحة المنتج لسه بتغطي إطارها", () => {

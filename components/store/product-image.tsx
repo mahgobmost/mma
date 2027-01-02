@@ -20,6 +20,7 @@ export function ProductImage({
   radius,
   alt,
   fit = "cover",
+  background,
 }: {
   src: string | null | undefined;
   name: string;
@@ -36,6 +37,11 @@ export function ProductImage({
   fit?: "cover" | "contain";
   /** Set only where the picture is the content (the product page's main image). */
   alt?: string;
+  /**
+   * لون خلفية الإطار لما الصورة `contain`. الافتراضي خليط الأكسنت مع ورق المتجر؛ الصور اللي على خلفية
+   * بيضا بتاخد ورق المتجر نفسه عشان الحواف ماتبانش كإطار ملوّن حوالين المنتج.
+   */
+  background?: string;
 }) {
   const initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? "؟").toUpperCase();
   return (
@@ -44,7 +50,7 @@ export function ProductImage({
         aspectRatio: ratio,
         overflow: "hidden",
         borderRadius: radius,
-        background: `color-mix(in srgb, ${theme.accent} 10%, ${theme.paper})`,
+        background: background ?? `color-mix(in srgb, ${theme.accent} 10%, ${theme.paper})`,
         display: "grid",
         placeItems: "center",
         position: "relative",

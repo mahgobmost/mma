@@ -201,7 +201,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
   const wasPrice = rowWas ?? (sameProduct && facts.wasPrice && facts.wasPrice > price ? facts.wasPrice : null);
   const gallery = sameProduct && Array.isArray(facts.images) ? facts.images.filter(Boolean).slice(0, 5) : [];
   // السعر «من» بياخد أقل سعر معروف بس. اللي كان هنا بيسقط المجهول على صفر (سعر المقاس، وبعده سعر
-  // المنتج، وبعده صفر)، فمنتج بلا سعر ولا في أي مقاس كان بيقول للزاير «من ٠ ج.م» —
+  // المنتج، وبعده صفر)، فمنتج بلا سعر ولا في أي مقاس كان بيقول للزاير «من 0 ج.م» —
   // إعلان مجاني مش موجود. المجهول بيوصل مجهول، والشريط بيقول إن السعر مش مسجّل.
   const knownPrices = variants
     .map((variant) => variant.price ?? price)
@@ -345,13 +345,13 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
             {/* كارت السعر الغامق: الرقم أول حاجة العين بتقع عليها بعد الاسم، والسعر القديم مشطوب
                 جانبُه، وشارة الخصم محسوبة من الرقمين. منتج في خيارات بيعرض أرخص خيار («من»)، والخيار
                 نفسه بيلوّن سعره في الكارت لما يتختار — الرقم على الشاشة هو الرقم اللي هيتحسب. */}
+            {/* الكارت سعر وخصم بس، زي المرجع: سطر الشحن مابيتكررش هنا لأن نقط البيع تحت الكارت بتقوله. */}
             <PriceCard
               price={shownNow}
               wasPrice={wasPrice}
               currency={currency}
               percent={discountPercent(wasPrice, shownNow)}
               theme={theme}
-              note={shipping !== null ? shippingLine(shipping, currency) : null}
             />
             {(() => {
               const counted = variants.filter((variant) => variant.stock !== null);
@@ -455,7 +455,7 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
 
 
         {crossSell.length ? (
-          <Shelf currency={shopMoney} title="محتاج معاه حاجة؟" items={crossSell} slug={slug} theme={theme} snap />
+          <Shelf currency={shopMoney} title="محتاج معاه حاجة؟" items={crossSell} slug={slug} theme={theme} snap ratio="1 / 1" />
         ) : null}
 
         <section style={{ padding: `0 0 ${sectionPad(true)}` }}>
@@ -474,7 +474,8 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
           </p>
 
           {reviewStats.average === null ? (
-            <p style={{ margin: "14px 0 0", fontSize: 14, color: theme.muted, lineHeight: 1.8 }}>
+            // بلوك فاضي بعرض الحاوية: السطر بيتقري كسطر واحد، ومابيسيبش نص عرض فاضي جنبه.
+            <p style={{ margin: "14px 0 0", width: "100%", display: "block", boxSizing: "border-box", border: `1px solid ${theme.line}`, borderRadius: theme.radius, padding: "14px 16px", fontSize: 14, color: theme.muted, lineHeight: 1.8 }}>
               لسه مفيش تقييمات — التقييمات بتظهر هنا بعد ما أول عميل يستلم ويقيّم.
             </p>
           ) : (
@@ -495,7 +496,9 @@ export async function ProductView({ slug, id, themeOverride }: { slug: string; i
             </ul>
           )}
 
-          <div style={{ marginTop: 16 }}>
+          {/* فاصل قبل «شوفت قبل كده»: 48px ومسافة وخط رفيع — عشان العين ما تقراش كارت «شوفت قبل كده»
+              كأنه جزء من التقييمات. */}
+          <div style={{ marginTop: 48, paddingTop: 24, borderTop: `1px solid ${theme.line}` }}>
             {/* The visitor's own history, not the shop's: nothing here is sent anywhere. */}
             <RecentlyViewed
               slug={slug}
