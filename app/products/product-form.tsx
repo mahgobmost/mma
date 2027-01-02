@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseMoney } from "@/lib/store/price";
 import { moneyState } from "@/lib/validation/money-field";
 import { firstAmbiguousField, readMoneyInput } from "@/lib/products/money-fields";
+import { priceColumns } from "@/lib/products/price-columns";
 import { clipName, nameLengthState } from "@/lib/products/name-length";
 import { DEFAULT_CURRENCY, isValidCurrency } from "@/lib/store/store-options";
 import { Banner, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui/kit";
@@ -222,8 +223,9 @@ export default function ProductForm({
           id: product?.id,
           product: {
             name,
-            price: numbers.price ?? null,
-            salePrice: numbers.salePrice ?? null,
+            // الحقلين دول بالمعنى مش بالعمود: «السعر» اللي بيتباع بيه بيحص في `sale_price`، و«قبل الخصم»
+            // في `price` — عكس اللي كان، وده اللي كان بيرجّع `400 store_products_sale_not_above_price`.
+            ...priceColumns({ selling: numbers.price ?? null, list: numbers.salePrice ?? null }),
             imageUrl,
             image800Url,
             collection,

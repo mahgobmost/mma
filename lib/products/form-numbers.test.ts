@@ -44,7 +44,10 @@ describe("أرقام الفورم", () => {
     const send = save.indexOf('fetch("/api/products/save"');
     expect(guard).toBeGreaterThan(-1);
     expect(guard).toBeLessThan(send);
-    expect(save).toContain("price: numbers.price ?? null");
+    // الأرقام بتتوصل للطلب، بس مش بالعمود الغلط: «السعر» و«قبل الخصم» بيدخلوا `priceColumns` اللي
+    // بيحط كل واحد في عموده الصح (`sale_price <= price`). الحارس بيسأل عن المعنى مش عن سطر حرفي.
+    expect(save).toContain("priceColumns({ selling: numbers.price ?? null, list: numbers.salePrice ?? null })");
+    expect(save).not.toMatch(/price:\s*numbers\.price/);
     expect(save).toContain("lowStockAt: numbers.lowStockAt ?? null");
   });
 });

@@ -303,6 +303,11 @@ export class ChainProvider implements ModelProvider {
   async generate(req: ModelRequest, permit: SpendPermit): Promise<ModelResult> {
     assertSpendPermit(permit);
     const failures: string[] = [];
+    // سطر لكل مزوّد اتجرّب: الاسم + السبب. من غير السطر ده، `429 provider_quota` على الشاشة مابيفرقش
+    // بين «الحصة خلصت» و«الـbinding مش موجود» — وده بالظبط اللي ضيّع وقت على الحي.
+    const note = (provider: string, reason: string) => {
+      if (typeof console !== "undefined") console.warn(`[model] ${provider}: ${reason}`);
+    };
     for (const provider of this.providers) {
       for (let attempt = 0; attempt <= this.waits.length; attempt += 1) {
         try {
@@ -313,15 +318,17 @@ export class ChainProvider implements ModelProvider {
           const answered = typeof result.text === "string" ? result.text : "";
           if (answered.trim()) return { ...result, text: answered, provider: provider.key };
           failures.push(`${provider.key}:empty`);
+          note(provider.key, "رد فاضي");
           break;
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
-          if (err instanceof NoModelKeyError) { failures.push(`${provider.key}:no_key`); break; }
+          if (err instanceof NoModelKeyError) { failures.push(`${provider.key}:no_key`); note(provider.key, "مفيش مفتاح"); break; }
           // The provider refuses this key or model: the next provider answers, and the reason is
           // kept so a chain that fails everywhere says which provider refused what.
-          if (isProviderRejection(err)) { failures.push(`${provider.key}:${message.slice(0, 80)}`); break; }
+          if (isProviderRejection(err)) { failures.push(`${provider.key}:${message.slice(0, 80)}`); note(provider.key, `رفض: ${message.slice(0, 80)}`); break; }
           if (!isRetryableModelError(err)) throw err;
           failures.push(`${provider.key}:${message.slice(0, 80)}`);
+          note(provider.key, `محاولة ${attempt + 1}: ${message.slice(0, 80)}`);
           if (attempt < this.waits.length) await new Promise((r) => setTimeout(r, this.waits[attempt]!));
         }
       }
