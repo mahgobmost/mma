@@ -29,7 +29,28 @@ const NOT_A_WORKSPACE_WRITE = [
 
 const WRITE = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/;
 /** أي دليل على فحص حق التعديل: دالة الحارس، أو الدور نفسه، أو دالة قاعدة بتفحص `is_workspace_editor`. */
-const EDIT_CHECK = /editorOf\(|forbiddenEdit\(|canEditWorkspace\(|editorWorkspaceIds|role\s*===\s*["'](editor|owner)["']|is_workspace_editor|requireEditor/;
+const EDIT_CHECK = /editorOf\(|requireEditor\(|forbiddenEdit\(|canEditWorkspace\(|editorWorkspaceIds|resolveWorkspace\(|EDIT_ROLES|role\s*===\s*["'](editor|owner)["']|is_workspace_editor/;
+
+/**
+ * راوتس اللي فحص التعديل بتاعها **جوه دالة في القاعدة** — والكومنت مش دليل، التعريف هو الدليل.
+ * الاختبار بيقرا الميجريشن اللي بتعرّف الدالة ويتأكد إنها بتفحص `is_workspace_editor`، ولو الدالة مش
+ * موجودة في أي ميجريشن = أحمر (زي دالة كانت بتتنادي ومكانتش موجودة لا في القاعدة ولا في الريبو).
+ */
+const VIA_FUNCTION: Record<string, string> = {
+  "app/api/inventory/adjust/route.ts": "stock_adjust",
+};
+
+function functionChecksEditor(name: string): boolean {
+  const dir = join(root, "supabase/migrations");
+  const definition = new RegExp(`function\\s+(public\\.)?${name}\\s*\\(`, "i");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql"))) {
+    const source = readFileSync(join(dir, file), "utf8");
+    const at = source.search(definition);
+    if (at === -1) continue;
+    if (/is_workspace_editor/.test(source.slice(at, at + 4000))) return true;
+  }
+  return false;
+}
 
 function routes(dir: string): string[] {
   const out: string[] = [];
@@ -46,7 +67,10 @@ function offenders(): string[] {
     .filter((path) => !NOT_A_WORKSPACE_WRITE.some((prefix) => path.startsWith(prefix)))
     .filter((path) => {
       const source = readFileSync(join(root, path), "utf8");
-      return WRITE.test(source) && !EDIT_CHECK.test(source);
+      if (!WRITE.test(source)) return false;
+      const viaFunction = VIA_FUNCTION[path];
+      if (viaFunction) return !functionChecksEditor(viaFunction);
+      return !EDIT_CHECK.test(source);
     });
 }
 
@@ -54,6 +78,13 @@ describe("كل راوت كتابة بيفحص حق التعديل", () => {
   it("مفيش راوت جديد بيكتب على مساحة بفحص عضوية بس", () => {
     const open = offenders().filter((path) => !baseline.includes(path));
     expect(open).toEqual([]);
+  });
+
+  it("والدالة اللي في القاعدة بتتفحص من تعريفها، مش من كومنت", () => {
+    // `stock_adjust` بتحرس التعديل جوه القاعدة — والدليل تعريفها في الميجريشن.
+    expect(functionChecksEditor("stock_adjust")).toBe(true);
+    // دالة مش موجودة = أحمر، مش «افتراض إنها بتفحص».
+    expect(functionChecksEditor("no_such_function_xyz")).toBe(false);
   });
 
   it("والـbaseline بيسقط بس: مفيش سطر لدين اتصلح خلاص", () => {

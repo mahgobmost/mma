@@ -4,6 +4,7 @@
 // not depend on the app being up. The cost is that a fix to the form never reaches a page that was
 // published before it. This route walks the pages that exist and rebuilds each one from what it
 // already stores (its slots and its facts), so the words stay and only the machinery moves.
+import { callerOf } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -57,6 +58,12 @@ export async function POST(request: Request) {
   if (!token) return NextResponse.json({ ok: false, code: "not_authenticated", message: "لازم تسجل دخول الأول." }, { status: 401 });
 
   const asked = (await request.json().catch(() => ({}))) as { ids?: string[]; preview?: boolean; restore?: boolean; offset?: number; limit?: number };
+  // إعادة النشر بتكتب HTML على كل صفحة في الدفعة: بتمشي على المتاجر اللي المتصل محرر فيها وبس.
+  // متجر مش من حقه = مش في الدفعة، مش «اتخطى بصمت» — العدّ في الرد بيقول كام صفحة اتعملت.
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard.response;
+  const editable = guard.caller.editorWorkspaceIds ?? [];
+  if (!editable.length) return NextResponse.json({ ok: false, code: "workspace_read_only", message: "مش من حقك تعدّل في أي متجر — تحتاج صلاحية تعديل." }, { status: 403 });
   const only = Array.isArray(asked.ids) ? asked.ids.filter((id) => typeof id === "string" && id) : [];
   // A preview answers the same questions and writes nothing, so the owner can see the list before
   // thirty live pages move.
@@ -76,8 +83,8 @@ export async function POST(request: Request) {
   // republish cannot rebuild what was never built — walking drafts made the button answer "ok" with
   // zero pages changed, which is the same as doing nothing while looking like it worked.
   const pages = only.length
-    ? await sb.from("landing_pages").select("id").in("id", only).limit(500)
-    : await sb.from("landing_pages").select("id").not("body->>html", "is", null).order("created_at", { ascending: true }).limit(500);
+    ? await sb.from("landing_pages").select("id").in("id", only).in("workspace_id", editable).limit(500)
+    : await sb.from("landing_pages").select("id").in("workspace_id", editable).not("body->>html", "is", null).order("created_at", { ascending: true }).limit(500);
   if (pages.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(pages.error, "مقدرناش نكمّل الطلب — جرّب تاني."), route: REPUBLISH_CODE }, { status: 400 });
 
   const allIds = ((pages.data ?? []) as Array<{ id: string }>).map((row) => row.id);

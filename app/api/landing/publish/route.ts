@@ -15,6 +15,7 @@ import type { LandingCopy, ProductFacts } from "../../../../lib/landing/product"
 import { applyCopyOverrides, bankFromSlots, settleHeadlineIndex } from "../../../../lib/landing/copy";
 import { ALL_THEMES } from "../../../../lib/store/themes";
 import { rateMap, type ShippingRow } from "../../../../lib/orders/shipping";
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { slugFor, slugRetry } from "../../../../lib/landing/slug";
 import { normalizeElementStylesOption } from "../../../../lib/landing/element-styles";
 import { withStoreImages } from "../../../../lib/landing/facts-images";
@@ -41,6 +42,13 @@ export async function POST(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
+  // النشر بيكتب HTML على متجر — وده مش عضوية. الفحص بعد قراية الصفحة (عشان نعرف المتجر) وقبل أي كتابة.
+  const pageRow = await sb.from("landing_pages").select("id,workspace_id").eq("id", sourceId).maybeSingle();
+  const pageWorkspace = String((pageRow.data as { workspace_id?: string } | null)?.workspace_id ?? "");
+  if (pageWorkspace) {
+    const allowed = await requireEditor(request, pageWorkspace);
+    if (!allowed.ok) return allowed.response;
+  }
   const read = await sb.from("landing_pages").select("id,workspace_id,organization_id,project_id,body").eq("id", sourceId).maybeSingle();
   if (read.error || !read.data) {
     return NextResponse.json(

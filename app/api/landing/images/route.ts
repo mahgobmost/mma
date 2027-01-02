@@ -10,6 +10,7 @@
 //     photos, and reordering the gallery must not silently change which photo the page leads with.
 //   * every other key of `facts` is carried through untouched. These rows are live pages: a write that
 //     rebuilt `facts` from what this route knows would delete the price, the bundles and the shipping.
+import { requireEditor } from "../../../../lib/api/workspace-guard";
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../../lib/config";
@@ -120,10 +121,14 @@ export async function POST(request: Request) {
   }
 
   const sb = clientFor(token);
-  const read = await sb.from("landing_pages").select("id,body").eq("id", sourceId).maybeSingle();
+  const read = await sb.from("landing_pages").select("id,workspace_id,body").eq("id", sourceId).maybeSingle();
   if (read.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanError(read.error, "مقدرناش نكمّل الطلب — جرّب تاني.") }, { status: 400 });
   const row = read.data as PageRow | null;
   if (!row) return NextResponse.json({ ok: false, code: "page_not_found", message: "الصفحة مش موجودة أو مش من حقك تعدّليها." }, { status: 404 });
+
+  // الصور بتتكتب على صفحة متجر: عضو مشاهد مابيغيّرش صورها.
+  const allowed = await requireEditor(request, String((row as unknown as { workspace_id?: string }).workspace_id ?? ""));
+  if (!allowed.ok) return allowed.response;
 
   const before = (row.body ?? {}) as Record<string, unknown>;
   const beforeFacts = (before.facts ?? null) as Facts | null;

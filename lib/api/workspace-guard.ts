@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
 import type { Caller } from "./workspace-ownership";
+import { canEditWorkspace, ownsWorkspace } from "./workspace-ownership";
 
 export type { Caller };
 export { canEditWorkspace, ownsWorkspace } from "./workspace-ownership";
@@ -44,6 +45,24 @@ export async function callerOf(request: Request): Promise<{ ok: true; caller: Ca
   const workspaceIds = memberships.map((row) => row.workspaceId);
   const editorWorkspaceIds = memberships.filter((row) => row.role === "owner" || row.role === "editor").map((row) => row.workspaceId);
   return { ok: true, caller: { userId: who.data.user.id, workspaceIds, editorWorkspaceIds } };
+}
+
+/**
+ * الحارس اللي راوت كتابة بيعدّي منه لما الصفحة/المتجر مش معروف قبل القراية: جلسة، عضوية، حق تعديل.
+ *
+ * `callerOf` بتقول «عضو»، و`editorOf` البوليانية بتقول «الدور ده بيعدّل» — الدالة دي بتجمع الاتنين في
+ * نداء واحد، فمفيش راوت بيفحص عضوية وبس وينسى الدور.
+ */
+export async function requireEditor(
+  request: Request,
+  workspaceId: string,
+): Promise<{ ok: true; caller: Caller } | { ok: false; response: NextResponse }> {
+  const guard = await callerOf(request);
+  if (!guard.ok) return guard;
+  const wanted = String(workspaceId ?? "").trim();
+  if (wanted === "" || !ownsWorkspace(guard.caller, wanted)) return { ok: false, response: forbiddenWorkspace() };
+  if (!canEditWorkspace(guard.caller, wanted)) return { ok: false, response: forbiddenEdit() };
+  return { ok: true, caller: guard.caller };
 }
 
 /**
