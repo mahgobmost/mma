@@ -15,7 +15,10 @@ describe("شاشة الإشعارات بتعرض إشعارات المتجر", (
   it("والفلتر صريح: إشعارات المساحة + إشعاراتي أنا بس", () => {
     // العيب المقيس: الصفحة كانت بتقرا كل إشعارات المساحة بلا فلتر مستلم، فأي إشعار موجّه لشخص
     // (ميزانية، موافقة) كان بيظهر لكل الفريق.
-    expect(page).toContain(".or(`user_id.is.null,user_id.eq.${uidOrNone}`)");
+    // الشرط بقى في دالة واحدة (`lib/notifications/audience`) بينداها الشاشة والـAPI، فالتيست بيسأل
+    // «الشاشة بتستعمل القاعدة؟» مش «الشاشة فيها النص ده؟» — النص اتحرك مكان واحد، والمعنى هو هو.
+    expect(page).toContain("personalOrWorkspace(");
+    expect(page).toContain('import { personalOrWorkspace } from "@/lib/notifications/audience"');
   });
   it("و«مقروء» بيتقري لكل واحد من notification_reads", () => {
     expect(page).toContain('from("notification_reads")');

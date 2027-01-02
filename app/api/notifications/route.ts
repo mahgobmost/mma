@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from "../../../lib/config";
 import { humanWriteError } from "@/lib/ui/error-text";
 import { activeWorkspaceFor } from "@/lib/workspaces/server";
+import { personalOrWorkspace } from "@/lib/notifications/audience";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +43,11 @@ export async function GET(request: Request) {
 
   const rows = await sb
     .from("notifications")
-    .select("id,workspace_id,event,title,body,status,created_at")
+    .select("id,workspace_id,user_id,event,title,body,status,created_at")
     .eq("workspace_id", workspace.id)
+    // نفس قاعدة الشاشة: إشعارات المتجر + إشعاراتي أنا. الـAPI ده هو اللي بيغذّي الجرس والعدّاد، وكان
+    // بيرجّع كل صفوف المساحة — يعني إشعار موجّه لشخص معيّن كان بيوصل لكل الفريق.
+    .or(personalOrWorkspace(userId))
     .order("created_at", { ascending: false })
     .limit(LIMIT);
   if (rows.error) return NextResponse.json({ ok: false, code: "read_failed", message: humanWriteError(rows.error, "الإشعارات ماتقروش — جرّب تحديث الصفحة.") }, { status: 400 });

@@ -13,6 +13,7 @@ import { InstallApp } from "@/components/install-app";
 import { Badge, Banner, Button, EmptyState, PageHeader } from "@/components/ui/kit";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { activeWorkspaceId } from "@/lib/workspaces/active";
+import { personalOrWorkspace } from "@/lib/notifications/audience";
 
 type Notification = {
   id: string;
@@ -85,14 +86,14 @@ function Feed() {
     const { id: workspaceId } = await activeWorkspaceId(sb as unknown as Parameters<typeof activeWorkspaceId>[0]);
     // معرّف المستخدم للفلتر: إشعارات المساحة (`user_id is null`) + إشعاراتي. مستخدم مش معروف = مساحة بس.
     const me = await sb.auth.getUser();
-    const uidOrNone = me.data.user?.id ?? "00000000-0000-0000-0000-000000000000";
+    const uidOrNone = me.data.user?.id ?? null;
     const { data, error: readError, count } = await sb
       .from("notifications")
       .select("id,event,title,body,status,created_at", { count: "exact" })
       .eq("workspace_id", workspaceId)
       // إشعارات المتجر + إشعاراتي أنا بس. من غير الفلتر ده أي إشعار موجّه لشخص معيّن (زي تنبيه ميزانية
       // أو موافقة) كان بيظهر لكل الفريق — الإشعار الشخصي مش خبر عام.
-      .or(`user_id.is.null,user_id.eq.${uidOrNone}`)
+      .or(personalOrWorkspace(uidOrNone))
       .order("created_at", { ascending: false })
       .limit(100);
     if (readError) setError(humanError(readError));

@@ -34,7 +34,13 @@ function idle(considered: number, skipped: string): DispatchResult {
   return { sent: 0, dropped: 0, considered, skipped, subscribers: 0, remaining: 0 };
 }
 
-type Note = { title: string; body: string | null; event: string };
+type Note = {
+  title: string;
+  body: string | null;
+  event: string;
+  /** المستلم لو الإشعار موجّه لشخص. `null`/غايب = إشعار المتجر، وبيوصل لكل المشتركين. */
+  userId?: string | null;
+};
 
 /** The service client. A push speaks for the workspace, so the public key is the wrong key here. */
 function writer(): { ok: true; sb: SupabaseClient } | { ok: false; reason: string } {
@@ -54,11 +60,14 @@ export async function pushNote(workspaceId: string, note: Note): Promise<Dispatc
   if (!made.ok) return idle(1, made.reason);
 
   // `count` rides along with the capped read, so the cap can be reported instead of guessed at.
-  const subs = await made.sb
+  let subsQuery = made.sb
     .from("push_subscriptions")
     .select("id,endpoint,p256dh,auth", { count: "exact" })
-    .eq("workspace_id", workspaceId)
-    .limit(SUBSCRIPTION_LIMIT);
+    .eq("workspace_id", workspaceId);
+  // إشعار شخصي بيتبعت لصاحبه بس: من غير الشرط ده كان بيوصل لكل الأجهزة المشتركة على المساحة، وده تسريب
+  // خبر موجّه لشخص على تليفون حد تاني.
+  if (note.userId) subsQuery = subsQuery.eq("user_id", note.userId);
+  const subs = await subsQuery.limit(SUBSCRIPTION_LIMIT);
   if (subs.error) {
     // The database's own sentence stays in the log. This result travels to the shopper's browser on the
     // order route, and a visitor is not the person who can fix a policy on push_subscriptions.
@@ -105,7 +114,7 @@ export async function dispatchPending(workspaceId: string, limit = 5): Promise<D
 
   const notes = await made.sb
     .from("notifications")
-    .select("id,title,body,event")
+    .select("id,title,body,event,user_id")
     .eq("workspace_id", workspaceId)
     .eq("channel", "in_app")
     .is("sent_at", null)
@@ -116,7 +125,9 @@ export async function dispatchPending(workspaceId: string, limit = 5): Promise<D
     console.error(`push/dispatch: notes_read_failed: ${notes.error.message}`);
     return idle(0, "notes_read_failed");
   }
-  const rows = (notes.data ?? []) as Array<{ id: string } & Note>;
+  const rows = ((notes.data ?? []) as Array<{ id: string; title: string; body: string | null; event: string; user_id: string | null }>).map(
+    (row) => ({ ...row, userId: row.user_id }),
+  );
   // Nothing waiting is a real answer, and it says so: `nothing_pending`, not an empty success.
   if (!rows.length) return idle(0, "nothing_pending");
 

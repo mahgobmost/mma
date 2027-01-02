@@ -1,0 +1,39 @@
+// الإشعار الموجّه لشخص مابيوصلش للفريق.
+//
+// العيب المقيس: شاشة الإشعارات كانت بتفلتر `user_id = me` بس (فبقت فاضية)، والـAPI اللي بيغذّي الجرس
+// مافلترش خالص (فالإشعار الشخصي بقى خبر عام)، والدفع كان بيبعت إشعار الشخص لكل الأجهزة على المساحة.
+// الحارس ده بيقيس القاعدة نفسها (دالة الفلتر) + إن كل قارئ بينداها.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { personalOrWorkspace } from "./audience";
+
+const uid = "7c1f4d2a-0000-4000-8000-000000000001";
+const api = readFileSync("app/api/notifications/route.ts", "utf8");
+const page = readFileSync("app/notifications/page.tsx", "utf8");
+const push = readFileSync("lib/push/dispatch.ts", "utf8");
+
+describe("مين يشوف إشعار إيه", () => {
+  it("الفلتر بيقرا إشعارات المساحة + إشعاراتي أنا", () => {
+    expect(personalOrWorkspace(uid)).toBe(`user_id.is.null,user_id.eq.${uid}`);
+  });
+
+  it("ومن غير معرّف بيقرا إشعارات المساحة بس (مش الكل)", () => {
+    // `user_id.eq.` فاضية ممكن تتقري «أي حد» — والفلتر ده هو الفرق بين خبر عام وتسريب.
+    expect(personalOrWorkspace(null)).toBe("user_id.is.null");
+    expect(personalOrWorkspace("")).toBe("user_id.is.null");
+    expect(personalOrWorkspace(undefined)).toBe("user_id.is.null");
+  });
+
+  it("والشاشة والـAPI بينادوا نفس الدالة، مفيش فلتر مكتوب بالإيد", () => {
+    expect(page).toContain("personalOrWorkspace(");
+    expect(api).toContain("personalOrWorkspace(");
+    // فلتر قديم مكتوب بالإيد في أي منهم = قارئ تاني بيفوّت القاعدة.
+    expect(page).not.toContain("user_id.eq.${");
+    expect(api).not.toContain("user_id.eq.${");
+  });
+
+  it("والدفع بيبعت إشعار الشخص لأجهزته هو بس", () => {
+    expect(push).toContain("if (note.userId) subsQuery = subsQuery.eq(\"user_id\", note.userId);");
+    expect(push).toContain(".select(\"id,title,body,event,user_id\")");
+  });
+});
