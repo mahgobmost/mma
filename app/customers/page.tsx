@@ -132,62 +132,103 @@ function CustomersPage() {
   const [pendingBlock, setPendingBlock] = useState<Customer | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // هل البحث اتنفّذ في القاعدة؟ لو أيوه، فلتر المتصفح مايشتغلش تاني: الدالة بتجذّر الكلمة
+  // («هديه» تلاقي «بالهدية»)، وإعادة الفلترة بالنص الحرفي بتشيل الصفوف اللي لقاها البحث.
+  const [searchedInDb, setSearchedInDb] = useState(false);
 
   useEffect(() => {
-    void (async () => {
-      // Five hundred is the newest window, not the whole archive: the screen says so under the count
-      // instead of pretending a partial read is every customer the store ever had.
-      const client = supabase();
-      const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
-      setWorkspaceId(workspace.id);
-      if (!workspace.id) {
-        setError("مفيش مساحة عمل على الحساب ده.");
-        setState("error");
-        return;
-      }
-      // One shop's customers: two stores' orders merged into one list made the same phone look like a
-      // customer of a store it never ordered from.
-      // عدّ الأوردرات الحقيقي مع القراية: القايمة بتتبني من آخر ٥٠٠ أوردر، والقاعدة ممكن يكون فيها ١٠٠ ألف.
-      // من غير العدّ، القايمة الناقصة بتقرا كأنها كل العملاء.
-      const read = await client
-        .from("landing_orders")
-        .select("id,name,phone,governorate,total,status,created_at", { count: "exact" })
-        .eq("workspace_id", workspace.id)
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (read.error) {
-        setError(humanError(read.error));
-        setState("error");
-        return;
-      }
-      setOrders((read.data ?? []) as OrderRow[]);
-      setOrderTotal(typeof read.count === "number" ? read.count : null);
-      setState("ready");
-      const gone = await supabase().from("store_customer_archive").select("phone").eq("workspace_id", workspace.id);
-      if (!gone.error) setArchived(archivedSet(((gone.data ?? []) as Array<{ phone: string }>)));
-      const marks = await supabase().from("blocked_phones").select("phone");
-      if (!marks.error) {
-        const map: Record<string, boolean> = {};
-        // The blocklist stores the number the way the block route normalises it (`1000000099`), while
-        // an order carries what the customer typed (`0100000099`). Comparing the raw strings made the
-        // pill never come back after a reload — the write landed and the screen said otherwise.
-        for (const row of (marks.data ?? []) as { phone: string }[]) map[normalizePhone(row.phone)] = true;
-        setBlocked(map);
-      }
-      const written = await supabase()
-        .from("store_customer_notes")
-        .select("phone,note,tags")
-        .eq("workspace_id", workspace.id)
-        .is("deleted_at", null);
-      if (!written.error) {
-        const map: Record<string, { note: string | null; tags: string[] }> = {};
-        for (const row of (written.data ?? []) as { phone: string; note: string | null; tags: string[] | null }[]) {
-          map[normalizePhone(row.phone)] = { note: row.note, tags: Array.isArray(row.tags) ? row.tags : [] };
+    // البحث بيتأخر جزء من الثانية عن الكتابة: كل حرف في العنوان كان هيعمل نداء لقاعدة البيانات،
+    // والبحث اللي في القاعدة هو اللي بيلاقي «بالهدية» من «هديه» والتليفون المتخزن بكود الدولة.
+    let dropped = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        // Five hundred is the newest window, not the whole archive: the screen says so under the count
+        // instead of pretending a partial read is every customer the store ever had.
+        const client = supabase();
+        const workspace = await activeWorkspaceId(client as unknown as Parameters<typeof activeWorkspaceId>[0]);
+        if (dropped) return;
+        setWorkspaceId(workspace.id);
+        if (!workspace.id) {
+          setError("مفيش مساحة عمل على الحساب ده.");
+          setState("error");
+          return;
         }
-        setNotes(map);
-      }
-    })();
-  }, []);
+        // البحث في القاعدة (`store_search_customers`): بيرجع أرقام العملاء اللي طابقوا — بالاسم أو
+        // بالتليفون ببادئته أو بالمحافظة — من كل الأوردرات، مش من آخر ٥٠٠ بس. `null` معناها إن البحث
+        // ماشتغلش (الدالة لسه ماوصلتش للقاعدة) وساعتها الفلتر القديم في المتصفح بيفضل شغال.
+        const needle = query.trim();
+        let phones: string[] | null = null;
+        if (needle) {
+          const hits = await supabase().rpc("store_search_customers", {
+            p_workspace_id: workspace.id,
+            p_query: needle,
+            p_limit: 200,
+          });
+          if (dropped) return;
+          if (!hits.error) {
+            phones = ((hits.data ?? []) as Array<{ phone: string | null }>)
+              .map((row) => row.phone ?? "")
+              .filter((phone) => phone !== "");
+          }
+        }
+        setSearchedInDb(phones !== null);
+        if (phones && !phones.length) {
+          // بحث مالوش نتيجة مش «قراية فشلت»: القايمة بتفضل فاضية والشاشة بتقول إن مفيش عميل بالبحث ده.
+          setOrders([]);
+          setOrderTotal(0);
+          setState("ready");
+          return;
+        }
+        // One shop's customers: two stores' orders merged into one list made the same phone look like a
+        // customer of a store it never ordered from.
+        // عدّ الأوردرات الحقيقي مع القراية: القايمة بتتبني من آخر ٥٠٠ أوردر، والقاعدة ممكن يكون فيها ١٠٠ ألف.
+        // من غير العدّ، القايمة الناقصة بتقرا كأنها كل العملاء.
+        // وفي وضع البحث بنقرا أوردرات العملاء المطابقين كلهم (مش الأوردر المطابق بس) — عشان عدد
+        // الأوردرات والإجمالي بتاع العميل يفضلوا صح، مايقراوش ١ لأن اسمه جه في أوردر واحد.
+        const base = client
+          .from("landing_orders")
+          .select("id,name,phone,governorate,total,status,created_at", { count: "exact" })
+          .eq("workspace_id", workspace.id);
+        const read = await (phones ? base.in("phone", phones) : base).order("created_at", { ascending: false }).limit(500);
+        if (dropped) return;
+        if (read.error) {
+          setError(humanError(read.error));
+          setState("error");
+          return;
+        }
+        setOrders((read.data ?? []) as OrderRow[]);
+        setOrderTotal(typeof read.count === "number" ? read.count : null);
+        setState("ready");
+        const gone = await supabase().from("store_customer_archive").select("phone").eq("workspace_id", workspace.id);
+        if (!gone.error) setArchived(archivedSet(((gone.data ?? []) as Array<{ phone: string }>)));
+        const marks = await supabase().from("blocked_phones").select("phone");
+        if (!marks.error) {
+          const map: Record<string, boolean> = {};
+          // The blocklist stores the number the way the block route normalises it (`1000000099`), while
+          // an order carries what the customer typed (`0100000099`). Comparing the raw strings made the
+          // pill never come back after a reload — the write landed and the screen said otherwise.
+          for (const row of (marks.data ?? []) as { phone: string }[]) map[normalizePhone(row.phone)] = true;
+          setBlocked(map);
+        }
+        const written = await supabase()
+          .from("store_customer_notes")
+          .select("phone,note,tags")
+          .eq("workspace_id", workspace.id)
+          .is("deleted_at", null);
+        if (!written.error) {
+          const map: Record<string, { note: string | null; tags: string[] }> = {};
+          for (const row of (written.data ?? []) as { phone: string; note: string | null; tags: string[] | null }[]) {
+            map[normalizePhone(row.phone)] = { note: row.note, tags: Array.isArray(row.tags) ? row.tags : [] };
+          }
+          setNotes(map);
+        }
+      })();
+    }, query.trim() ? 350 : 0);
+    return () => {
+      dropped = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
 
   const customers = useMemo(() => {
     const map = new Map<string, Customer>();
@@ -311,13 +352,14 @@ function CustomersPage() {
     // are still being served, and the tab shows the ones who were put away.
     let rows = visibleCustomers(customers, archived, showArchived);
     if (only === "repeat") rows = rows.filter((row) => row.orders > 1);
-    if (needle) rows = rows.filter((row) => row.phone.includes(needle) || row.name.toLowerCase().includes(needle) || row.governorate.includes(needle));
+    // البحث اللي في القاعدة هو اللي اتقال، فمفيش فلتر نصي تاني فوقه — إلا لو الدالة لسه ماوصلتش.
+    if (needle && !searchedInDb) rows = rows.filter((row) => row.phone.includes(needle) || row.name.toLowerCase().includes(needle) || row.governorate.includes(needle));
     if (tag) rows = rows.filter((row) => (notes[normalizePhone(row.phone)]?.tags ?? []).includes(tag));
     if (sort === "orders") return [...rows].sort((a, b) => b.orders - a.orders);
     if (sort === "last") return [...rows].sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0));
     if (sort === "name") return [...rows].sort((a, b) => a.name.localeCompare(b.name, "ar"));
     return [...rows].sort((a, b) => b.spent - a.spent);
-  }, [customers, query, only, sort, tag, notes, archived, showArchived]);
+  }, [customers, query, only, sort, tag, notes, archived, showArchived, searchedInDb]);
 
   const noteTags = [...new Set(Object.values(notes).flatMap((entry) => entry.tags))].sort();
   const repeat = customers.filter((row) => row.orders > 1).length;
@@ -337,13 +379,28 @@ function CustomersPage() {
           {/* العملاء بيتجمعوا من الأوردرات اللي وصلت: العدّاد بيقول «معروض» و«من كام أوردر»، مايقولش
               إنه عدد عملاء المتجر. */}
           <Badge tone={orderTotal !== null && orderTotal > orders.length ? "warning" : "neutral"}>
-            {state === "loading" ? "بنقرا…" : state === "error" ? "القراية فشلت" : orderTotal !== null && orderTotal > orders.length ? `${customers.length} عميل من آخر ${orders.length} أوردر (المتجر فيه ${orderTotal.toLocaleString("en-US")})` : `${customers.length} عميل`}
+            {state === "loading"
+              ? "بنقرا…"
+              : state === "error"
+                ? "القراية فشلت"
+                : searchedInDb
+                  // بحث في القاعدة: الرقم ده نتيجة البحث، مش «عدد عملاء المتجر».
+                  ? `${customers.length} عميل مطابق`
+                  : orderTotal !== null && orderTotal > orders.length
+                    ? `${customers.length} عميل من آخر ${orders.length} أوردر (المتجر فيه ${orderTotal.toLocaleString("en-US")})`
+                    : `${customers.length} عميل`}
           </Badge>
           {state === "ready" ? <Badge tone="info">{repeat} عميل متكرر</Badge> : null}
           {state === "ready" ? <Badge tone="success">{money(spentTotal)} إجمالي</Badge> : null}
           {state === "ready" ? (
             <Badge tone={orderTotal !== null && orderTotal > orders.length ? "warning" : "neutral"}>
-              {orderTotal === null ? `${orders.length} أوردر (العدد الكلي مش معروف)` : orderTotal > orders.length ? `آخر ${orders.length} أوردر من ${orderTotal.toLocaleString("en-US")} — العملاء من الجزء ده بس` : `${orderTotal.toLocaleString("en-US")} أوردر`}
+              {orderTotal === null
+                ? `${orders.length} أوردر (العدد الكلي مش معروف)`
+                : searchedInDb
+                  ? `${orderTotal.toLocaleString("en-US")} أوردر للعملاء المطابقين${orderTotal > orders.length ? ` — معروض ${orders.length}` : ""}`
+                  : orderTotal > orders.length
+                    ? `آخر ${orders.length} أوردر من ${orderTotal.toLocaleString("en-US")} — العملاء من الجزء ده بس`
+                    : `${orderTotal.toLocaleString("en-US")} أوردر`}
             </Badge>
           ) : null}
         </div>

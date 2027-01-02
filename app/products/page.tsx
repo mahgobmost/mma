@@ -146,12 +146,34 @@ function ProductsPage() {
     // النداء جابهم. متجر فيه 1000 منتج كان بيقرا «200 منتج» ويسكت — والـ200 هي سقف النداء.
     const buildRequest = (columns: string) =>
       supabase().from("store_products").select(columns, { count: "exact" }).eq("workspace_id", workspaceId);
+    // البحث نص كامل بالعربي (`store_search_products`): بيقرا الاسم والوصف، بيجذّر الكلمة («الهديه»
+    // بتلاقي «بالهدية»، و«الالعاب» بتلاقي «الألعاب»)، ويرجّع الـid مرتبة بـts_rank — يعني بالأقرب
+    // للكلمة، مش أبجديًا. لو الدالة لسه ماوصلتش للقاعدة، البحث بيرجع للـilike القديم بدل ما الشاشة تقع.
+    let searchIds: string[] | null = null;
+    if (query.trim()) {
+      const hits = await supabase().rpc("store_search_products", {
+        p_workspace_id: workspaceId,
+        p_query: query.trim(),
+        p_limit: 200,
+      });
+      if (!hits.error) searchIds = ((hits.data ?? []) as Array<{ id: string }>).map((row) => row.id).filter(Boolean);
+    }
+    // نتيجة فاضية نتيجة، مش استعلام بلا فلتر: `.in("id", [])` مش نداء صحيح، والقايمة كلها
+    // هتظهر لو الفلتر اتسقط — وده أسوأ من «مفيش نتايج».
+    if (searchIds && !searchIds.length) {
+      setRows([]);
+      setTotalCount(0);
+      setWithOptions(new Set());
+      setState("ready");
+      return;
+    }
     let request = buildRequest(COLUMNS_WITH_TAGS);
+    const applySearch = (target: typeof request): typeof request =>
+      searchIds ? target.in("id", searchIds) : query.trim() ? target.ilike("name", likeContains(query)) : target;
     // An archived product is out of the catalogue but still in the database, because orders, movements and
     // reviews name it. The list leaves it out unless the merchant asks for it: «المؤرشف» is the one filter
     // that reads it, and the only place it comes back from.
     request = status === "archived" ? request.not("deleted_at", "is", null) : request.is("deleted_at", null);
-    if (query.trim()) request = request.ilike("name", likeContains(query));
     if (status === "active") request = request.eq("active", true);
     if (status === "inactive") request = request.eq("active", false);
     if (collection) request = request.eq("collection", collection);
@@ -163,17 +185,18 @@ function ProductsPage() {
     const maxValue = max.trim() ? parseMoney(max) : null;
     if (minValue !== null) request = request.gte("price", minValue);
     if (maxValue !== null) request = request.lte("price", maxValue);
+    request = applySearch(request);
     let read = await request.order("name").limit(200);
     if (read.error && /tags/i.test(read.error.message ?? "") && /does not exist|42703|schema cache/i.test(read.error.message ?? "")) {
       // نفس الفلاتر، من غير العمود الجديد.
       let retry = buildRequest(COLUMNS);
       retry = status === "archived" ? retry.not("deleted_at", "is", null) : retry.is("deleted_at", null);
-      if (query.trim()) retry = retry.ilike("name", likeContains(query));
       if (status === "active") retry = retry.eq("active", true);
       if (status === "inactive") retry = retry.eq("active", false);
       if (collection) retry = retry.eq("collection", collection);
       if (minValue !== null) retry = retry.gte("price", minValue);
       if (maxValue !== null) retry = retry.lte("price", maxValue);
+      retry = applySearch(retry);
       read = await retry.order("name").limit(200);
     }
     if (read.error) {
@@ -183,7 +206,11 @@ function ProductsPage() {
       return;
     }
     const listed = (read.data ?? []) as unknown as Row[];
-    setRows(listed);
+    // الترتيب اللي الشاشة بتعرضه هو ترتيب الدالة (الأقرب للكلمة). القايمة اتقرت بالـid فترتيبها
+    // جاي من النداء مش من الاسم — وإلا البحث كان رجع للأبجدي من غير ما حد ياخد باله.
+    const rank = new Map((searchIds ?? []).map((id, index) => [id, index]));
+    const ordered = rank.size ? [...listed].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)) : listed;
+    setRows(ordered);
     setTotalCount(typeof read.count === "number" ? read.count : null);
     // One read for the shop's currency, tolerated: without it the form still saves, in the default.
     const storeRead = await supabase()
@@ -202,8 +229,8 @@ function ProductsPage() {
     // it, so a product with options offered a «الكمية» field, the merchant typed a number, the route
     // dropped it (an option owns the count) and the screen said «اتعدّل» — a number that was never saved.
     // One read for the whole page, not one per row.
-    if (listed.length) {
-      const options = await supabase().from("store_variants").select("product_id").in("product_id", listed.map((row) => row.id));
+    if (ordered.length) {
+      const options = await supabase().from("store_variants").select("product_id").in("product_id", ordered.map((row) => row.id));
       if (!options.error) {
         setWithOptions(new Set(((options.data ?? []) as Array<{ product_id: string | null }>).map((row) => row.product_id ?? "").filter(Boolean)));
       }
@@ -358,7 +385,7 @@ function ProductsPage() {
 
         <Card title="فلتر" description="الفلتر محفوظ في اللينك — انسخي العنوان وابعته لحد تاني، أو ارجعي ليه بعد التحديث.">
           <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", alignItems: "end" }}>
-            <Input label="بحث بالاسم" value={query} onChange={(next) => setParam("q", next)} placeholder="اسم المنتج" />
+            <Input label="بحث" value={query} onChange={(next) => setParam("q", next)} placeholder="اسم المنتج أو الوصف" />
             <Select
               label="الحالة"
               value={status}
