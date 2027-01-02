@@ -87,7 +87,10 @@ const STAMP_FIELD: Record<CodStatus, string | null> = {
   shipment_returned: null,
   return_requested: null,
   returning: null,
-  returned: "returned_at",
+  // `returned_at` **مش** هنا: الكاتب الوحيد له هو `order_mark_returned` (0404) — بتكتب الحدث
+  // في `order_tracking_events` وتختم التاريخ في نفس الترانسكشن، بشرط إنه فاضي. أي كتابة من هنا
+  // كانت بتدهس التاريخ اللي اتسجل من الاستلام، والمسارين يختلفوا على نفس الحقل.
+  returned: null,
 };
 
 /** What may follow what. A move not listed is refused with both ends named. */

@@ -10,7 +10,7 @@ const fourMinutesAgo = "2027-01-02T08:26:00Z";
 
 describe("الطابور مش تقدّم", () => {
   it("`queued` بتقول في الطابور ومابدأتش، ومابتقولش آخر تقدّم", () => {
-    const text = exportProgressMessage({ total: 10008, rows_done: 0 }, fourMinutesAgo, now, "queued");
+    const text = exportProgressMessage({ from: "2027-01-01", to: "2027-01-02", workspace: "w", total: 10008, rows_done: 0 }, fourMinutesAgo, now, "queued");
     expect(text).toContain("في الطابور");
     expect(text).toContain("مابدأتش");
     expect(text).not.toContain("آخر تقدّم");
@@ -18,7 +18,7 @@ describe("الطابور مش تقدّم", () => {
   });
 
   it("`running` بتقول بيتجهّز وبالرقم", () => {
-    const text = exportProgressMessage({ total: 10008, rows_done: 2400 }, fourMinutesAgo, now, "running");
+    const text = exportProgressMessage({ from: "2027-01-01", to: "2027-01-02", workspace: "w", total: 10008, rows_done: 2400 }, fourMinutesAgo, now, "running");
     expect(text).toContain("بيتجهّز");
     expect(text).toContain("2400");
     expect(text).not.toContain("في الطابور");

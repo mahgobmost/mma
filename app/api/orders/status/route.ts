@@ -182,8 +182,10 @@ export async function POST(request: Request) {
   const patch: Record<string, unknown> = {};
   if (target) {
     patch.status = target;
+    // ختم الحالة في `STAMP_FIELD`، **إلا** المرتجع: `order_mark_returned` هي اللي بتختمه وتكتب الحدث
+    // في نفس الترتيب. الكتابة من هنا كانت بتدهس تاريخ الاستلام وتخلي مسارين على حقل واحد.
     const stamp = stampField(target);
-    if (stamp) patch[stamp] = new Date().toISOString();
+    if (stamp && target !== "returned") patch[stamp] = new Date().toISOString();
     // Every shipping is an attempt: the second one costs a second shipping fee, and that is exactly
     // the number the COD report calls "الشحن المكرر".
     if (target === "shipped") patch.ship_attempts = (current.ship_attempts ?? 0) + 1;

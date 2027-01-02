@@ -99,7 +99,11 @@ describe("the stamp a move writes", () => {
     expect(stampField("confirmed")).toBe("confirmed_at");
     expect(stampField("shipped")).toBe("shipped_at");
     expect(stampField("delivered")).toBe("delivered_at");
-    expect(stampField("returned")).toBe("returned_at");
+    // المرتجع **مش** ختم هنا: `order_mark_returned` (0404) هي الكاتب الوحيد — بتختم وبتكتب الحدث
+    // في نفس الترانسكشن. الكتابة من الراوت كانت بتدهس تاريخ الاستلام.
+    expect(stampField("returned")).toBeNull();
+    const route = require("node:fs").readFileSync("app/api/orders/status/route.ts", "utf8") as string;
+    expect(route).toContain('stamp && target !== "returned"');
     expect(stampField("cancelled")).toBe("cancelled_at");
     expect(stampField("new")).toBeNull();
   });
