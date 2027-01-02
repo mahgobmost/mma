@@ -9,6 +9,7 @@
 // **وهيدرات الأمان استثناء مقصود من «مفيش تغيير»**: كل رد بقى بيطلع بـHSTS وnosniff ومنع تأطير
 // وCSP بحد أدنى (`lib/security/headers.ts`). ده تغيير في الهيدرات بس، ومفيش جسم رد ولا حالة اتغيّرت.
 import { NextResponse, type NextRequest } from "next/server";
+import { isUuid } from "./lib/uuid";
 import { guard, guardApiKey } from "./lib/gateway/guard";
 import { closedAccount } from "./lib/auth/closed-account";
 import { applySecurityHeaders, cspEnforced, cspModeFor, type CspMode } from "./lib/security/headers";
@@ -73,6 +74,10 @@ const productCache = new Map<string, { at: number; alive: boolean }>();
  * `null` = مش عارفين (قراية فشلت) = الطلب بيعدّي، مابنحوّلش منتج شغّال لـ404 بسبب عطل قراية.
  */
 async function productExists(slug: string, id: string): Promise<boolean | null> {
+  // معرّف مش UUID مش منتج — والحالة دي كانت بترجع 200: الاستعلام بيرمي «invalid input syntax for type
+  // uuid»، و«خطأ» كان بيتقري «مش عارف» فالطلب بيعدّي، فصفحة منتج بمعرّف غلط بتترسم كأنها شغالة.
+  // الشكل بيتقرر هنا، مش في القاعدة.
+  if (!isUuid(id)) return false;
   const key = `${slug}/${id}`;
   const hit = productCache.get(key);
   if (hit && Date.now() - hit.at < PRODUCT_TTL_MS) return hit.alive;

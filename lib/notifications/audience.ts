@@ -4,6 +4,10 @@
 // شخص بعينه (موافقة، تنبيه ميزانية، مهمة مسندة). أول قارئ للجدول كان بيفلتر `user_id = me` بس، فشاشة
 // الإشعارات بقت فاضية والقاعدة فيها 50؛ والقارئ التاني (الـAPI) مافلترش خالص، فالإشعار الشخصي بقى خبر
 // عام لكل الفريق. القاعدة هنا واحدة، وكل قارئ بينداها — عشان قارئ تالت مايفوّتهاش.
+import { isUuid } from "@/lib/uuid";
+
+export { isUuid };
+
 export function personalOrWorkspace(userId: string | null | undefined): string {
   const uid = (userId ?? "").trim();
   // **الشكل الأول قبل الحقن:** المعرّف بيتحط في نص `.or()`، والنص ده لغة فلتر عند PostgREST — فاصلة أو
@@ -13,7 +17,3 @@ export function personalOrWorkspace(userId: string | null | undefined): string {
   return `user_id.is.null,user_id.eq.${uid}`;
 }
 
-/** UUID بشكل صارم: 8-4-4-4-12 سداسي عشري. أي حاجة تانية مش معرّف. */
-export function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
-}
