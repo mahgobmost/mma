@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { egp } from "@/lib/store/money";
 import { humanError, humanWriteError } from "@/lib/ui/error-text";
 import { readProductRow } from "@/lib/products/read-a-product";
+import { chosenWorkspace, listWorkspaces, pickActive } from "@/lib/workspaces/active";
 import { Confirm } from "@/components/ui/confirm";
 import ProductForm, { type FormProduct, type SavedProduct } from "../product-form";
 import ProductPriceHistory from "@/components/product-price-history";
@@ -66,6 +67,10 @@ function ProductPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  // المتجر اللي الشاشة مفتوحة عليه، بنفس طريقة شاشة المنتجات: من العضويات، مش من الصف.
+  // الفورم بيقرا الدور من المتجر ده، ولما مكنش بيوصله كان `canEdit` بيبقى false وحقل الوسوم
+  // بيظهر للتاجر قراية بس.
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   // Whether the product has options: its count then lives on them, and the form must not offer a
   // second one. Read here because the form is opened from this page.
   const [hasOptions, setHasOptions] = useState(false);
@@ -121,6 +126,13 @@ function ProductPage() {
     setCostDraft(null);
     setState("ready");
   }, [id]);
+
+  useEffect(() => {
+    void (async () => {
+      const { rows: workspaces } = await listWorkspaces(supabase() as unknown as Parameters<typeof listWorkspaces>[0]);
+      setWorkspaceId(pickActive(workspaces, chosenWorkspace()));
+    })();
+  }, []);
 
   useEffect(() => {
     void load();
@@ -398,6 +410,7 @@ function ProductPage() {
               product={row ? asForm(row) : null}
               collections={row.collection ? [row.collection] : []}
               hasOptions={hasOptions}
+              workspaceId={workspaceId}
               onClose={() => setFormOpen(false)}
               onSaved={saved}
             />
