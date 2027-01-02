@@ -51,3 +51,13 @@ select * from public.function_grants_missing();
 `rollback-coverage.mjs` **مش موجود في الريبو ده بالتصميم** — اسم اتوقعته مراجعة خارجية وماتعملش عندنا،
 والوظيفة اللي بيوصفها هي اللي بيعملها `rollback-guard.mjs`. السطر ده مكتوب عشان البند مايفضلش «ناقص»
 بلا سبب.
+
+## 0425 — مشطوب (٢ يناير ٢٠٢٧)
+
+`0425_landing_media_update_needs_an_editor` اتشال قبل التطبيق: الفرضية كانت غلط. **مفيش سياسة `update`
+على `storage.objects` لـ`landing-media` خالص** — التعديل على كائن قائم مرفوض افتراضيًا لكل الأدوار،
+والـeditor بياخد صفر صفوف قبل وبعد. ميجريشن بيقول إنه بيقفل ثقب مش موجود أسوأ من مفيش.
+
+**الدرس:** السياسة الحية هي `pg_policies`، مش الميجريشن القديم. `0424` الأول كان `as restrictive for all`
+وبقى تلات سياسات كتابة — لأن `for all` restrictive بتتجمع AND على `select` كمان وتقفل قراية الـviewer.
+الحارس: `lib/db/no-restrictive-for-all.test.ts`.

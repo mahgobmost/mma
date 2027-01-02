@@ -1,23 +1,37 @@
--- 0424: البلجن — الكتابة للمحرّر، مش لأي عضو.
+-- 0424: البلجن — الكتابة للمحرّر، والقراية ماتتلمسش.
 --
--- **العيب (مراجعة Muse ٢، على `b8eea1f`):** `0033_plugins.sql` كتب سياسة واحدة `plugins_all` بـ
--- **العضوية بس** (ومثلها `plugin_runs_all`). يعني أي **viewer** في المساحة يقدر يكتب `plugins.config` —
--- والـ`config` هو اللي بيقول لمين البلجن بيبعت، وبأي سر (`auth_env`). العضوية مش دور.
+-- **التصحيح (٢ يناير، بعد قياس على الحي):** النسخة الأولى من الملف ده كتبت سياسة **restrictive
+-- `for all`**، و`for all` بتغطي `select` كمان — فبتتجمع بـAND مع `plugins_read` وتقفل القراية على
+-- الـviewer (كان بيقرا 15 صف، بقى صفر). الحارس في `lib/db/no-restrictive-for-all.test.ts` بيمنع تكرارها.
 --
--- **القاعدة:** القراية لكل عضو، والكتابة (`insert`/`update`/`delete`) لأصحاب `owner`/`editor` بس.
--- الحل **restrictive**: بيتجمع بـAND مع السياسة الموجودة، فبيضيّق ومابيوسّعش، ومش محتاج أعرف أسماء
--- السياسات الحالية.
---
--- `plugin_runs` مش هنا: النداء بيتكتب من الراوت بعد فحص الدور، والسجل نفسه لازم يفضل يكتبه كل من
--- شغّل — لكن **مين يقدر يشغّل** ده قرار الراوت (`editorOfPlugin` في `app/api/plugins/route.ts`).
+-- **والتصحيح التاني:** السياسات الحية على `plugins` **مش** عضوية-بس زي ما `0033` بيقول — هي مقسومة
+-- بدور أصلاً (`plugins_read` لكل عضو · `plugins_insert/update/delete` بـ`is_workspace_editor`). يعني
+-- الثقب اللي في تعليق `0033` مقفول من ميجريشن تاني. الملف ده defence-in-depth: بيعيد نفس القاعدة
+-- **على الكتابة بس**، فلو سياسة كتابة انفتحت يوم بالغلط، الشرط ده يفضل حاجز.
 --
 -- Rollback: supabase/migrations/0424_plugins_writes_need_an_editor.rollback.sql
 begin;
 
-drop policy if exists plugins_writer_only on public.plugins;
-create policy plugins_writer_only on public.plugins
+drop policy if exists plugins_write_insert on public.plugins;
+create policy plugins_write_insert on public.plugins
   as restrictive
-  for all
+  for insert
+  to authenticated
+  with check (
+    exists (
+      select 1
+        from public.memberships m
+       where m.user_id = auth.uid()
+         and m.deleted_at is null
+         and m.role in ('owner', 'editor')
+         and m.workspace_id = plugins.workspace_id
+    )
+  );
+
+drop policy if exists plugins_write_update on public.plugins;
+create policy plugins_write_update on public.plugins
+  as restrictive
+  for update
   to authenticated
   using (
     exists (
@@ -30,6 +44,22 @@ create policy plugins_writer_only on public.plugins
     )
   )
   with check (
+    exists (
+      select 1
+        from public.memberships m
+       where m.user_id = auth.uid()
+         and m.deleted_at is null
+         and m.role in ('owner', 'editor')
+         and m.workspace_id = plugins.workspace_id
+    )
+  );
+
+drop policy if exists plugins_write_delete on public.plugins;
+create policy plugins_write_delete on public.plugins
+  as restrictive
+  for delete
+  to authenticated
+  using (
     exists (
       select 1
         from public.memberships m
