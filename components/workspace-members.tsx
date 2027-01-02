@@ -29,6 +29,13 @@ function refusalText(message: string | null | undefined): string {
 
 type Row = { user_id: string; email: string | null; role: string; joined_at: string | null };
 
+/** اسم العضو في الشاشة: بريده، ولو مفيش (حسابه اتشال) أول ٨ حروف من معرّفه — مش «العضو» المبهمة. */
+function memberLabel(row: { user_id: string; email: string | null }): string {
+  const mail = (row.email ?? "").trim();
+  if (mail) return mail;
+  return `عضو بلا بريد (${row.user_id.slice(0, 8)}…)`;
+}
+
 // The three roles the database has (`member_role`). «مدير/أوبريدر» were words no column ever held.
 const ROLES = [
   { value: "", label: "بدون دور محدد" },
@@ -93,7 +100,7 @@ export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string
       setError("الدور ماتغيّرش — الداتابيز رفضت التعديل. تغيير الأدوار للمالك بس.");
       return;
     }
-    setNote(`دور ${row.email ?? "العضو"} بقى ${ROLES.find((item) => item.value === teamRole)?.label.split(" — ")[0] ?? teamRole}.`);
+    setNote(`دور ${memberLabel(row)} بقى ${ROLES.find((item) => item.value === teamRole)?.label.split(" — ")[0] ?? teamRole}.`);
     void load();
   };
 
@@ -119,7 +126,7 @@ export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string
       return;
     }
     setRemoving(null);
-    setNote(`${row.email ?? "العضو"} اتشال من المساحة.`);
+    setNote(`${memberLabel(row)} اتشال من المساحة.`);
     void load();
   };
 
@@ -147,7 +154,7 @@ export function WorkspaceMembers({ workspaceId, onCount }: { workspaceId: string
               style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--border-hair)", paddingTop: 10 }}
             >
               <span dir="ltr" style={{ fontSize: "var(--text-13)", color: "var(--text-primary)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-                {row.email ?? `${row.user_id.slice(0, 8)}…`}{row.user_id === me ? " (إنت)" : ""}
+                {memberLabel(row)}{row.user_id === me ? " (إنت)" : ""}
               </span>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <Select
