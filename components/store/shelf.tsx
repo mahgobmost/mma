@@ -76,8 +76,10 @@ export function Shelf({
           .st-shelf-snap::-webkit-scrollbar{display:none}
           .st-shelf-snap>li{flex:0 0 calc(25% - 12px);min-width:0;scroll-snap-align:start}
           /* مجموعة فيها أقل من أربع منتجات: الكروت بتكبر تملأ الصف بدل ما تسيب فراغ على الشمال.
-             الصف بيفضل ملزوق في بداية RTL — الفراغ في آخر الصف هو اللي بيتشال، مش أوله. */
-          @media (min-width:641px){.st-shelf-snap.is-short>li{flex:1 1 0;max-width:none}}
+             الصف بيفضل ملزوق في بداية RTL — الفراغ في آخر الصف هو اللي بيتشال، مش أوله.
+             **بس بسقف**: منتج واحد في الصف كان بيتمدد لعرض الصفحة كلها (1353×1836 على 1440 —
+             صورة برطمان بحجم الشاشة). السقف 340px = نفس مقاس الكارت في صف من أربعة. */
+          @media (min-width:641px){.st-shelf-snap.is-short>li{flex:1 1 0;max-width:340px}}
           /* النص مايتقصّش: الاسم سطرين بـclamp، والسعر سطر واحد، وزرار الإضافة مايلفّش. */
           .st-shelf-snap .st-tile-price,.st-shelf-snap .st-tile-buy,.st-shelf-snap .st-tile-buy button{white-space:nowrap}
           .st-shelf-snap .st-tile-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
