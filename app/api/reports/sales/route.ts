@@ -234,39 +234,58 @@ export async function GET(request: Request) {
   if (!aggregate.error && aggregate.data) {
     // أسماء المنتجات للجدول: استعلام واحد صغير بعد التجميع، مش جزء من الحساب.
     const aggregateData = aggregate.data as AggregateReport;
-    // `0341` بيجمع «المحصّل» على `payment_status = 'paid'` بس — فأوردر اتحصّل واترد بيخرج من العمود
-    // (اتقاس: 260 بدل 650، وصافي −130 بدل 260). بنقرا الأوردرات المردودة والمستنية بس (مجموعة صغيرة
-    // مهما كان حجم المتجر) وبنضيف فلوسها على تجميع القاعدة. القراية بتكمل صفحاتها أو بتقول إنها مقطوعة.
-    type ReturnedRow = { id: string; created_at: string; cod_collected: number | null; total: number | null };
-    const returnedMoney = await readAllKeyset<ReturnedRow>(
-      (after, limit) => {
-        let query = sb
-          .from("landing_orders")
-          .select("id,created_at,cod_collected,total")
-          .eq("workspace_id", workspace.id)
-          .in("payment_status", ["refund_pending", "refunded"])
-          .gte("created_at", from.toISOString())
-          .lt("created_at", until.toISOString())
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true })
-          .limit(limit);
-        const filter = keysetFilter(after);
-        if (filter) query = query.or(filter);
-        return query as unknown as PromiseLike<{ data: ReturnedRow[] | null; error: { message: string } | null }>;
-      },
-      { pageSize: PAGE, maxPages: MAX_PAGES },
-    );
+    // نسختين من الدالة في القاعدة، والفرق بينهم في المعنى مش في الشكل:
+    // • `0341`: «المحصّل» = `coalesce(cod_collected,total)` للأوردرات `paid` بس — فأوردر اتحصّل واترد
+    //   بيخرج من العمود، والـroute بيضيف فلوس المردود والمستني من قراية صغيرة.
+    // • `0358` (اللي على القاعدة الحية): «المحصّل» = `cod_collected` المسجّل لكل حالة بتقول إن فلوس دخلت
+    //   (`paid` · `refund_pending` · `refunded`)، و`collectedUnknown` بيعدّ اللي من غير مبلغ. يعني
+    //   **القاعدة بقت تجمع اللي الـroute كان بيضيفه**، ولو ضفناه تاني بيتحسب مرتين.
+    // اتقاس على الحي: بعد 0358 طلع `deliveredRevenue = 1040` (650 + 390 مردود محسوب مرتين) وصافي 650
+    // بدل 260. فبنعرف النسخة من الحقل نفسه: فيه `collectedUnknown` = الدالة المحدّثة.
+    type DbTotals = {
+      collectedUnknown?: number;
+      netCollected?: number;
+      refundedAmount?: number;
+      pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
+    };
+    const dbTotals = aggregateData.totals as DbTotals;
+    // العدد نفسه، مش `?? 0` على عمود: «محدّثة» معناها إن الرقم موجود، و`undefined` معناها النسخة القديمة.
+    const collectedUnknownCount = dbTotals.collectedUnknown;
+    const upgraded = typeof collectedUnknownCount === "number";
     let returnedCollected: number | null = 0;
-    // أوردر حالته «دخل» ومفيش `cod_collected` مكتوب: بيتعدّ، ومش بيتحسب بإجماليه. الإجمالي مش دليل إن
-    // فلوس دخلت — أوردر 140 `refund_pending` من غير تحصيل كان بيضيف 140 على العمود (اتقاس على الحي).
     let collectedUnmeasured = 0;
-    if (returnedMoney.error || !returnedMoney.complete) {
-      // قراية فشلت أو مقطوعة = الرقم مش كامل، ومش بنطبع رقم ناقص كأنه كامل.
-      returnedCollected = null;
+    if (upgraded) {
+      // القاعدة حسبت المردود والمستني بنفسها: مفيش قراية زيادة، ومفيش إضافة.
+      collectedUnmeasured = collectedUnknownCount;
     } else {
-      for (const row of returnedMoney.rows) {
-        if (typeof row.cod_collected === "number" && Number.isFinite(row.cod_collected)) returnedCollected += row.cod_collected;
-        else collectedUnmeasured += 1;
+      type ReturnedRow = { id: string; created_at: string; cod_collected: number | null; total: number | null };
+      const returnedMoney = await readAllKeyset<ReturnedRow>(
+        (after, limit) => {
+          let query = sb
+            .from("landing_orders")
+            .select("id,created_at,cod_collected,total")
+            .eq("workspace_id", workspace.id)
+            .in("payment_status", ["refund_pending", "refunded"])
+            .gte("created_at", from.toISOString())
+            .lt("created_at", until.toISOString())
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .limit(limit);
+          const filter = keysetFilter(after);
+          if (filter) query = query.or(filter);
+          return query as unknown as PromiseLike<{ data: ReturnedRow[] | null; error: { message: string } | null }>;
+        },
+        { pageSize: PAGE, maxPages: MAX_PAGES },
+      );
+      // أوردر حالته «دخل» ومفيش `cod_collected` مكتوب: بيتعدّ، ومش بيتحسب بإجماليه.
+      if (returnedMoney.error || !returnedMoney.complete) {
+        // قراية فشلت أو مقطوعة = الرقم مش كامل، ومش بنطبع رقم ناقص كأنه كامل.
+        returnedCollected = null;
+      } else {
+        for (const row of returnedMoney.rows) {
+          if (typeof row.cod_collected === "number" && Number.isFinite(row.cod_collected)) returnedCollected += row.cod_collected;
+          else collectedUnmeasured += 1;
+        }
       }
     }
     const ids = (aggregateData.byProduct ?? []).map((bucket) => bucket.key).filter(Boolean).slice(0, 40);
@@ -290,7 +309,11 @@ export async function GET(request: Request) {
         // فلوس الأوردرات اللي اتحصّلت واتردت/مستنية رد: `null` = مش مقاسة.
         collectedAfterRefund: returnedCollected,
         collectedUnmeasured,
-        pendingRefunds,
+        // `0359`: الدالة بترجّع صافيها و«مستني رد مبلغ» بنفسها. لما تكون محدّثة، رقمها هو اللي بيتعرض —
+        // حساب تاني في الـroute لنفس الحاجة كان هيطلع رقم مختلف (المردود المسجّل في `payment_status`
+        // وصفوف `store_returns` المفتوحة مش في قراية الـroute).
+        ...(upgraded ? { netCollectedFromDb: typeof dbTotals.netCollected === "number" ? dbTotals.netCollected : null } : {}),
+        pendingRefunds: upgraded && dbTotals.pendingRefunds ? dbTotals.pendingRefunds : pendingRefunds,
       }),
     );
   }

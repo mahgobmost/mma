@@ -18,6 +18,12 @@ export type AggregateReport = {
     unpriced: number;
     collected: number | null;
     collectedOrders: number;
+    /** `0358`: عدد الأوردرات اللي حالتها دخل ومفيش `cod_collected` — بتتعدّ، مش بتتحسب صفر. */
+    collectedUnknown?: number;
+    /** `0359`: الصافي اللي الدالة حسبته بنفسها (بعد خصم المردود المسجّل في `payment_status`). */
+    netCollected?: number;
+    /** `0359`: «مستني رد مبلغ» من صفوف `store_returns` المفتوحة + أوردرات `refund_pending` بلا صف. */
+    pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
     shipping: number | null;
     shippingKnown: number;
   };
@@ -48,6 +54,12 @@ export type AggregateContext = {
    * `deliveredUnmeasured`، والمسار ده لازم يقول نفس الحاجة — وإلا الشاشة بتطبع رقم كامل وهو مش كامل.
    */
   collectedUnmeasured?: number;
+  /**
+   * الصافي اللي الدالة حسبته بنفسها (`0359`). القاعدة بتخصم المردود المسجّل في `payment_status` كمان،
+   * وصفوف `store_returns` المفتوحة — حاجات الـroute مايشوفهاش. رقمين لنفس الحقيقة = واحد منهم غلط،
+   * فلما القاعدة تقول رقمها، رقمها هو اللي بيتعرض.
+   */
+  netCollectedFromDb?: number | null;
   /** سطر «مستني رد مبلغ» — نفس الرقم اللي المسار القديم بيرجّعه. */
   pendingRefunds?: { count: number; amount: number; unmeasured: number; withoutRow?: number } | null;
 };
@@ -103,7 +115,13 @@ export function reportFromAggregate(data: AggregateReport, context: AggregateCon
       refunded: context.refunds === null ? null : context.refunds.value,
       refundUnmeasured: num(context.refunds?.unmeasured),
       // `netOfRefunds` بتاخد مردود رقمي؛ مردود مجهول (`null`) بيخلّي الصافي مجهول زي المسار القديم.
-      netCollected: context.refunds === null || context.refunds.value === null ? null : netOfRefunds(collected, context.refunds.value),
+      // والقاعدة لما تقول صافيها (`0359`) هو اللي بيتعرض — مش حساب تاني من نفس الأرقام.
+      netCollected:
+        context.netCollectedFromDb !== undefined
+          ? context.netCollectedFromDb
+          : context.refunds === null || context.refunds.value === null
+            ? null
+            : netOfRefunds(collected, context.refunds.value),
       refundsUnknown: context.refunds === null,
       // السطر اللي بيقول «فلوس جاية»: من غير الحقل ده الشاشة مكانتش بتعرف تعرضه في مسار التجميع.
       pendingRefunds: context.pendingRefunds ?? null,
